@@ -186,6 +186,32 @@ test("somebody who adds an asset says which internal network it is in, when ther
   expect((await db.InventoryAsset.where({ customerId: c.id, key: "10.42.16.31" }).first())!.spaceId).toBe(lab);
 });
 
+test("an address is never cut, and a small laptop has a table too", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const c = await customer(admin);
+  const long = "2001:db8:85a3:8d3:1319:8a2e:370:7348";
+  await add(c.id, [ip("198.51.100.143"), ip("203.0.113.254", { hostname: "staging.portal.eu-north-1.aster.example" }), { type: "domain", value: "staging.portal.eu-north-1.aster.example" }]);
+  const link = (name: string) => page.locator("main").getByRole("link", { name, exact: true }).filter({ visible: true });
+  /** All of its text is inside what is drawn, on so many lines. */
+  const lines = (name: string) => link(name).evaluate((a) => (a.scrollWidth <= a.clientWidth + 1 ? Math.round(a.clientHeight / 16) : 0));
+  for (const width of isMobile(page) ? [390] : [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/inventory?customer=${c.id}`);
+    await hydrated(page);
+    if (isMobile(page)) await expect(page.getByText("198.51.100.143", { exact: true }).filter({ visible: true })).toBeVisible();
+    else for (const address of ["198.51.100.143", "203.0.113.254"]) expect(await lines(address), `${address} at ${width}`).toBe(1);
+    await expectNoHorizontalOverflow(page);
+  }
+  await add(c.id, [ip(long)]);
+  await page.reload();
+  await hydrated(page);
+  if (isMobile(page)) return void (await expect(page.getByText(long, { exact: true }).filter({ visible: true })).toBeVisible());
+  expect(await lines(long)).toBeGreaterThan(0);
+  await page.goto(`/inventory?customer=${c.id}&tab=domains`);
+  await hydrated(page);
+  expect(await lines("staging.portal.eu-north-1.aster.example")).toBeGreaterThan(0);
+});
+
 test("Shift chooses everything from one row to another, also after the order has changed", async ({ page, playwright, baseURL }) => {
   const admin = await apiAs(playwright, baseURL!, "admin");
   const c = await customer(admin);

@@ -62,7 +62,7 @@ defineExpose({ focus: () => search.value?.focus() });
     <Button v-if="filtered" size="xs" variant="ghost" class="max-sm:min-h-9" @click="emit('change', Object.fromEntries(FILTERS.map((k) => [k, undefined])))">{{ $t("inventory.list.clear") }}</Button>
     <span class="flex-1 max-sm:hidden" />
     <!-- Cards, where there is no room for a table, have no columns. -->
-    <div class="@max-[46rem]/page:hidden">
+    <div class="@max-[42rem]/page:hidden">
       <Popover placement="bottom-end" content-class="w-80 p-4">
         <Button size="xs" variant="ghost" square icon="columns-3" class="max-sm:size-9" :aria-label="$t('inventory.filter.columns')" :title="$t('inventory.filter.columns')" />
         <template #content>

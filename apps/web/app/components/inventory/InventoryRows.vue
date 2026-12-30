@@ -55,28 +55,36 @@ const cell = (a: AssetRow, key: string): string => {
   return ({ environment: a.environment, provider: a.provider, region: a.region, country: a.country, os: a.os } as Record<string, string>)[key] ?? "";
 };
 /** How much room each needs, in rem. They share what there is in these proportions, and with many of them the table scrolls sideways. */
-const ROOMS: Record<string, number> = { hostname: 8.5, leadsTo: 13.5, exposure: 10, owner: 8.5, tags: 7.5, lastSeen: 7.75, firstSeen: 7.75, ports: 6.5, asn: 6, country: 6, system: 9, environment: 8, provider: 9, region: 7 };
+const ROOMS: Record<string, number> = { hostname: 8.5, leadsTo: 13.5, owner: 8.5, tags: 7.5, ports: 6.5, asn: 6, country: 6, system: 9, environment: 8, provider: 9, region: 7 };
 /** Out on the internet a hostname is the whole name, and few have tags. */
 const outside = computed(() => props.tab === "hosts" && props.items.length > 0 && props.items.every((a) => { const ip = parseIp(a.key); return !!ip && !isPrivate(ip.key); }));
-const roomFor = (c: string) => (outside.value && c === "hostname" ? 13 : outside.value && c === "tags" ? 5 : (ROOMS[c] ?? 8));
-const nameRoom = computed(() => (props.tab === "hosts" ? 8.75 : 13));
+/** Always as wide as what is in them. */
+const SET: Record<string, number> = { exposure: 9.5, lastSeen: 7.25, firstSeen: 7.25 };
+const roomFor = (c: string) => (outside.value && c === "hostname" ? 12 : outside.value && c === "tags" ? 5 : (SET[c] ?? ROOMS[c] ?? 8));
+/** An address has room of its own: a letter is 0.46875 rem wide, and one that is cut could be any of ten others. */
+const nameRoom = computed(() => (props.tab === "hosts" ? Math.min(14, Math.max(15, ...props.items.map((a) => a.key.length)) * 0.46875 + 1.85) : 15));
 const room = computed(() => nameRoom.value + props.columns.reduce((n, c) => n + roomFor(c.value), 0));
-const share = (n: number) => ({ width: `${(n / (room.value + 4.75)) * 100}%` });
+const shared = computed(() => (props.tab === "hosts" ? 0 : nameRoom.value) + props.columns.reduce((n, c) => n + (SET[c.value] ? 0 : roomFor(c.value)), 0));
+const widthOf = (n: number, set?: boolean) => ({ width: set ? `${n}rem` : `${(n / shared.value) * 100}%` });
+/** More columns than there is room for on most screens. */
+const wide = computed(() => room.value > 55);
+/** On a small laptop the tags give way, and beside domains, whose names are long, the owner. So there is still a table. */
+const gives = (c: string) => (!wide.value && (c === "tags" || (c === "owner" && props.tab !== "hosts")) ? "@max-[46rem]/page:hidden" : "");
 const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key);
 </script>
 
 <template>
   <div>
-    <div :class="['@max-[46rem]/page:hidden', room > 52 && 'sk-scroll overflow-x-auto rounded-lg p-px']">
-    <table class="sk-table sk-directory table-fixed [--sk-row-height:2.75rem]" :style="{ minWidth: `${room * 0.88}rem` }" :aria-label="$t(`inventory.list.tabs.${tab}`)">
+    <div :class="['@max-[42rem]/page:hidden', wide && 'sk-scroll overflow-x-auto rounded-lg p-px']">
+    <table class="sk-table sk-directory table-fixed [--sk-row-height:2.75rem]" :style="wide ? { minWidth: `${room * 0.9 + 4.75}rem` } : undefined" :aria-label="$t(`inventory.list.tabs.${tab}`)">
       <thead>
         <tr>
           <th v-if="selects" class="w-10 !pr-0"><Checkbox :model-value="all" :some="some" :aria-label="$t('inventory.list.selectPage')" @update:model-value="chooseAll" /></th>
           <th class="w-9 !px-0"><span class="sr-only">{{ $t("inventory.list.more") }}</span></th>
-          <th :style="share(nameRoom)" :aria-sort="sort === 'address' ? (dir === 'asc' ? 'ascending' : 'descending') : undefined">
+          <th :style="widthOf(nameRoom, tab === 'hosts')" :aria-sort="sort === 'address' ? (dir === 'asc' ? 'ascending' : 'descending') : undefined">
             <InventorySort sort="address" :now="sort" :dir="dir" @sort="emit('sort', $event)">{{ $t(tab === "hosts" ? "inventory.list.address" : tab === "domains" ? "inventory.list.domain" : "inventory.list.application") }}</InventorySort>
           </th>
-          <th v-for="c in columns" :key="c.value" :style="share(roomFor(c.value))" :aria-sort="c.sort && sort === c.sort ? (dir === 'asc' ? 'ascending' : 'descending') : undefined">
+          <th v-for="c in columns" :key="c.value" :class="gives(c.value)" :style="widthOf(roomFor(c.value), c.value in SET)" :aria-sort="c.sort && sort === c.sort ? (dir === 'asc' ? 'ascending' : 'descending') : undefined">
             <InventorySort v-if="c.sort" :sort="c.sort" :now="sort" :dir="dir" @sort="emit('sort', $event)">{{ c.label }}</InventorySort>
             <template v-else>{{ c.label }}</template>
           </th>
@@ -90,8 +98,8 @@ const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key
             <td class="!px-0">
               <button v-if="known(a).length" type="button" class="grid size-8 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink" :aria-expanded="said.has(a.id)" :aria-label="$t('inventory.list.details', { name: a.key })" @click="flip(a.id)"><Icon name="chevron-right" :size="14" :class="['transition-transform', said.has(a.id) && 'rotate-90']" /></button>
             </td>
-            <td class="max-w-0"><NuxtLink :to="`/inventory/${a.id}`" class="block truncate font-mono text-[0.78125rem] font-medium text-ink hover:underline" :title="a.key" @click="emit('open')">{{ nameOf(a) }}</NuxtLink></td>
-            <td v-for="c in columns" :key="c.value" class="max-w-0">
+            <td class="max-w-0"><NuxtLink :to="`/inventory/${a.id}`" :class="['block font-mono text-[0.78125rem] leading-4 font-medium text-ink hover:underline', tab === 'hosts' ? 'break-all' : '[overflow-wrap:anywhere]']" :title="a.key" @click="emit('open')"><template v-for="(part, n) in nameOf(a).split('.')" :key="n"><template v-if="n">.<wbr></template>{{ part }}</template></NuxtLink></td>
+            <td v-for="c in columns" :key="c.value" :class="['max-w-0', gives(c.value)]">
               <span v-if="c.value === 'hostname'" class="block truncate" :title="a.hostname">{{ hostOf(a) }}</span>
               <span v-else-if="c.value === 'leadsTo'" class="block truncate text-ink-2" :title="a.leadsTo.map((l) => l.value).join('\n')"><template v-if="a.leadsTo[0]"><span class="font-mono text-[0.78125rem]">{{ a.leadsTo[0].value }}</span><span v-if="a.leadsTo.length > 1" class="ml-1.5 text-xs text-muted">+{{ a.leadsTo.length - 1 }}</span><span v-if="a.leadsTo[0].provider" class="ml-2 text-xs text-muted">{{ a.leadsTo[0].provider }}</span></template></span>
               <ExposureLabel v-else-if="c.value === 'exposure'" :exposure="a.exposure" />
@@ -116,12 +124,12 @@ const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key
     </table>
     </div>
 
-    <Checkbox v-if="selects" class="mb-2 pl-[calc(0.875rem+1px)] text-sm @[46rem]/page:hidden" :model-value="all" :some="some" :label="$t('inventory.list.selectPage')" @update:model-value="chooseAll" />
-    <ul class="sk-card divide-y divide-line overflow-hidden @[46rem]/page:hidden">
+    <Checkbox v-if="selects" class="mb-2 pl-[calc(0.875rem+1px)] text-sm @[42rem]/page:hidden" :model-value="all" :some="some" :label="$t('inventory.list.selectPage')" @update:model-value="chooseAll" />
+    <ul class="sk-card divide-y divide-line overflow-hidden @[42rem]/page:hidden">
       <li v-for="(a, i) in items" :key="a.id" :class="['flex items-start gap-3 p-3.5', chosen.includes(a.id) && 'bg-active']">
         <Checkbox v-if="selects" class="pt-0.5 select-none" @click.capture="shift = $event.shiftKey" :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" />
         <NuxtLink :to="`/inventory/${a.id}`" class="min-w-0 flex-1" @click="emit('open')">
-          <span class="flex items-baseline justify-between gap-3"><span class="min-w-0 truncate font-mono text-[0.84375rem] font-medium text-ink">{{ nameOf(a) }}</span><time class="shrink-0 text-xs text-muted" :datetime="a.lastSeenAt ?? undefined">{{ timeAgo(a.lastSeenAt) || $t("inventory.list.never") }}</time></span>
+          <span class="flex items-baseline justify-between gap-3"><span :class="['min-w-0 font-mono text-[0.84375rem] font-medium text-ink', tab === 'hosts' ? 'break-all' : 'truncate']">{{ nameOf(a) }}</span><time class="shrink-0 text-xs text-muted" :datetime="a.lastSeenAt ?? undefined">{{ timeAgo(a.lastSeenAt) || $t("inventory.list.never") }}</time></span>
           <span v-if="tab === 'hosts' ? a.hostname : a.leadsTo[0]" class="mt-0.5 block truncate text-sm text-ink-2">{{ tab === "hosts" ? a.hostname : a.leadsTo[0]!.value }}</span>
           <span class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"><ExposureLabel :exposure="a.exposure" alone /><span class="text-muted">{{ a.owner?.name ?? $t("inventory.list.unassigned") }}</span><OldMark v-if="a.stale" /><span v-if="tagsOf(a).length" class="flex flex-wrap gap-1"><Tag v-for="t in tagsOf(a).slice(0, 3)" :key="t" class="py-0.5">{{ t }}</Tag></span></span>
         </NuxtLink>

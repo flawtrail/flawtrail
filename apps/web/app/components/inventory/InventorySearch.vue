@@ -94,7 +94,7 @@ defineExpose({ focus: () => box.value?.focus() });
 </script>
 
 <template>
-  <SearchField ref="box" v-model="text" v-model:open="wanted" :items="offers" :label="label" :help="now.word ? undefined : $t('inventory.search.help')" shortcut="/" :maxlength="500" class="w-full sm:w-80" @write="soon" @take="take" @enter="enter">
+  <SearchField ref="box" v-model="text" v-model:open="wanted" :items="offers" :label="label" :help="now.word ? undefined : $t('inventory.search.help')" shortcut="/" :maxlength="500" class="w-full sm:w-80 sm:@max-[46rem]/page:w-64" @write="soon" @take="take" @enter="enter">
     <template #item="{ item: o }">
       <template v-if="o.value === undefined">
         <span class="min-w-0 flex-1 truncate">{{ o.label }}</span>
