@@ -38,7 +38,7 @@ const moving = (i: number): MenuEntry[] => [
 const menu = (f: AssetFieldRow): MenuEntry[] => [
   { label: $t("inventory.settings.fields.edit"), icon: "pencil-line", onSelect: () => edit(f) },
   ...(f.builtIn ? [] : [
-    { label: $t(f.archived ? "inventory.form.restore" : "inventory.form.archive"), icon: f.archived ? "archive-restore" : "archive", onSelect: () => (f.archived ? void setArchived(f, false) : ask(f, "archive")) },
+    { label: $t(f.archived ? "inventory.form.restore" : "inventory.form.archive"), icon: f.archived ? "archive-restore" : "archive", onSelect: () => (f.archived ? void setArchived(f, false).catch(() => {}) : ask(f, "archive")) },
     { label: $t("inventory.form.delete"), icon: "trash-2", danger: true, disabled: f.usedIn > 0, description: f.usedIn ? $t("inventory.settings.fields.archiveInstead") : undefined, onSelect: () => ask(f, "delete") },
   ]),
 ];

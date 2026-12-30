@@ -43,10 +43,15 @@ onBeforeUnmount(() => window.removeEventListener("paste", onPaste));
 
 const busy = ref(false);
 const ready = computed(() => !!props.image || !!file.value);
+/** Down to the second, as it came, unless somebody wrote another time. */
+function capturedAt(): string | null {
+  if (props.image?.capturedAt && draft.day === captured.day && draft.time === captured.time) return props.image.capturedAt;
+  return draft.day ? new Date(`${draft.day}T${draft.time || "12:00"}`).toISOString() : null;
+}
 async function save() {
   if (!ready.value || busy.value) return;
   busy.value = true;
-  const about = { caption: draft.caption.trim(), url: draft.url.trim(), serviceId: draft.service || null, capturedAt: draft.day ? new Date(`${draft.day}T${draft.time || "12:00"}`).toISOString() : null };
+  const about = { caption: draft.caption.trim(), url: draft.url.trim(), serviceId: draft.service || null, capturedAt: capturedAt() };
   try {
     if (props.image) {
       await $fetch(`/api/inventory/images/${props.image.id}`, { method: "PATCH", body: about });

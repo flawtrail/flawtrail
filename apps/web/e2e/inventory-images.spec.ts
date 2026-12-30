@@ -154,6 +154,25 @@ test("screenshots of an asset: added, compared, blacked out and given to a findi
   await admin.delete(`/api/engagements/${engagement}`);
 });
 
+test("another caption leaves the time a screenshot was taken as it came", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const { asset, engagement } = await start(admin);
+  const taken = "2026-12-01T08:09:10.123Z";
+  await send(admin, asset, await paint(page, 400, 300), { caption: "Portal", capturedAt: taken });
+  await page.goto(`/inventory/${asset}?tab=screenshots`);
+  await page.getByRole("region", { name: "Screenshots" }).getByRole("button", { name: /^Open / }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Edit screenshot" });
+  await form.getByRole("textbox", { name: "Caption" }).fill("Customer portal");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form).toHaveCount(0);
+  const now = async () => (await itemsOf(admin, asset))[0] as Item & { capturedAt: string };
+  await expect.poll(async () => (await now()).caption).toBe("Customer portal");
+  expect(new Date((await now()).capturedAt).toISOString()).toBe(taken);
+  await admin.delete(`/api/engagements/${engagement}`);
+});
+
 test("what a screenshot may be, and who may add and share one", async ({ page, playwright, baseURL }) => {
   test.skip(isMobile(page), "The same answers whatever the window");
   const [admin, tester, owner] = await Promise.all([apiAs(playwright, baseURL!, "admin"), apiAs(playwright, baseURL!, "tester"), apiAs(playwright, baseURL!, "owner")]);

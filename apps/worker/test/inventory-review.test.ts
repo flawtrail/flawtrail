@@ -294,7 +294,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("reviewing what sources suggest"
     await db.Finding.where({ id: f.id }).updateFirst({ status: "open" });
     expect(await over()).toEqual(["10.42.16.77"]);
     await db.Engagement.where({ id: e.id }).updateFirst({ lock: "locked" });
-    expect(await decideAll(db, (await open()).map((p) => ({ id: p.id })), { do: "accept" }, by)).toEqual((await db.InventoryProposal.where({ state: "outdated" }).all()).filter((p) => p.what !== "tags").map((p) => expect.objectContaining({ id: p.id, state: "outdated" })));
+    // One answer for each, in the order they were asked.
+    const left = await open();
+    expect(left).toHaveLength(2);
+    expect(await decideAll(db, left.map((p) => ({ id: p.id })), { do: "accept" }, by)).toEqual(left.map((p) => expect.objectContaining({ id: p.id, state: "outdated" })));
     expect(await open()).toEqual([]);
     expect((await asset(PORTAL)).hostname).toBe("portal-01");
     expect(await count(db.InventoryAsset)).toBe(1);
