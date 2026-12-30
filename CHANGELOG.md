@@ -4,6 +4,27 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **Asset inventory** is new in the menu: the addresses, hosts, domains, applications, devices and networks of each customer
+  and of your own organisation, with their ports, owners, tags and history. Every value says who said it and when. It works without
+  any engagement, and what may be tested is still the scope. [The guide](docs/INVENTORY.md).
+  - **It fills up from what you already have:** files from Nmap, Masscan, Nessus and other scanners, a list or a
+    spreadsheet, agents, the API, and what somebody writes in. You see what a file would change before anything does.
+  - **You find things among hundreds of thousands of addresses** with filters for ports, software, owners, providers, findings
+    and more, chosen from a list or written in the search: `port:443 software:nginx -tag:PCI`.
+  - **You decide what each source may do** by itself. The rest waits under *Review*. What a person has set isn't overwritten.
+  - **Findings are linked to the assets they are about**, and **Enrich from inventory** in an engagement's scope brings what is known about its
+    targets. The engagement keeps what it took until somebody accepts something newer.
+  - **Fields of your own, screenshots with parts blacked out, and as much history as you want to keep**, all of it under Settings → Asset inventory.
+- Four plugins for it: *ServiceNow CMDB* brings assets and who owns them from your register, and *Censys*, *Shodan* and *ipapi*
+  say what they know about public addresses. They ask only about addresses of the customers an administrator chose.
+- The filters above lists can be searched when they have many choices.
+
+**After the update:** administrators, security leads and pentesters see the inventory, and so does a role of your own that opens every
+engagement and writes findings. Consultants, system owners and people at customers don't until you
+[give it to their role](docs/INVENTORY.md#who-sees-it), and neither do the API keys you have.
+
 ## 0.1.3
 
 - On a phone or a tablet, **Take a picture** opens the camera where you add evidence: for a door that was open, a label on a

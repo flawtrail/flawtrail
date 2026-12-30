@@ -152,7 +152,8 @@ postgresql:
 ```
 
 Flawtrail needs PostgreSQL 15 or newer, and is tested with 19. The user has to own the database, and needs no
-other rights. Does the address belong to
+other rights. If your provider has the extension `pg_trgm`, allow it: a [large asset inventory](INVENTORY.md#large-inventories)
+is searched faster with it. Does the address belong to
 PgBouncer in *transaction* mode? Then also put the one of the server itself in the
 Secret, as `DATABASE_DIRECT_URL`.
 [Why](OPERATIONS.md#behind-a-connection-pooler).

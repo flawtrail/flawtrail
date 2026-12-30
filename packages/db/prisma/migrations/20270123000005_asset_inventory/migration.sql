@@ -450,8 +450,7 @@ CREATE INDEX "InventoryAsset_place_idx" ON "InventoryAsset" ("customerId", "type
 
 -- Searches for any part of a name. Whoever owns a database may add pg_trgm to it. Where that isn't allowed,
 -- or it isn't installed, everything works without: a search in a large inventory only takes longer.
-DO $$
-BEGIN
+DO $$ BEGIN
   CREATE EXTENSION IF NOT EXISTS pg_trgm;
   CREATE INDEX "InventoryAsset_names_idx" ON "InventoryAsset" USING gin (names gin_trgm_ops);
 EXCEPTION WHEN insufficient_privilege OR undefined_file OR undefined_object OR feature_not_supported THEN
