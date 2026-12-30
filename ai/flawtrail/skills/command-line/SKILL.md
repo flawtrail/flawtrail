@@ -88,10 +88,16 @@ that line names no target, give it with `--target`.
 | `add_evidence` | `flawtrail evidence add <finding> request.txt order.png --caption "…"` |
 | `import_scan` | `flawtrail import scan.jsonl` |
 | `report_to_inbox`, `list_my_reports` | `flawtrail inbox add report.md --hint "…"`, `flawtrail inbox` |
+| `search_assets`, `get_asset` | `flawtrail inventory search 10.42.16.0/24`, `flawtrail inventory show 10.42.16.24` |
+| `import_inventory_scan` | `flawtrail inventory import scan.xml`, with `--preview` first |
 
 A finding in triage has no F-number yet: use the id that `new` prints. Then link what you ran to it:
 `flawtrail log link <entry> <finding>`. `new --dry-run` shows what would be sent. Evidence keeps its
 secrets, so look at a file before you send it.
+
+`inventory` needs a permission of its own, which `flawtrail status` shows as *Asset inventory*. Without it, leave it out. What it
+finds was seen some time ago, and isn't always in scope: ask `flawtrail scope <address>` before you test it. With several customers, say
+which with `--customer`.
 
 Each command has examples in `--help`, and prints JSON with `--json`.
 

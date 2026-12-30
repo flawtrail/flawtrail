@@ -1,0 +1,230 @@
+# The asset inventory's file format
+
+Your own scripts, scanners and pipelines can add to the asset inventory. Send
+JSON when you have a lot to say about each asset, and CSV when you have a table.
+Files from Nmap and other common tools need none of this: see
+[Files for the asset inventory](IMPORTING.md#files-for-the-asset-inventory).
+
+There are three ways in:
+
+| How | For | At most |
+|---|---|---|
+| **Asset inventory → Add → Import a file** | People. You see what the file would do before anything is written | 256 MB for a file |
+| `POST /api/v1/inventory/import` | A file from a script or a CI job | 45 MB as it is sent, 256 MB unpacked |
+| `POST /api/v1/inventory/assets` | A script or an agent that has the assets at hand | 1,000 assets in one request |
+
+The two addresses need an API key with the permission *Add to the asset
+inventory*. [What a key may do](AGENTS.md#when-it-works-in-the-asset-inventory)
+is set when it is made: which customers, and whether its new assets wait for
+somebody's approval.
+
+```sh
+gzip -c assets.json | curl --fail-with-body --data-binary @- \
+  -H "Authorization: Bearer $FLAWTRAIL_TOKEN" -H "Content-Type: application/octet-stream" \
+  "https://flawtrail.example.com/api/v1/inventory/import?name=assets.json&customer=ASTER&preview=1"
+```
+
+`preview=1` says what would happen and changes nothing. Leave it out to import.
+
+## JSON
+
+```json
+{
+  "format": "flawtrail.inventory/1",
+  "run": { "id": "nightly-2026-12-04", "tool": "nightly-scan", "finishedAt": "2026-12-04T14:08:21Z" },
+  "customer": "ASTER",
+  "network": "Office",
+  "assets": [
+    {
+      "type": "ip",
+      "value": "10.42.16.24",
+      "observedAt": "2026-12-04T14:05:00Z",
+      "hostname": "portal-01.aster.example",
+      "names": ["portal.aster.example"],
+      "system": "PORTAL",
+      "environment": "Production",
+      "owner": { "person": "kari.nordmann@aster.example" },
+      "team": { "group": "Platform" },
+      "os": "Debian 13",
+      "tags": ["web"],
+      "scanned": { "tcp": "1-1024,8443" },
+      "services": [
+        {
+          "port": 443,
+          "name": "https",
+          "product": "nginx",
+          "version": "1.28.0",
+          "tls": true,
+          "certificate": {
+            "sha256": "3f1c7e0a9b2d4c6e8f0a1b3c5d7e9f102132435465768798a9bacbdcedfe0f1a",
+            "subject": "CN=portal.aster.example",
+            "issuer": "CN=Example CA",
+            "names": ["portal.aster.example"],
+            "notAfter": "2027-03-01T00:00:00Z"
+          },
+          "endpoints": [{ "host": "portal.aster.example", "path": "/", "kind": "http", "responses": [{ "status": 200, "title": "Customer portal" }] }]
+        },
+        { "port": 22, "name": "ssh", "product": "OpenSSH", "version": "9.9" }
+      ]
+    },
+    {
+      "type": "domain",
+      "value": "portal.aster.example",
+      "dns": [{ "type": "A", "value": "203.0.113.24", "ttl": 300 }],
+      "exposure": [{ "level": "exposed", "how": "gateway", "via": "gw-01.aster.example", "port": 443 }]
+    },
+    { "type": "network", "value": "10.42.16.0/24", "name": "Servers" }
+  ]
+}
+```
+
+Only `type` and `value` of an asset are required.
+
+JSON lines work too. The first line can say what the file is about, and each of
+the others is one asset. Say everything about an asset on one line: a line for
+each port is read, and takes much longer.
+
+```jsonl
+{"format":"flawtrail.inventory/1","customer":"ASTER","network":"Office","run":{"id":"nightly-2026-12-04"}}
+{"type":"ip","value":"10.42.16.24","services":[{"port":443,"name":"https"}]}
+{"type":"ip","value":"10.42.16.25","services":[{"port":22,"name":"ssh"}]}
+```
+
+### The file
+
+| Property | What it is |
+|---|---|
+| `format` | `flawtrail.inventory/1`. A new optional property doesn't change the number, anything else does |
+| `run.id` | Your name for this delivery. To `POST /assets`, the same id again changes nothing, so a request can be repeated safely. A file is recognised by its content |
+| `run.finishedAt` | When the scan was done. It is the time of every asset that doesn't have its own |
+| `run.tool` | What made it |
+| `customer` | The key, name or id of a customer, or `own` for the organisation's own inventory. For a file, the customer in the address or on the page counts, and the page warns when the file names another one |
+| `network` | The internal network that private addresses are in, by name. Needed when a customer has several |
+| `assets` | The assets |
+
+### An asset
+
+| Property | What it is |
+|---|---|
+| `type` | `ip`, `host`, `domain`, `application`, `device` or `network` |
+| `value` | The address (IPv4 or IPv6), the network (`10.42.16.0/24`), the domain, or what the thing is called |
+| `name` | What people call it |
+| `externalId` | What you call it, always the same. It is found by that even when its address changes |
+| `network` | As for the file, for this asset only |
+| `observedAt` | When it was seen |
+| `seen` | `false` when this comes from a register and doesn't say that the asset is in use. It isn't "last seen" then |
+| `hostname`, `names` | Its own name, and others that lead to it |
+| `system` | The key or name of a system in Flawtrail |
+| `environment` | Such as `Production` |
+| `owner`, `team` | A person or a group here: an email address or a name, or `{ "person": "…" }` or `{ "group": "…" }` |
+| `os`, `tags` | Text, and a list of texts |
+| `hosting` | `provider`, `region`, `asn` (a number), `asnName`, `country`, `resource` |
+| `exposure` | A list. `level` is `exposed`, `restricted` or `internal`. `how` (`direct`, `gateway`, `vpn`, `other`), `via`, `port`, `transport`, `note` and `observedAt` say more |
+| `fields` | Your own fields, by key: `{ "criticality": "High" }` |
+| `services` | Its ports, see below |
+| `scanned` | Which ports were looked at: `{ "tcp": "1-1024,8443", "udp": "53" }` |
+| `certificates` | Certificates that belong to it and to no port |
+| `dns` | `type`, `value`, `ttl`, `observedAt`, `endedAt` |
+| `relations` | `{ "kind": "runs_on", "to": { "type": "host", "value": "web-01" } }`. `kind` is `resolves_to`, `runs_on`, `published_by`, `part_of` or `uses` |
+| `retired` | `true` when it is gone for good |
+| `record` | `{ "format": "…", "data": … }`: all you have about it, in your own shape. It is kept as it is, without secrets |
+
+### A service
+
+| Property | What it is |
+|---|---|
+| `port`, `transport` | A number, and `tcp` (when left out), `udp` or `sctp` |
+| `state` | `open` (when left out), `filtered`, `closed` or `missing` |
+| `name`, `product`, `version` | `https`, `nginx`, `1.28.0` |
+| `guessed` | `true` when the name is only what usually runs on that port. It never replaces a name that was seen |
+| `tls`, `protocols` | `true`, and a list such as `["TLS 1.3", "HTTP/2"]` |
+| `banner`, `bannerSha256` | What it answered |
+| `software` | A list with `vendor`, `product`, `version`, `part`, `cpe`, `confidence`, `source` and `evidence` |
+| `fingerprints` | A list with `kind`, `value` and `observedAt` |
+| `certificate` | `sha256` is required. `subject`, `issuer`, `names`, `serial`, `notBefore`, `notAfter` and `chain` say more |
+| `endpoints` | Pages and paths: `host`, `path`, `kind`, `technologies`, `observedAt`, and `responses` with `status`, `title`, `server`, `url`, `protocol`, `size` and hashes, in the order they came |
+| `observedAt` | When this port was seen, if that isn't when the asset was |
+
+A property that isn't in these tables is left out. For a file, the answer lists
+them, so a misspelt one doesn't disappear without a word. What has no place of
+its own can go in `record`.
+
+## CSV
+
+The first row has the names of the columns. Commas, semicolons, tabs and quotes
+are found out from the file, and the order of the columns doesn't matter.
+
+```csv
+ip,hostname,port,transport,service,product,version,system,environment,owner,tags,last seen
+10.42.16.24,portal-01.aster.example,443,tcp,https,nginx,1.28.0,PORTAL,Production,kari.nordmann@aster.example,"web;linux",2026-12-04T14:05:00Z
+10.42.16.24,portal-01.aster.example,22,tcp,ssh,OpenSSH,9.9,PORTAL,Production,kari.nordmann@aster.example,"web;linux",2026-12-04T14:05:00Z
+10.42.16.25,batch-07.aster.example,"22, 8443",,,,,,Test,,,
+```
+
+One of the columns `ip`, `hostname`, `domain`, `host`, `subnet`, `url` or
+`value` has to be there. Several rows about the same address become one asset.
+
+| Column | Also read as |
+|---|---|
+| `type`, `value` | `asset type`, `kind`; `asset`, `target` |
+| `ip`, `subnet` | `ip address`, `address`, `ipv4`, `ipv6`; `cidr`, `range` |
+| `hostname`, `domain`, `host`, `url` | `host name`, `computer name`, `server`; `domain name`, `fqdn`, `dns name` |
+| `name`, `id`, `network` | `title`; `external id` |
+| `port`, `transport`, `state` | `ports`; `protocol`, `proto`; `port state`. A port can be `443`, `443/tcp` or `22, 80` |
+| `service`, `product`, `version`, `tls` | `service name`; `software`; `ssl` |
+| `system`, `environment`, `owner`, `team` | `env`; `asset owner`; `support team`, `group` |
+| `os`, `tags` | `operating system`; `labels`. Put `;`, `,` or a vertical bar between tags |
+| `provider`, `region`, `asn`, `country` | `cloud`, `cloud provider`, `hosting`; `as number` |
+| `exposure` | `exposed`. The value is `exposed`, `restricted` or `internal` |
+| `last seen` | `seen`, `observed at`, `timestamp`, `date` |
+
+A column with the name or key of one of your own fields fills that field.
+Norwegian names such as `eier` and `vertsnavn` are read as well. The answer lists
+the columns that have no place. A cell that begins with `=` is text and is never
+worked out.
+
+## What is left out, and what is gone
+
+- **A property that isn't there says nothing.** Neither does `null`, an empty
+  text or an empty list. What the inventory has stays as it is, so you can send
+  only what you know.
+- **A port is only gone when you say that you looked.** With
+  `"scanned": { "tcp": "1-1024" }`, an open port from 1 to 1024 that isn't in
+  `services` becomes *missing*. Without `scanned`, nothing is taken away. An
+  asset that isn't in the file stays too.
+- **What a person decided stays.** When you say something else, a person is asked
+  under **Review**. When two sources say different things, both are kept.
+- **What you say again doesn't repeat.** The history only gets a line when
+  something is different, however often you send it.
+
+## Times
+
+Write them as `2026-12-04T14:08:21Z`, with an offset such as `+01:00`, or as a
+date. Up to nine decimals are kept as you wrote them. In JSON, an asset with a
+time in another form is refused. In CSV, a time without an offset is read as UTC,
+and Unix seconds work too. An asset without a time gets the one of `run`, and
+otherwise the time the file came in.
+
+Send old scans too: something older never replaces what was seen later. An asset
+that was seen more than a day in the future is refused, because a wrong clock
+would win over everything after it.
+
+## Limits
+
+| What | At most |
+|---|---|
+| A file as it is sent | 45 MB. It can be packed with gzip, and the page does that by itself |
+| A file when it is unpacked | 256 MB |
+| Assets in a file | 200,000. The rest is left out, and the answer says so |
+| Assets in one request to `/assets` | 1,000 |
+| One asset | 16 MB, 70,000 services and 200 names |
+| What is kept of a `record` | 256 KB, unless the settings say otherwise |
+
+A file with more than 2,000 assets is read in the background. `run.state` is
+`queued` then, and `GET /api/v1/inventory/runs/<id>` says how far it is.
+
+Passwords, cookies, tokens and keys are taken out before anything is saved, and
+the record says where. Don't rely on it: leave out what doesn't belong there.
+
+Everything in a file is text to Flawtrail. No address in it is opened and
+nothing in it is run.

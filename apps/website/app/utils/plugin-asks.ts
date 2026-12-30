@@ -6,6 +6,7 @@ const ASKS: Record<PluginPermission, { reads: string } | { changes: string }> = 
   "read:people": { reads: "names and roles" },
   "read:away": { reads: "who is away" },
   "read:systems": { reads: "systems" },
+  "read:inventory": { reads: "public addresses and domains" },
   "read:findings": { reads: "findings" },
   "read:drafts": { reads: "drafts" },
   "read:evidence": { reads: "evidence" },
@@ -20,6 +21,7 @@ const ASKS: Record<PluginPermission, { reads: string } | { changes: string }> = 
   "write:inbox": { changes: "the inbox" },
   "write:templates": { changes: "templates" },
   "write:away": { changes: "who is away" },
+  "write:inventory": { changes: "the asset inventory" },
 };
 
 /** As a list in a sentence, that begins with a capital letter. */

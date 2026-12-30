@@ -210,6 +210,8 @@ to pass on `/.well-known/` and `/oauth/` like everything else.
   | *Import scans* | Import what a scanner exported |
   | *Create engagements* | Create new ones. Off until you tick it: see [below](#when-it-creates-engagements) |
   | *Make and edit report themes* | Write drafts of report themes. Off until you tick it, and only there if you manage themes: see [below](#when-it-makes-report-themes) |
+  | *Add to the asset inventory* | Add networks, hosts, domains and services for the customers you select, and what is new about them. Off until you tick it: see [below](#when-it-works-in-the-asset-inventory) |
+  | *Read the asset inventory* | Look things up there. Off until you tick it |
 
 - **Engagements.** One of two:
   - *All engagements* is every engagement the owner can write in, including new ones. Nobody has to
@@ -219,6 +221,7 @@ to pass on `/.well-known/` and `/oauth/` like everything else.
   - *Selected engagements* is the ones you tick, and the agent joins their teams. You see those whose
     team you can change. *Turn off AI for this engagement* doesn't stop it there, because a person
     selected it. The dialog says so when you tick such an engagement.
+- **Asset inventory.** Only for a key with one of those two permissions: all customers, or the ones you tick.
 - **Expires.** You can always revoke the key before that.
 
 Then you see the key, once, with what to paste for Claude Code, for other agents and for a script.
@@ -314,6 +317,32 @@ engagement, so a key that has only this one needs none. People from a customer o
 work for some customers, can't give it: every theme is there for the whole organisation.
 
 Without the permission nothing of a theme can be read, not even its name.
+
+### When it works in the asset inventory
+
+An agent can look up what is known about a target before it starts, and report the hosts and services it finds.
+Reading and adding are two permissions, and you say whose inventory they are for: your own organisation's, some
+customers', or all that you can open. The key needs no engagement for that. A key for engagements sees nothing of the inventory,
+also not of the customer it tests.
+
+- **You can't give more than you have.** For *Add to the asset inventory* you need the right to edit the inventory of
+  each customer you select. When you lose that, the key loses it at once.
+- **Its new assets wait.** They are under *Review* in the inventory until somebody accepts them. What it saw
+  on assets that are there, such as an open port, counts at once. Exposure, tags and fields such as the owner wait too. What a person entered is never changed by an agent.
+- **Trust is set for each agent**, under **Settings → Asset inventory → Sources**: whether new assets, ports, exposure,
+  tags and fields go in at once, wait or are refused. It is the same for all its customers. Create one agent for each customer if you
+  trust it more in one place than in another.
+- **A key that only adds learns nothing.** It hears that a report was received, and which records had a mistake in
+  them, not what was there already. Use that for a scanner on a computer you don't control.
+- **The customers are kept apart.** The same private address can be there for two customers, as two assets. For a customer that
+  the key wasn't given, the answer is the same as for one that doesn't exist.
+- **An administrator can narrow it.** The source has a list of customers too, and both have to allow a report. Pausing the source
+  stops what it sends, whichever key it uses.
+
+What is in the inventory was seen. It doesn't say that anything may be tested: that is the scope of an engagement.
+
+Adding screenshots takes both permissions. Only the team sees a screenshot until a person shares it, and an agent can't look at
+the ones that are there, only read what is said about them.
 
 ## Create an API key of your own
 
@@ -423,6 +452,11 @@ Either way in, it has these tools:
 | `log_note` | Writes in the journal what was tested, or ruled out |
 | `add_lead`, `list_leads`, `update_lead` | [Leads](#leads): what is worth a look and isn't a finding yet |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
+| `list_inventories` | Whose asset inventory it can work in. This and the next five need [permissions of their own](#when-it-works-in-the-asset-inventory) |
+| `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so |
+| `report_assets` | Adds assets it found, or what is new about known ones |
+| `import_inventory_scan` | Sends a scanner's file with hosts and services, such as Nmap's XML |
+| `add_asset_screenshot` | Adds a screenshot to an asset |
 | `get_upload_address` | How it sends a file from its computer, to use as evidence, or as a picture or font in a theme |
 | `import_scan` | Imports a scanner's export |
 | `report_to_inbox` | For something it can't place: the shared inbox |
@@ -555,10 +589,57 @@ curl -X POST https://pentest.example.com/api/v1/engagements \
 The answer has its code, its ID and who leads it. Leave out `customer` when you have none, and write
 `own` for a test of your own organisation.
 
+A new asset in the [inventory](#when-it-works-in-the-asset-inventory), with what runs on it:
+
+```sh
+curl -X POST https://pentest.example.com/api/v1/inventory/assets \
+  -H "Authorization: Bearer $FLAWTRAIL_TOKEN" \
+  -H "content-type: application/json" \
+  -d '{
+    "format": "flawtrail.inventory/1",
+    "customer": "ASTER",
+    "network": "Internal",
+    "run": { "id": "nightly-2026-12-04", "tool": "nmap" },
+    "assets": [{
+      "type": "ip",
+      "value": "10.42.16.24",
+      "hostname": "portal-01",
+      "services": [{ "port": 443, "name": "https", "product": "nginx", "version": "1.29" }]
+    }]
+  }'
+```
+
+To update it, send the same `value` again with only what is new. What you leave out stays as it is:
+
+```json
+{
+  "format": "flawtrail.inventory/1",
+  "customer": "ASTER",
+  "network": "Internal",
+  "assets": [{ "type": "ip", "value": "10.42.16.24", "services": [{ "port": 8443, "name": "https" }] }]
+}
+```
+
+For each asset the answer says what became of it: `created`, `enriched`, `unchanged`, `review` when somebody has to accept it, or
+`rejected`, with why. Up to 1,000 fit in one report. The same `run.id` again changes nothing, so you can
+send a report once more when you aren't sure that it arrived. With `?preview=1` you get the answer and nothing is saved. Leave out
+`customer` when the key has only one, and `network` when there is only one internal network.
+
+A scanner's own file goes to `/api/v1/inventory/import`, as it is or packed with gzip:
+
+```sh
+curl -X POST "https://pentest.example.com/api/v1/inventory/import?name=scan.xml&customer=ASTER" \
+  -H "Authorization: Bearer $FLAWTRAIL_TOKEN" --data-binary @scan.xml
+```
+
+A large file is read in the background. `GET /api/v1/inventory/runs/<id>`, with the id in `run`, says how far it is.
+[All that a report can say](INVENTORY-FORMAT.md), and [which files it takes](IMPORTING.md#files-for-the-asset-inventory).
+[The command line tool](COMMAND-LINE.md#the-asset-inventory) sends files too.
+
 Some things are only here. `GET /api/v1/engagements/<id>/log` reads the [activity log](ACTIVITY-LOG.md), and
 `PATCH /api/v1/engagements/<id>/log/<entry id>` finishes an entry in it. `GET /api/v1/me` says
 whether a key works, what it can do (`may`) and where: `engagementIds` has the selected ones, and is
-`null` for all engagements.
+`null` for all engagements. `inventories` has those whose asset inventory it opens.
 
 Themes are files there: `GET /api/v1/themes/<id>` has the texts and says which pictures and fonts there are,
 and `PATCH` takes the ones that change, with the `revision` you read. `POST /api/v1/themes/check` says what is wrong and

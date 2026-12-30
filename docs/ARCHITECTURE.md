@@ -266,7 +266,7 @@ belong to. The activity feed says that an earlier text was used, not which one.
   on `/api/v1/**` and `/api/mcp`, have an optional expiry, are rate limited, and their
   permissions are capped to `agent.submit` and `imports.run` whatever role the agent has.
 - What a key may do besides reading is a list (`TOKEN_RIGHTS` in core): `findings`, `report`, `log`,
-  `imports`, `engagements`, `themes`. A connected app gets the same list from what the person chose
+  `imports`, `engagements`, `themes`, `inventory`, `inventory_read`. A connected app gets the same list from what the person chose
   (`rightsOf`). Every operation asks `assertAgentMay` for the one it needs, and each route and
   each MCP tool names it, so the API reference and `tools/list` say the same.
 - `callerOfKey` in `server/utils/auth.ts` turns the row into who is asking, at every request, and is
@@ -285,6 +285,11 @@ belong to. The activity feed says that an earlier text was used, not which one.
 - `themes` belongs to the organisation and to no engagement, so where the key works says nothing about it. It hangs on
   who gave it (`agentMay` in `server/utils/agent-rights.ts`), who has to manage themes at every use. Nobody
   from a consultancy or a customer, or with only some customers, can give it.
+- `inventory` and `inventory_read` hang on whose inventory instead: `inventoryOf` on the key or the connection has ids of customers,
+  `own`, or `*`. Each use asks both that and what whoever gave it may do now (`customersOf` in `server/utils/agent-inventory.ts`). An agent is a
+  source of its own there (`agent:<its id>`), which starts with the customers of its key and lets new assets wait. A key without
+  `inventory_read` is told only what was wrong in what it sent, never what became of the rest (`told`). A large file waits for the worker,
+  which asks the web app whether the key still works before it reads it.
 - What an agent writes in a theme is its draft, never a version. `Theme.agentChange` keeps the draft from before the first
   change that no person has published or undone, and a revision (a hash of the draft) stands for what the writer
   read. `server/utils/theme-drafts.ts` turns a draft into the files of its folder and back. In place of a stored
