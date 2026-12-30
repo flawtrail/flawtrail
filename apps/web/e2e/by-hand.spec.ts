@@ -149,7 +149,7 @@ const onTop = (what: Locator) =>
 
 test("a dialog that opens from a side panel lies on top of it, the second time too", async ({ page }) => {
   // Not a real key, so that the seeded agent stays as it is.
-  await page.route("**/api/agents/*/tokens", (r) => r.fulfill({ status: 201, json: { id: "none", name: "Second key", secret: "not-a-key", rights: [], reach: "teams", expiresAt: null } }));
+  await page.route("**/api/agents/*/tokens", (r) => r.fulfill({ status: 201, json: { id: "none", name: "Second key", secret: "not-a-key", rights: [], reach: "teams", inventoryOf: [], expiresAt: null } }));
   await page.goto("/settings/agents");
   await press(page.getByRole("button", { name: "Recon agent", exact: true }));
   const panel = page.getByRole("dialog", { name: "Recon agent", exact: true });

@@ -7,7 +7,7 @@ import { expect, expectNoHorizontalOverflow, isMobile, test } from "./fixtures";
 import { apiAs } from "./helpers";
 
 // The pages of the asset inventory: from a network to an address and back to the same place, what people change by hand,
-// and a field with a person in it. The first test reads the example data; the others have a customer of their own.
+// and a field with a person in it. Each test has a customer of its own, so none depends on how much example data there is.
 
 test.afterAll(() => closeDb());
 
@@ -40,8 +40,13 @@ async function press(page: Page, row: Locator): Promise<number> {
   return page.evaluate(() => (window as { at?: number }).at!);
 }
 
-test("from a network to an address and back to the same place in the list", async ({ page }) => {
+test("from a network to an address and back to the same place in the list", async ({ page, playwright, baseURL }) => {
   const phone = isMobile(page);
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const c = await customer(admin);
+  // Two pages of them.
+  const hosts = Array.from({ length: 120 }, (_, i) => ({ type: "ip" as const, value: `10.42.${16 + (i % 8)}.${20 + i}`, hostname: `host-${i}.aster.internal` }));
+  await add(c.id, [{ type: "network", value: "10.42.0.0/16", name: "Internal network" }, { type: "network", value: "10.42.16.0/20", name: "Data centre Oslo" }, ...hosts]);
   await page.goto("/systems");
   if (phone) await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("link", { name: "Asset inventory", exact: true }).first().click();
@@ -49,8 +54,8 @@ test("from a network to an address and back to the same place in the list", asyn
 
   // Whose it is, then a part of the internal network.
   await (await side(page)).getByRole("button", { name: /^Customer:/ }).click();
-  await page.getByRole("menuitemcheckbox", { name: /^Aster AS/ }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Aster AS" })).toBeVisible();
+  await page.getByRole("menuitemcheckbox", { name: new RegExp(`^${c.name}`) }).click();
+  await expect(page.getByRole("heading", { level: 1, name: c.name })).toBeVisible();
   await (await side(page)).getByRole("link", { name: /^10\.42\.16\.0\/20/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "10.42.16.0/20" })).toBeVisible();
   await expect(page.getByText("Data centre Oslo").and(page.locator(":visible")).first()).toBeVisible();
@@ -105,6 +110,7 @@ test("from a network to an address and back to the same place in the list", asyn
   await page.goBack();
   await expect(row).toContainText(address);
   await expect.poll(async () => Math.abs((await scroller(page)) - before)).toBeLessThan(4);
+  await c.away();
 });
 
 test("assets are added, tagged, put away and deleted by hand", async ({ page, playwright, baseURL }) => {

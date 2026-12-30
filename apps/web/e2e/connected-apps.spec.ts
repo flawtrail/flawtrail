@@ -214,7 +214,10 @@ test("the asset inventory: only when they choose it, and only of the customer th
   // An administrator, who can open all of them.
   const p = await newPerson({ role: "admin", nowhere: true });
   const stamp = randomBytes(4).toString("hex");
-  const [aster, orbit] = await Promise.all(["Aster AS", "Orbit AS"].map((name) => db.Customer.select("id", "name", "key").create({ name: `${name} ${stamp}`, key: `${name[0]}${stamp}`.toUpperCase() })));
+  // So many that the list has a search field.
+  const names = ["Aster AS", "Orbit AS", ...Array.from({ length: 7 }, (_, i) => `Customer ${i + 1}`)];
+  const customers = await Promise.all(names.map((name, i) => db.Customer.select("id", "name", "key").create({ name: `${name} ${stamp}`, key: `K${i}${stamp}`.toUpperCase() })));
+  const [aster, orbit] = customers;
   try {
     await letEverybody(true);
     const app = await newClient();
@@ -255,7 +258,7 @@ test("the asset inventory: only when they choose it, and only of the customer th
     await expect(page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Connected apps" }) })).toContainText(aster!.name);
   } finally {
     const agents = (await db.User.where({ ownerId: p.id }).select("id").all()).map((u) => u.id);
-    for (const c of [aster!, orbit!])
+    for (const c of customers)
       await db.transaction(async (tx) => {
         await deleteInventoryOf(tx, c.id);
         await tx.Customer.where({ id: c.id }).deleteFirst();
