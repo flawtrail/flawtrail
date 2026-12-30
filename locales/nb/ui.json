@@ -7,6 +7,7 @@
   "increase": "Øk",
   "decrease": "Reduser",
   "select": "Velg …",
+  "divider": "Dra for å endre størrelsen, dobbeltklikk for å nullstille",
   "andMore_one": "og {{count}} til",
   "andMore_other": "og {{count}} til",
   "calendar": {

@@ -97,7 +97,6 @@ apps/web/app/components/report/ReportAi.vue
 apps/web/app/components/report/ReportComments.vue
 apps/web/app/components/report/ReportDeliverDialog.vue
 apps/web/app/components/report/ReportDelivered.vue
-apps/web/app/components/report/ReportDivider.vue
 apps/web/app/components/report/ReportDownload.vue
 apps/web/app/components/report/ReportLetterDialog.vue
 apps/web/app/components/report/ReportLinkDialog.vue

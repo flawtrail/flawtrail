@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { $t } from "@flawtrail/i18n/say";
 import Icon from "./Icon.vue";
 import Tooltip from "./Tooltip.vue";
 
@@ -48,7 +49,7 @@ function onKey(e: KeyboardEvent) {
 </script>
 
 <template>
-  <Tooltip content="Drag to resize, double-click to reset" :placement="below ? 'top' : 'left'">
+  <Tooltip :content="$t('ui.divider')" :placement="below ? 'top' : 'left'">
     <!-- A press on it leaves the cursor where it is in the text. -->
     <div
       role="separator"

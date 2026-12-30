@@ -39,7 +39,11 @@ describe("the plugin for Claude Code", () => {
   });
 
   it("names tools that exist, and all of them", () => {
-    expect([...new Set([...toolsIn(whole("pentest")), ...toolsIn(whole("make-theme"))])].sort()).toEqual(Object.keys(MCP_INPUTS).sort());
+    // Themes are made with the tools of the theme kit too.
+    const kit = [...read("packages/theme-kit/src/mcp/tools.ts").matchAll(/= tool\(\s*"([a-z_]+)"/g)].map((m) => m[1]!);
+    expect(kit).toContain("inspect_selection");
+    const named = [...new Set([...toolsIn(whole("pentest")), ...toolsIn(whole("make-theme"))])];
+    expect(named.filter((tool) => !kit.includes(tool)).sort()).toEqual(Object.keys(MCP_INPUTS).sort());
     for (const tool of toolsIn(whole("command-line"))) expect(Object.keys(MCP_INPUTS), tool).toContain(tool);
   });
 
