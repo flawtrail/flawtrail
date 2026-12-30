@@ -124,7 +124,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("merging and separating assets",
     const { mergeId } = await mergeAssets(db, kept.id, gone.id, by);
     expect(await count(db.InventoryFinding)).toBe(1);
     expect(await everything()).not.toEqual(before);
-    expect(await undoMerge(db, mergeId, by)).toEqual({ keptId: kept.id, goneId: gone.id, stays: [], lost: {} });
+    expect(await undoMerge(db, mergeId, by)).toEqual({ keptId: kept.id, goneId: gone.id, stays: [], lost: {}, unlinked: [] });
     const after = await everything();
     for (const t of Object.keys(before)) expect(after[t as "assets"], t).toEqual(before[t as "assets"]);
     await expect(undoMerge(db, mergeId, by)).rejects.toThrow("undone already");
@@ -163,6 +163,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("merging and separating assets",
   it("undoes it after more was said, and what a person changed stays where it is", async () => {
     const { kept, gone } = await two();
     const { mergeId } = await mergeAssets(db, kept.id, gone.id, by);
+    // Ports that nobody saw at either of them before: one at each, and one at both.
+    await give(nmap, [{ type: "ip", value: "10.42.16.99", observedAt: at(12), services: [{ port: 9090 }, { port: 9100 }] }, { type: "ip", value: "10.42.16.24", observedAt: at(12), services: [{ port: 9091 }, { port: 9100 }] }]);
     await give(cmdb, [{ type: "ip", value: "10.42.16.99", environment: "Staging", observedAt: at(13) }]);
     await give(nmap, [{ type: "ip", value: "10.42.16.99", observedAt: at(13), services: [{ port: 8443, name: "https", banner: "newer" }] }, { type: "ip", value: "10.42.16.24", observedAt: at(13), services: [{ port: 22, version: "9.9" }] }]);
     await give(await byHand(db), [{ type: "ip", value: "10.42.16.24", team: null }], { held: true, byId: me });
@@ -176,7 +178,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("merging and separating assets",
     // What came in under its own name in the meantime was about this one.
     expect(b).toMatchObject({ environment: "Staging", hostname: "portal-01-mgmt", mergedIntoId: null });
     const on = async (id: string) => (await db.InventoryService.where({ assetId: id }).orderBy((s) => s.port.asc()).all()).map((s) => s.port);
-    expect([await on(a.id), await on(b.id)]).toEqual([[22, 443], [443, 8443]]);
+    expect([await on(a.id), await on(b.id)]).toEqual([[22, 443, 9091, 9100], [443, 8443, 9090]]);
+    expect(await count(db.InventoryService.where((s) => s.asId.isNotNull()))).toBe(0);
     const seen = await db.InventoryObservation.where({ assetId: b.id }).include("service").all();
     expect(seen.filter((o) => o.service?.port === 8443)).toHaveLength(2);
     expect(seen.every((o) => o.service?.assetId === b.id)).toBe(true);

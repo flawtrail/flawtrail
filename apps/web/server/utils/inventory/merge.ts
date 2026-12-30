@@ -1,7 +1,8 @@
 import { isNothing, isWho, type AssetType, type Who } from "@flawtrail/core/inventory";
-import type { Db, Row } from "@flawtrail/db";
-import { assetFields, canBeOne, mergeAssets, sameAnswer, tryOut, undoMerge, valueOf, type By } from "@flawtrail/db/inventory";
+import { count, type Db, type Row } from "@flawtrail/db";
+import { assetFields, canBeOne, mergeAssets, sameAnswer, tryOut, undoMerge, valueOf, type By, type Undone } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
+import { reviewable } from "./review";
 import { orSay } from "./settings";
 import { whoIn } from "./who";
 
@@ -33,9 +34,17 @@ async function valuesOf(db: Db, assets: Asset[]) {
 export async function mergePreview(user: SessionUser, kept: Asset, gone: Asset, by: By) {
   const before = await valuesOf(db, [kept, gone]);
   const [a, b] = [before.of(kept), before.of(gone)];
+  // Of findings and questions only those that this person can open: a number tells about the others too.
+  const [finding, question] = [await findingScope(user), await reviewable(user, kept.customerId, true)];
+  const mine = async (tx: Db) => ({
+    findings: await count(tx.InventoryFinding.where({ assetId: kept.id }).where((l) => l.finding.some(finding))),
+    proposals: await count(tx.InventoryProposal.where({ assetId: kept.id }).where(question)),
+  });
   const done = await orSay(tryOut(db, async (tx) => {
+    const had = await mine(tx);
     const { asset, moved, samePorts } = await mergeAssets(tx, kept.id, gone.id, by);
-    return { asset, moved, samePorts, values: (await valuesOf(tx, [asset])).of(asset) };
+    const has = await mine(tx);
+    return { asset, moved, samePorts, findings: has.findings - had.findings, proposals: has.proposals - had.proposals, values: (await valuesOf(tx, [asset])).of(asset) };
   }));
   const who = await whoIn([...a.values(), ...b.values(), ...done.values.values()]);
   const systems = await db.System.where(systemScope(user)).where((s) => s.id.in([a.get("system"), b.get("system"), done.values.get("system")].filter((v): v is string => typeof v === "string"))).select("id", "name").all();
@@ -52,7 +61,7 @@ export async function mergePreview(user: SessionUser, kept: Asset, gone: Asset, 
     tags: done.asset.tags,
     news: { tags: done.asset.tags.filter((t) => !kept.tags.includes(t)) },
     /** What comes along from the one that goes, and ports that both have and that are one afterwards. */
-    comes: { services: n("InventoryService"), findings: n("InventoryFinding"), images: n("InventoryImage"), notes: n("InventoryNote"), dns: n("InventoryDns"), relations: n("InventoryRelation"), certificates: n("InventoryCertificateUse"), snapshots: n("InventorySnapshot"), proposals: n("InventoryProposal") },
+    comes: { services: n("InventoryService"), findings: done.findings, images: n("InventoryImage"), notes: n("InventoryNote"), dns: n("InventoryDns"), relations: n("InventoryRelation"), certificates: n("InventoryCertificateUse"), snapshots: n("InventorySnapshot"), proposals: done.proposals },
     same: { services: done.samePorts },
     exposure: { kept: kept.exposure, gone: gone.exposure, after: done.asset.exposure, via: done.asset.exposedVia },
   };
@@ -66,13 +75,11 @@ export async function mergeFor(user: SessionUser, id: string) {
   if (!merge || !kept || !gone) throw sayError(404, "missing.merge");
   return { merge, kept, gone };
 }
-export async function undoPreview(id: string, by: By) {
-  const { stays, lost } = await orSay(tryOut(db, (tx) => undoMerge(tx, id, by)));
-  return undone(stays, lost);
-}
+export const undoPreview = async (user: SessionUser, id: string, by: By) => undone(user, await orSay(tryOut(db, (tx) => undoMerge(tx, id, by))));
 /** What can't be moved back, in what the fields are called. */
-export async function undone(stays: string[], lost: Awaited<ReturnType<typeof undoMerge>>["lost"]) {
-  const defs = await assetFields(db, { archived: true });
-  return { stays: stays.map((key) => ({ key, label: defs.find((d) => d.key === key)?.label ?? "" })), lost: { services: lost.InventoryService ?? 0, images: lost.InventoryImage ?? 0, notes: lost.InventoryNote ?? 0, findings: lost.InventoryFinding ?? 0 } };
+export async function undone(user: SessionUser, { stays, lost, unlinked }: Undone) {
+  const [defs, finding] = [await assetFields(db, { archived: true }), await findingScope(user)];
+  const findings = unlinked.length ? await count(db.Finding.where((f) => f.id.in(unlinked)).where(finding)) : 0;
+  return { stays: stays.map((key) => ({ key, label: defs.find((d) => d.key === key)?.label ?? "" })), lost: { services: lost.InventoryService ?? 0, images: lost.InventoryImage ?? 0, notes: lost.InventoryNote ?? 0, findings } };
 }
 export const refShort = (a: Asset) => ({ id: a.id, type: a.type as AssetType, key: a.key, name: a.name, hostname: a.hostname });

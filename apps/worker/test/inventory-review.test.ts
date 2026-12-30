@@ -244,6 +244,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("reviewing what sources suggest"
     await answer("22/tcp", { do: "correct", value: { name: "sftp", product: "OpenSSH", version: "10" } });
     await answer("internal", { do: "accept" });
     expect((await ports())[0]).toEqual([22, "sftp", "10", true]);
+    // Nobody knows what it is after all: a person can say that too.
+    await give(agent, [{ type: "ip", value: PORTAL, observedAt: at(5), services: [{ port: 22, name: "ssh", product: "Dropbear", version: "2024.85" }] }]);
+    await answer("22/tcp", { do: "correct", value: { name: "ssh", product: "", version: "" } });
+    expect(await db.InventoryService.first({ assetId: a.id, port: 22 })).toMatchObject({ name: "ssh", product: "", version: "", held: true });
     expect((await asset(PORTAL)).exposure).toBe("internal");
     await give(agent, [{ type: "ip", value: PORTAL, observedAt: at(6), exposure: [{ level: "exposed", via: "shop.aster.example" }] }]);
     await answer("shop.aster.example", { do: "correct", value: { level: "restricted", via: "vpn.aster.example", how: "vpn" } });

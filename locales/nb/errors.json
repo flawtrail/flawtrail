@@ -75,7 +75,8 @@
     "chooseInventory": "Velg hvilken eiendelsoversikt API-nøkkelen åpner.",
     "inventoriesChanged": "Du kan ikke lenger åpne en av disse eiendelsoversiktene. Last inn siden på nytt og velg igjen.",
     "noInventoryForConsultancies": "Denne agenten tilhører noen i et konsulentselskap, så den kan ikke åpne eiendelsoversikten. Velg en annen eier.",
-    "trustedElsewhere": "Denne kilden får legge til i eiendelsoversikten uten gjennomgang, for kundene en administrator har valgt. Bare noen som administrerer eiendelsoversikten, kan gi den tilgang til flere."
+    "trustedElsewhere": "Denne kilden får legge til i eiendelsoversikten uten gjennomgang, for kundene en administrator har valgt. Bare noen som administrerer eiendelsoversikten, kan gi den tilgang til flere.",
+    "chosenElsewhere": "En administrator har valgt hvilke kunder denne kilden får legge til i eiendelsoversikten for. Bare noen som administrerer eiendelsoversikten, kan gi den tilgang til flere."
   },
   "secondStep": {
     "onAlready": "Totrinnsinnlogging er allerede på.",
@@ -281,6 +282,8 @@
     "gone": "Filen er ikke her lenger. Velg den på nytt.",
     "stopped": "Importen stoppet halvveis. Prøv igjen. Stopper den på nytt, kan den som drifter Flawtrail se i loggen til arbeideren.",
     "already": "Noen andre importerer denne filen akkurat nå.",
-    "noImport": "Den importen er ikke her lenger. Se etter den under Kilder."
+    "noImport": "Den importen er ikke her lenger. Se etter den under Kilder.",
+    "paused": "Import fra {{name}} er satt på pause. Noen som administrerer eiendelsoversikten, kan slå den på igjen under Kilder.",
+    "disconnected": "{{name}} er koblet fra eiendelsoversikten. Noen som administrerer eiendelsoversikten, kan slå den på igjen under Kilder."
   }
 }

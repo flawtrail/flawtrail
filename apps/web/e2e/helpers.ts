@@ -18,11 +18,11 @@ export async function engagementIds(api: APIRequestContext): Promise<Record<stri
 }
 
 /** Every page in app/pages as its address, with [id] for what is one of many. A new one is in it by itself. */
-export const pagesBut = (leftOut: RegExp): string[] =>
-  readdirSync(fileURLToPath(new URL("../app/pages", import.meta.url)), { recursive: true, encoding: "utf8" })
-    .map((file) => file.replaceAll("\\", "/"))
-    .filter((file) => file.endsWith(".vue") && !leftOut.test(file))
-    .map((file) => `/${file}`.replace(/(\/index)?\.vue$/, "") || "/");
+export const pagesBut = (leftOut: RegExp): string[] => {
+  const files = readdirSync(fileURLToPath(new URL("../app/pages", import.meta.url)), { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/"));
+  // inventory.vue is only the frame around inventory/index.vue: one address.
+  return [...new Set(files.filter((file) => file.endsWith(".vue") && !leftOut.test(file)).map((file) => `/${file}`.replace(/(\/index)?\.vue$/, "") || "/"))];
+};
 
 /** Puts something seeded in the place of every [id], and the given engagement for an engagement. */
 export async function seededIn(admin: APIRequestContext, engagement: string): Promise<(path: string) => string> {

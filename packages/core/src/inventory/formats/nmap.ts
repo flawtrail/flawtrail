@@ -13,11 +13,11 @@ const LOOKS = new Set(["syn", "connect", "udp"]);
 const SURE = 95;
 
 export function nmapReader(found: Found, o: ReadOptions): Reader {
-  const looked: { tcp?: string; udp?: string } = {};
+  const looked: { tcp?: Looked; udp?: Looked } = {};
   let ended: string | undefined;
   const xml = new XmlReader(new Set(["host"]), {
     open(name, attrs) {
-      if (name === "scaninfo" && LOOKS.has(attrs.type ?? "") && (attrs.protocol === "tcp" || attrs.protocol === "udp")) looked[attrs.protocol] = attrs.services;
+      if (name === "scaninfo" && LOOKS.has(attrs.type ?? "") && (attrs.protocol === "tcp" || attrs.protocol === "udp")) looked[attrs.protocol] = lookedAt(attrs.services);
       if (name === "finished") {
         ended = attrs.time;
         if (attrs.exit === "error") found.note("failed", 1, attrs.errormsg);
@@ -38,7 +38,7 @@ export function nmapReader(found: Found, o: ReadOptions): Reader {
   };
 }
 
-function host(node: XmlNode, looked: { tcp?: string; udp?: string }, o: ReadOptions): AssetReport | null {
+function host(node: XmlNode, looked: { tcp?: Looked; udp?: Looked }, o: ReadOptions): AssetReport | null {
   const status = child(node, "status")?.attrs;
   const address = children(node, "address").find((a) => a.attrs.addrtype !== "mac");
   const ip = parseIp(address?.attrs.addr ?? "");
@@ -71,8 +71,21 @@ function host(node: XmlNode, looked: { tcp?: string; udp?: string }, o: ReadOpti
   };
 }
 
+/** The ports that a scan looked at. It is the same for all its hosts, so it is read once. */
+interface Looked {
+  text: string;
+  /** Null: it can't be read. */
+  ranges: [number, number][] | null;
+}
+/** A part of them is still true. */
+const shortened = (ports: string) => (ports.length > 20_000 ? ports.slice(0, ports.lastIndexOf(",", 20_000)) : ports);
+const lookedAt = (services: string | undefined): Looked | undefined => {
+  const text = shortened(services ?? "");
+  return text ? { text, ranges: portRanges(text) } : undefined;
+};
+
 /** The ports that were looked at and gave an answer that can be told apart. Undefined: nothing can be said. */
-function claim(kind: "tcp" | "udp", all: string | undefined, listed: XmlNode[], extra: XmlNode[]): string | undefined {
+function claim(kind: "tcp" | "udp", all: Looked | undefined, listed: XmlNode[], extra: XmlNode[]): string | undefined {
   if (!all) return undefined;
   // "open|filtered": it may well be open, so it isn't missing either.
   const unsure = listed.filter((p) => p.attrs.protocol === kind && (child(p, "state")?.attrs.state ?? "").includes("|")).map((p): [number, number] => [Number(p.attrs.portid), Number(p.attrs.portid)]);
@@ -85,11 +98,9 @@ function claim(kind: "tcp" | "udp", all: string | undefined, listed: XmlNode[], 
     if (!these.length || these.some((r) => !r)) return undefined;
     for (const r of these) unsure.push(...r!);
   }
-  const ranges = unsure.length ? portRanges(all) : null;
-  if (unsure.length && !ranges) return undefined;
-  const text = ranges ? without(ranges, unsure).map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(",") : all;
-  // A part of them is still true.
-  return (text.length > 20_000 ? text.slice(0, text.lastIndexOf(",", 20_000)) : text) || undefined;
+  if (unsure.length && !all.ranges) return undefined;
+  const text = unsure.length ? without(all.ranges!, unsure).map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(",") : all.text;
+  return shortened(text) || undefined;
 }
 function without(ranges: [number, number][], holes: [number, number][]): [number, number][] {
   const sorted = [...holes].sort((x, y) => x[0] - y[0]);
@@ -211,10 +222,11 @@ function certificateOf(script: XmlNode, o: ReadOptions): CertificateReport | und
   return { sha256, ...(subject && { subject }), ...(issuer && { issuer }), ...(names.length && { names }), ...(notBefore && { notBefore }), ...(notAfter && { notAfter }) };
 }
 
+const BEGIN = "-----BEGIN CERTIFICATE-----";
 /** The bytes between BEGIN and END CERTIFICATE. */
 export function pem(text: string): Uint8Array | null {
-  const body = /-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----/.exec(text)?.[1] ?? "";
-  return bytes(body);
+  const [from, to] = [text.indexOf(BEGIN), text.indexOf("-----END CERTIFICATE-----")];
+  return from < 0 || to < from ? null : bytes(text.slice(from + BEGIN.length, to));
 }
 export function bytes(base64: string): Uint8Array | null {
   const bare = base64.replace(/\s+/g, "");

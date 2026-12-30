@@ -45,7 +45,7 @@ export default defineEventHandler(async (event) => {
   if (created + enriched + waiting) await recordActivity(event, { actor: user, action: "sent_to_inventory", entityType: "finding", entityId: id, engagementId: finding.engagementId, findingId: id, systemId: finding.systemId, metadata: { title: finding.title, number: finding.number } });
   // The new ones are what this finding is about.
   for (const r of sent.results) {
-    if (r.result === "created" && r.assetId) await linkFinding(event, user, finding, { id: r.assetId, key: r.what }, {});
+    if (r.result === "created" && r.assetId) await linkFinding(event, user, finding, { id: r.assetId }, {});
   }
   return { changed: created + enriched, waiting, why: [...new Set(sent.results.flatMap((r) => r.why))].slice(0, 10), copied: sent.copied.length };
 });

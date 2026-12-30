@@ -19,6 +19,8 @@ export function words(v: unknown, max = 200): string | undefined {
   const s = typeof v === "string" ? v.trim() : typeof v === "number" && Number.isFinite(v) ? String(v) : "";
   return s ? s.slice(0, max) : undefined;
 }
+/** A line of a list without what somebody wrote after # or //. */
+export const withoutRemark = (line: string): string => line.replace(/(?:^|\s)(?:#|\/\/)[\s\S]*$/, "").trim();
 export const texts = (v: unknown, most: number, max = 200): string[] => [...new Set(listOf(v).flatMap((x) => words(x, max) ?? []))].slice(0, most);
 
 /** A whole number from 0 to `max`. "443" is one too, and 1e3 or -1 aren't. */
@@ -38,7 +40,7 @@ export function time(v: unknown): string | undefined {
     const ms = Number(v) * 1000;
     return ms > 0 && ms < 253_402_300_800_000 ? new Date(ms).toISOString().replace(".000Z", "Z") : undefined;
   }
-  const s = typeof v === "string" ? v.trim().replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:)/, "$1T$2") : "";
+  const s = typeof v === "string" ? v.trim().replace(/^(\d{4}-\d{2}-\d{2})(?: (?=\d{2}:)|$)/, (_, date: string) => `${date}T`).replace(/T$/, "T00:00Z") : "";
   // Without a zone it is what the scanners mean: UTC.
   const zoned = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?$/.test(s) ? `${s}Z` : s;
   return zoned && instant.safeParse(zoned).success ? zoned : undefined;
@@ -99,9 +101,9 @@ export class Together {
     private readonly o: { scanned?: string; format?: string } = {},
   ) {}
 
-  /** Null: there are more than fit. */
-  at(type: AssetType, value: string, seen?: string): Building | null {
-    const key = `${type} ${value}`;
+  /** Null: there are more than fit. The same private address can be in more than one network. */
+  at(type: AssetType, value: string, seen?: string, network?: string): Building | null {
+    const key = `${type} ${value} ${network ?? ""}`;
     let b = this.all.get(key);
     if (!b) {
       if (this.all.size >= this.found.most) {

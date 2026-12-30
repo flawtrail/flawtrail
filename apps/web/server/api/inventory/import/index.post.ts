@@ -17,7 +17,7 @@ const body = z.object({
 
 /** What a file would do to an inventory, or does it. A large one goes on in the worker: [id].get.ts says how far it is. */
 export default defineEventHandler(async (event) => {
-  const user = await requireInventory(event, "edit");
+  const user = await requireInventory(event, "add");
   const { customer, ...b } = await readValid(event, body);
   const customerId = await requireInventoryOf(user, customer);
   const { audit, ...state } = await importInventory(event, { ...b, network: b.network || undefined, scanned: b.scanned || undefined, user, customerId });

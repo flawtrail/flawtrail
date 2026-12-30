@@ -179,6 +179,8 @@ export const engagementGivesSchema = z.object({
 export const sourceRulesSchema = z.object({
   /** Whose inventory it reaches: ids of customers, "own", or "*" for all of them. */
   customers: z.array(z.string().max(64)).max(1000).default([]),
+  /** An administrator changed whose it reaches. A new key or app doesn't add to that by itself any more. */
+  chosen: z.boolean().default(false),
   /** Which kinds of asset. Empty: all. */
   types: z.array(z.enum(ASSET_TYPES)).default([]),
   /** Assets that aren't there yet. */

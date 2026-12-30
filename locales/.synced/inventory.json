@@ -145,7 +145,8 @@
     "andMore": "{{first}} and {{count}} more",
     "more": "Details",
     "networks_one": "{{count}} network",
-    "networks_other": "{{count}} networks"
+    "networks_other": "{{count}} networks",
+    "nothingYet": "Assets show up here when somebody imports a scan, or when an agent or a plugin reports them."
   },
   "filter": {
     "port": "Open port",
@@ -278,7 +279,8 @@
     },
     "edit": "Edit",
     "copy": "Copy its address",
-    "under": "Under"
+    "under": "Under",
+    "exposureUnknown": "Exposure unknown"
   },
   "ports": {
     "port": "Port",
@@ -560,7 +562,9 @@
     "example": {
       "application": "Customer portal",
       "device": "Printer, 2nd floor"
-    }
+    },
+    "chooseNetwork": "Choose a network",
+    "networkHelp": "Several internal networks can have the same address or name in them."
   },
   "plugins": {
     "fromEnvironment": "From the environment ({{name}})",
@@ -978,7 +982,9 @@
       "cdn_one": "{{count}} address belongs to a content delivery network and isn't added as an asset. {{detail}}",
       "cdn_other": "{{count}} addresses belong to content delivery networks and aren't added as assets. {{detail}}",
       "noPorts": "The file doesn't say which port was looked at, so only the addresses are read.",
-      "noHosts": "There are no assets in this file."
+      "noHosts": "There are no assets in this file.",
+      "dates_one": "{{count}} date can't be read, so that asset counts as seen now. Write it like 2026-06-04. {{detail}}",
+      "dates_other": "{{count}} dates can't be read, so those assets count as seen now. Write them like 2026-06-04. The first is {{detail}}"
     },
     "moreChanges_one": "And {{count}} more change",
     "moreChanges_other": "And {{count}} more changes",

@@ -75,7 +75,8 @@
     "chooseInventory": "Choose whose asset inventory the API key opens.",
     "inventoriesChanged": "You can no longer open one of these asset inventories. Reload the page and choose again.",
     "noInventoryForConsultancies": "This agent belongs to somebody from a consultancy, so it can't open the asset inventory. Choose another owner.",
-    "trustedElsewhere": "This source is trusted to add to the asset inventory without review, for the customers an administrator chose. Only somebody who manages the asset inventory can let it in to more."
+    "trustedElsewhere": "This source is trusted to add to the asset inventory without review, for the customers an administrator chose. Only somebody who manages the asset inventory can let it in to more.",
+    "chosenElsewhere": "An administrator chose which customers this source may add to in the asset inventory. Only somebody who manages the asset inventory can let it in to more."
   },
   "secondStep": {
     "onAlready": "Two-factor authentication is already on.",
@@ -281,6 +282,8 @@
     "gone": "That file isn't here any more. Choose it again.",
     "stopped": "The import stopped halfway. Try again. If it stops again, whoever runs Flawtrail can look in the worker's log.",
     "already": "Somebody else is importing this file right now.",
-    "noImport": "That import isn't here any more. Look for it under Sources."
+    "noImport": "That import isn't here any more. Look for it under Sources.",
+    "paused": "Imports from {{name}} are paused. Somebody who manages the asset inventory can turn them on again under Sources.",
+    "disconnected": "{{name}} is disconnected from the asset inventory. Somebody who manages the asset inventory can turn it on again under Sources."
   }
 }

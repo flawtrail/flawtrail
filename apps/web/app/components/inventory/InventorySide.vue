@@ -20,20 +20,22 @@ const to = (q: ListQuery) => listPath({ customer: customer.value ?? undefined, .
 /** One row is chosen at most: the one that the list is about. */
 const is = (q: ListQuery) => !chosen.value.view && PLACE.every((k) => (chosen.value[k] ?? "") === (q[k] ?? ""));
 const all = computed(() => o.value.counts.hosts + o.value.counts.domains + o.value.counts.applications + o.value.counts.networks);
-const where = (h: { provider: string; region: string }): ListQuery => ({ provider: h.provider || "none", region: h.region || "none" });
 /** Providers that are used in more than one place get a line of their own, with the places under it. */
 const providers = computed(() => {
-  const by = new Map<string, { provider: string; name: string; count: number; regions: { region: string; count: number }[] }>();
-  for (const h of o.value.public.hosted) {
-    const p = by.get(h.provider) ?? { provider: h.provider, name: h.name || $t("inventory.side.noHost"), count: 0, regions: [] };
+  const { id, hosted } = o.value.public;
+  const by = new Map<string, { q: ListQuery; name: string; count: number; regions: { q: ListQuery; region: string; count: number }[] }>();
+  for (const h of hosted) {
+    const p = by.get(h.provider) ?? { q: hostedBy(id!, h.provider), name: h.name || $t("inventory.side.noHost"), count: 0, regions: [] };
     p.count += h.count;
-    p.regions.push({ region: h.region, count: h.count });
+    p.regions.push({ q: hostedBy(id!, h.provider, h.region), region: h.region, count: h.count });
     by.set(h.provider, p);
   }
   return [...by.values()];
 });
 const FEW = 8;
 const allDomains = ref(false);
+/** What to press for those that aren't here. */
+const MORE = "flex min-h-8 items-center pr-4 pl-[2.375rem] text-left text-muted hover:text-ink max-md:min-h-11";
 const domains = computed(() => (allDomains.value || o.value.domains.length <= FEW + 1 ? o.value.domains : o.value.domains.filter((d, i) => i < FEW || is({ registered: d.domain }))));
 </script>
 
@@ -56,27 +58,30 @@ const domains = computed(() => (allDomains.value || o.value.domains.length <= FE
       <h2 id="inv-networks" class="flex items-center gap-2.5 px-4 pb-1.5 font-semibold text-ink"><Icon name="network" :size="15" class="text-muted" />{{ $t("inventory.side.networks") }}</h2>
       <template v-for="s in o.spaces" :key="s.id">
         <!-- With one network there is nothing to tell apart. With more, the same address can be in each. -->
-        <InventorySideRow v-if="o.spaces.length > 1" :to="to({ space: s.id })" :active="is({ space: s.id })" :label="s.name" :count="s.count" />
+        <InventorySideRow v-if="o.spaces.length > 1" :to="to({ space: s.id })" :active="is({ space: s.id })" :label="s.name" :count="s.hosts" />
         <InventoryBranch :space="s.id" :nodes="s.nets" :depth="0" />
+        <NuxtLink v-if="s.more" :to="to({ space: s.id, tab: 'subnets' })" :class="MORE">{{ $t("inventory.side.moreSubnets", { count: s.more }) }}</NuxtLink>
       </template>
     </section>
 
     <section v-if="o.public.count" aria-labelledby="inv-public" class="pt-4">
       <h2 id="inv-public" class="flex items-center gap-2.5 px-4 pb-1.5 font-semibold text-ink"><Icon name="cloud" :size="15" class="text-muted" />{{ $t("inventory.side.public") }}</h2>
       <InventoryBranch v-if="o.public.nets.length" :space="o.public.id!" :nodes="o.public.nets" :depth="0" />
-      <template v-for="p in providers" :key="p.provider">
-        <InventorySideRow v-if="p.regions.length === 1" :to="to(where({ provider: p.provider, region: p.regions[0]!.region }))" :active="is(where({ provider: p.provider, region: p.regions[0]!.region }))" :label="p.name" :hint="p.regions[0]!.region" :count="p.count" />
+      <template v-for="p in providers" :key="p.q.provider">
+        <InventorySideRow v-if="p.regions.length === 1" :to="to(p.regions[0]!.q)" :active="is(p.regions[0]!.q)" :label="p.name" :hint="p.regions[0]!.region" :count="p.count" />
         <template v-else>
-          <InventorySideRow :to="to({ provider: p.provider || 'none' })" :active="is({ provider: p.provider || 'none' })" :label="p.name" :count="p.count" />
-          <InventorySideRow v-for="r in p.regions" :key="r.region" under :to="to(where({ provider: p.provider, region: r.region }))" :active="is(where({ provider: p.provider, region: r.region }))" :label="r.region || $t('inventory.side.noRegion')" :count="r.count" />
+          <InventorySideRow :to="to(p.q)" :active="is(p.q)" :label="p.name" :count="p.count" />
+          <InventorySideRow v-for="r in p.regions" :key="r.region" under :to="to(r.q)" :active="is(r.q)" :label="r.region || $t('inventory.side.noRegion')" :count="r.count" />
         </template>
       </template>
+      <NuxtLink v-if="o.public.more" :to="to({ space: o.public.id!, sort: 'provider' })" :class="MORE">{{ $t("inventory.side.more", { count: o.public.more }) }}</NuxtLink>
     </section>
 
     <section v-if="o.domains.length" aria-labelledby="inv-domains" class="pt-4">
       <h2 id="inv-domains" class="flex items-center gap-2.5 px-4 pb-1.5 font-semibold text-ink"><Icon name="globe" :size="15" class="text-muted" />{{ $t("inventory.side.domains") }}</h2>
       <InventorySideRow v-for="d in domains" :key="d.domain" :to="to({ registered: d.domain, tab: 'domains' })" :active="is({ registered: d.domain })" :label="d.domain" mono :count="d.count + (d.id ? 1 : 0)" />
-      <button v-if="domains.length < o.domains.length" type="button" class="min-h-8 px-4 pl-[2.375rem] text-left text-muted hover:text-ink max-md:min-h-11" @click="allDomains = true">{{ $t("inventory.side.more", { count: o.domains.length - domains.length }) }}</button>
+      <button v-if="domains.length < o.domains.length" type="button" :class="MORE" @click="allDomains = true">{{ $t("inventory.side.more", { count: o.domains.length - domains.length + o.moreDomains }) }}</button>
+      <NuxtLink v-else-if="o.moreDomains" :to="to({ tab: 'domains' })" :class="MORE">{{ $t("inventory.side.more", { count: o.moreDomains }) }}</NuxtLink>
     </section>
 
     <section aria-labelledby="inv-views" class="mt-4 border-t border-line pt-4">

@@ -2210,7 +2210,7 @@ model InventoryAsset {
   space InventorySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryAsset_spaceId_type_key_key")
   /// The same as the space's, so that access is one condition.
   customerId String?
-  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "InventoryAsset_customerId_type_lastSeenAt_idx")
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "InventoryAsset_place_idx")
   /// ip | network | host | domain | device | application (ASSET_TYPES in core). Services and endpoints have tables of their own.
   type String
   /// What makes it the same one: 10.42.16.24, 10.42.0.0/16, portal.aster.example.
@@ -2253,6 +2253,9 @@ model InventoryAsset {
   lastSeenAt Moment?
   /// active | retired (a source says that it is gone) | archived (nobody needs it in lists)
   state String @default("active")
+  /// When a source said that it is gone, and which one (its id). It is back when it is seen after that.
+  retiredAt Moment?
+  retiredBy String?
   /// It turned out to be another one, and is only kept to undo that.
   mergedIntoId String?
   mergedInto InventoryAsset? @relation(name: "InventoryAsset_mergedInto", fields: [mergedIntoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
@@ -2283,7 +2286,11 @@ model InventoryAsset {
 
   @@index([spaceId, type, key], map: "InventoryAsset_spaceId_type_key_key", unique: true)
   @@index([spaceId, type, ipKey], map: "InventoryAsset_spaceId_type_ipKey_idx")
-  @@index([customerId, type, lastSeenAt], map: "InventoryAsset_customerId_type_lastSeenAt_idx")
+  /// What the counts and the networks beside the list are read from. When something was last seen is in no index: that changes with
+  /// each scan, and a row that only changes in columns without one costs PostgreSQL much less.
+  @@index([customerId, type, spaceId, ipKey, state, mergedIntoId], map: "InventoryAsset_place_idx")
+  /// Any part of a name, by gin_trgm_ops, which has no word here. Where pg_trgm can't be added it isn't there, and a search takes longer.
+  @@index([names], map: "InventoryAsset_names_idx", type: "gin")
   @@index([systemId], map: "InventoryAsset_systemId_idx")
   @@index([mergedIntoId], map: "InventoryAsset_mergedIntoId_idx")
   @@index([registered], map: "InventoryAsset_registered_idx")
@@ -2346,6 +2353,8 @@ model InventoryRun {
   error String @default("")
   startedById String?
   createdAt CreatedAt
+  /// When it last got on. One that stands still for long was cut off.
+  progressAt Moment?
   finishedAt Moment?
 
   observations InventoryObservation[]
@@ -2399,7 +2408,7 @@ model InventoryFact {
 model InventoryContact {
   id Id @id
   assetId String
-  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryContact_assetId_field_idx")
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryContact_assetId_field_order_idx")
   /// The key of the field: asset_owner, support_team, technical_contact.
   field String
   userId String?
@@ -2411,7 +2420,7 @@ model InventoryContact {
   sourceId String?
   order Int @default(0)
 
-  @@index([assetId, field], map: "InventoryContact_assetId_field_idx")
+  @@index([assetId, field, order], map: "InventoryContact_assetId_field_order_idx")
   @@index([userId], map: "InventoryContact_userId_idx")
   @@index([groupId], map: "InventoryContact_groupId_idx")
 }
@@ -2436,6 +2445,10 @@ model InventoryService {
   /// Somebody corrected the name or the software, so what comes in doesn't.
   held Boolean @default(false)
   sourceId String?
+  /// When a full scan didn't find it any more. What is older than that doesn't open it again.
+  goneAt Moment?
+  /// Only found at one that was merged into this asset: which one. It goes back there when that is undone.
+  asId String?
   firstSeenAt Moment
   lastSeenAt Moment
 
@@ -2448,6 +2461,7 @@ model InventoryService {
   findings InventoryFinding[]
 
   @@index([assetId, transport, port], map: "InventoryService_assetId_transport_port_key", unique: true)
+  @@index([port, assetId], map: "InventoryService_port_assetId_idx", where: sql`(state = 'open'::text)`)
 }
 
 /// What answers there under one name and path. Several names can share an address and a port.
@@ -2662,6 +2676,8 @@ model InventoryChange {
 
   @@index([assetId, at], map: "InventoryChange_assetId_at_idx")
   @@index([customerId, at], map: "InventoryChange_customerId_at_idx")
+  /// Without what was only found or filled in, which is most of it (isChange in the app).
+  @@index([customerId, at, id], map: "InventoryChange_changed_idx", where: sql`(kind <> ALL (ARRAY['created'::text, 'filled'::text]))`)
 }
 
 /// What waits for somebody to decide.

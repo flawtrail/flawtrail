@@ -50,9 +50,10 @@ const why = (t: Target) => (t.is === "excluded" ? $t("inventory.scope.why.exclud
 const inside = (t: Target) => (t.inside?.assets ? $t(t.inside.exposed ? "inventory.scope.insideExposed" : "inventory.scope.inside", { count: t.inside.assets, exposed: formatNumber(t.inside.exposed) }) : $t("inventory.scope.insideNone"));
 
 // ── One kind of detail for all targets ──
+// It is about targets where nothing stands yet. What would take the place of something is ticked one at a time.
 const kinds = computed(() => {
   const all = new Map<string, { field: string; name: string; on: number; of: number }>();
-  for (const t of found.value) for (const f of news(assetOf(t))) {
+  for (const t of found.value) for (const f of news(assetOf(t)).filter((x) => !x.now)) {
     const k = all.get(f.field) ?? { field: f.field, name: scopeFieldName(f.field, f.label), on: 0, of: 0 };
     all.set(f.field, { ...k, on: k.on + Number(!!on[t.target]?.[f.field]), of: k.of + 1 });
   }

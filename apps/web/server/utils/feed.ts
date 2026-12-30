@@ -1,5 +1,6 @@
 import { ACTIVITY, OWNER_VISIBLE_ACTIONS, QUIET_ACTIONS, findingRef, type ActivityAction } from "@flawtrail/core";
 import { allOf, or, type Where } from "@flawtrail/db";
+import { inventoryScope } from "./access";
 import type { UsedToken } from "./audit-log";
 import type { SessionUser } from "./auth";
 
@@ -35,6 +36,7 @@ export async function feed(where: Where<"ActivityEvent">, { view, user }: { view
     .all();
   // Which tool a tester worked in is the team's business.
   const tokens = view === "full" ? await tokensFor(rows) : new Map<string, UsedToken>();
+  const asset = view === "full" ? await assetNames(rows, inventoryScope(user)) : () => ({});
   return rows
     .filter((e) => view === "full" || ((!e.finding || e.finding.releasedAt) && (e.action !== "commented" || (e.metadata as { visibility?: string })?.visibility === "shared")))
     .slice(0, take)
@@ -51,6 +53,6 @@ export async function feed(where: Where<"ActivityEvent">, { view, user }: { view
       app: (e.actor?.kind === "human" && e.tokenId && tokens.get(e.tokenId)?.name) || null,
       finding: e.finding ? { id: e.finding.id, ref: e.finding.number ? findingRef(e.finding.number) : null, title: e.finding.title } : null,
       gone: findingGone(e),
-      metadata: view === "full" ? activityMetadata(e.metadata) : forOwners(e),
+      metadata: view === "full" ? { ...activityMetadata(e.metadata), ...asset(e.metadata) } : forOwners(e),
     }));
 }

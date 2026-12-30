@@ -20,11 +20,18 @@ export interface NetNode {
 export interface SpaceNode {
   id: string;
   name: string;
+  /** Known addresses in it, and with the hosts and devices that have none. */
   count: number;
+  hosts: number;
   nets: NetNode[];
+  /** Networks at the top that aren't among them. */
+  more: number;
 }
 /** The most that one step gives. A network with more networks than that directly in it is searched instead. */
 const MOST = 256;
+/** And of what else stands there. The list says how many more there are. */
+const MOST_HOSTED = 100;
+const MOST_DOMAINS = 500;
 
 type Named = Pick<Row<"InventoryAsset">, "id" | "key" | "name" | "ipKey" | "ipLast" | "prefix"> & { net: Network };
 const named = (rows: Pick<Row<"InventoryAsset">, "id" | "key" | "name" | "ipKey" | "ipLast" | "prefix">[]): Named[] => rows.flatMap((r) => { const net = parseNetwork(r.key); return net ? [{ ...r, net }] : []; });
@@ -67,9 +74,9 @@ async function under(user: SessionUser, inventory: Inventory, spaceId: string, r
   const buckets = step ? await bucketsOf(user, inventory, spaceId, step, sql`"ipKey" >= ${range.first} AND "ipKey" <= ${range.last}`) : [];
   return nodes(user, inventory, spaceId, inside, step, buckets);
 }
-async function bucketsOf(user: SessionUser, inventory: Inventory, spaceId: string, step: number, where: Sql): Promise<{ net: Network; count: number }[]> {
+async function bucketsOf(user: SessionUser, inventory: Inventory, spaceId: string, step: number, where: Sql, most = MOST): Promise<{ net: Network; count: number }[]> {
   const rows = await db.rows(
-    sql`SELECT left("ipKey", ${keyLength(step)}::int) AS start, count(*)::int AS n FROM ${only("InventoryAsset", scoped(user, inventory, spaceId))} WHERE type = 'ip' AND ${where} GROUP BY 1 ORDER BY 1 LIMIT ${MOST}`,
+    sql`SELECT left("ipKey", ${keyLength(step)}::int) AS start, count(*)::int AS n FROM ${only("InventoryAsset", scoped(user, inventory, spaceId))} WHERE type = 'ip' AND ${where} GROUP BY 1 ORDER BY 1 LIMIT ${most}`,
     { start: "text", n: "int" },
   );
   return rows.map((r) => ({ net: networkOfStart(r.start, step), count: r.n }));
@@ -111,30 +118,30 @@ export async function openTo(user: SessionUser, customerId: string | null, space
   return out;
 }
 
-/** The networks of a customer, from the top. Addresses that aren't in one that is known are together by the /16 they are in. */
+/** The networks of a customer, from the top. */
 async function spacesOf(user: SessionUser, inventory: Inventory): Promise<SpaceNode[]> {
   const spaces = await db.InventorySpace.where({ customerId: inventory.customerId, kind: "internal" }).orderBy([(s) => s.order.asc(), (s) => s.name.asc()]).select("id", "name").all();
   if (!spaces.length) return [];
-  const counts = await db.rows(sql`SELECT "spaceId" AS id, count(*) FILTER (WHERE type = 'ip')::int AS n, count(*)::int AS all FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), here(inventory)(a)))} WHERE "spaceId" = ANY(${spaces.map((s) => s.id)}::text[]) GROUP BY 1`, { id: "text", n: "int", all: "int" });
+  const counts = await db.rows(sql`SELECT "spaceId" AS id, count(*) FILTER (WHERE type = 'ip')::int AS n, count(*) FILTER (WHERE type = ANY(${[...LIST_KINDS.hosts]}::text[]))::int AS hosts FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), here(inventory)(a)))} WHERE "spaceId" = ANY(${spaces.map((s) => s.id)}::text[]) GROUP BY 1`, { id: "text", n: "int", hosts: "int" });
   const by = new Map(counts.map((c) => [c.id, c]));
   const out: SpaceNode[] = [];
   // Somebody who sees only some systems isn't told of a network with nothing of theirs in it.
-  for (const s of spaces) if (by.has(s.id) || seesAllAssets(user)) out.push({ ...s, count: by.get(s.id)?.n ?? 0, nets: by.has(s.id) ? await topOf(user, inventory, s.id) : [] });
+  for (const s of spaces) if (by.has(s.id) || seesAllAssets(user)) out.push({ ...s, count: by.get(s.id)?.n ?? 0, hosts: by.get(s.id)?.hosts ?? 0, ...(by.has(s.id) ? await topOf(user, inventory, s.id, true) : { nets: [], more: 0 }) });
   return out;
 }
-async function topOf(user: SessionUser, inventory: Inventory, spaceId: string): Promise<NetNode[]> {
+/** The outermost networks of a space. With `loose`, addresses that aren't in one that is known are together by the /16 they are in, and what is known there is under it. */
+async function topOf(user: SessionUser, inventory: Inventory, spaceId: string, loose: boolean): Promise<{ nets: NetNode[]; more: number }> {
   const all = named(await db.InventoryAsset.where(scoped(user, inventory, spaceId)).where({ type: "network" }).select("id", "key", "name", "ipKey", "ipLast", "prefix").limit(20_000).all());
   const roots = outermost(all);
   const outside = roots.length ? sql`NOT EXISTS (SELECT 1 FROM unnest(${roots.map((r) => r.ipKey!)}::text[], ${roots.map((r) => r.ipLast!)}::text[]) AS n(first, last) WHERE "ipKey" >= n.first AND "ipKey" <= n.last)` : sql`true`;
-  const [v4, v6, counts] = await Promise.all([
-    bucketsOf(user, inventory, spaceId, 16, sql`"ipKey" LIKE '4%' AND ${outside}`),
-    bucketsOf(user, inventory, spaceId, 48, sql`"ipKey" LIKE '6%' AND ${outside}`),
-    countIn(user, inventory, spaceId, roots.map((r) => r.net)),
-  ]);
-  return [
-    ...roots.map((r, i) => ({ net: r.key, count: counts[i]!, id: r.id, name: label(r), opens: opens(r.net, all) })),
-    ...[...v4, ...v6].map((b) => ({ net: b.net.text, count: b.count, id: null, name: "", opens: true })),
-  ].slice(0, MOST);
+  const steps = loose ? (await Promise.all([bucketsOf(user, inventory, spaceId, 16, sql`"ipKey" LIKE '4%' AND ${outside}`, 20_000), bucketsOf(user, inventory, spaceId, 48, sql`"ipKey" LIKE '6%' AND ${outside}`, 20_000)])).flat() : [];
+  const rows = [
+    ...roots.filter((r) => !steps.some((s) => within(r.net, s.net))).map((r) => ({ range: r.net, net: r.key, id: r.id as string | null, name: label(r) })),
+    ...steps.map((s) => ({ range: s.net, net: s.net.text, id: null, name: "" })),
+  ].sort((a, b) => (a.range.first < b.range.first ? -1 : 1));
+  const shown = rows.slice(0, MOST);
+  const counts = await countIn(user, inventory, spaceId, shown.map((r) => r.range));
+  return { nets: shown.map(({ range, ...r }, i) => ({ ...r, count: counts[i]!, opens: opens(range, all) })), more: rows.length - shown.length };
 }
 
 export interface HostedNode {
@@ -152,40 +159,43 @@ export interface DomainNode {
 }
 export interface Overview {
   spaces: SpaceNode[];
-  /** Addresses on the internet: the customer's own ranges, and the others by who hosts them and where. */
-  public: { id: string | null; nets: NetNode[]; hosted: HostedNode[]; count: number };
+  /** Addresses on the internet: the customer's own ranges, and the others by who hosts them and where. More: ranges and providers that aren't among them, though they count. */
+  public: { id: string | null; nets: NetNode[]; hosted: HostedNode[]; more: number; count: number };
   domains: DomainNode[];
+  moreDomains: number;
   counts: Record<"hosts" | "networks" | "domains" | "applications", number>;
 }
 
 /** Everything beside the list, for one customer. */
 export async function overviewOf(user: SessionUser, customerId: string | null): Promise<Overview> {
-  const inventory = await inventoryOf(customerId);
+  const seen = await listRules(user, customerId);
+  const inventory: Inventory = { customerId, hidden: seen.hidden };
   const all: Where<"InventoryAsset"> = (a) => and(inventoryScope(user)(a), here(inventory)(a));
-  const pub = await db.InventorySpace.where({ customerId: inventory.customerId, kind: "public" }).select("id").first();
-  const [spaces, kinds, hosted, nets, domains] = await Promise.all([
+  const pub = seen.internet.space;
+  const [spaces, kinds, hosting, top, domains] = await Promise.all([
     spacesOf(user, inventory),
-    db.rows(sql`SELECT type, count(*)::int AS n FROM ${only("InventoryAsset", all)} GROUP BY 1`, { type: "text", n: "int" }),
-    pub
-      ? db.rows(
-          sql`SELECT a.provider, a.region, count(*)::int AS n FROM (SELECT * FROM ${only("InventoryAsset", all)}) a WHERE a."spaceId" = ${pub.id} AND a.type = 'ip'
-            AND NOT EXISTS (SELECT 1 FROM "InventoryAsset" n WHERE n."spaceId" = a."spaceId" AND n.type = 'network' AND n.state = 'active' AND n."mergedIntoId" IS NULL AND n."ipKey" <= a."ipKey" AND n."ipLast" >= a."ipKey")
-            GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2 LIMIT 100`,
-          { provider: "text", region: "text", n: "int" },
-        )
-      : [],
-    pub ? topOf(user, inventory, pub.id).then((all) => all.filter((n) => n.id)) : [],
+    db.rows(sql`SELECT type, count(*)::int AS n, count(*) FILTER (WHERE "spaceId" = ${pub ?? ""})::int AS pub FROM ${only("InventoryAsset", all)} GROUP BY 1`, { type: "text", n: "int", pub: "int" }),
+    // The same rule as in the list that a press on one of them opens, so that it has as many as this says.
     db.rows(
-      sql`SELECT registered, min(id) FILTER (WHERE key = registered) AS id, count(*) FILTER (WHERE key <> registered)::int AS n FROM ${only("InventoryAsset", all)} WHERE type = 'domain' GROUP BY 1 ORDER BY 1 LIMIT 500`,
-      { registered: "text", id: "text?", n: "int" },
+      sql`SELECT provider, region, count(*)::int AS n FROM ${only("InventoryAsset", (a) => and(all(a), isHosted(seen)(a), a.type.in([...LIST_KINDS.hosts])))} GROUP BY 1, 2 ORDER BY sum(count(*)) OVER (PARTITION BY provider) DESC, 1, 3 DESC, 2`,
+      { provider: "text", region: "text", n: "int" },
+    ),
+    pub ? topOf(user, inventory, pub, false) : { nets: [], more: 0 },
+    db.rows(
+      sql`SELECT registered, min(id) FILTER (WHERE key = registered) AS id, count(*) FILTER (WHERE key <> registered)::int AS n, count(*) OVER ()::int AS all FROM ${only("InventoryAsset", all)} WHERE type = 'domain' GROUP BY 1 ORDER BY 1 LIMIT ${MOST_DOMAINS}`,
+      { registered: "text", id: "text?", n: "int", all: "int" },
     ),
   ]);
-  const of = (...types: string[]) => kinds.filter((k) => types.includes(k.type)).reduce((sum, k) => sum + k.n, 0);
+  const sum = (types: readonly string[], n: "n" | "pub" = "n") => kinds.filter((k) => types.includes(k.type)).reduce((total, k) => total + k[n], 0);
+  // A provider has all its regions, or isn't there.
+  const hosted = hosting.filter((h, i) => i < MOST_HOSTED || h.provider === hosting[MOST_HOSTED - 1]!.provider);
+  const providers = (list: typeof hosting) => new Set(list.map((h) => h.provider)).size;
   return {
     spaces,
-    public: { id: pub?.id ?? null, nets, hosted: hosted.map((h) => ({ provider: h.provider, name: providerName(h.provider), region: h.region, count: h.n })), count: hosted.reduce((sum, h) => sum + h.n, 0) + nets.reduce((sum, n) => sum + n.count, 0) },
+    public: { id: pub, nets: top.nets, hosted: hosted.map((h) => ({ provider: h.provider, name: providerName(h.provider), region: h.region, count: h.n })), more: top.more + providers(hosting) - providers(hosted), count: sum(LIST_KINDS.hosts, "pub") },
     domains: domains.map((d) => ({ domain: d.registered, id: d.id, count: d.n })),
-    counts: { hosts: of("ip", "host", "device"), networks: of("network"), domains: of("domain"), applications: of("application") },
+    moreDomains: (domains[0]?.all ?? 0) - domains.length,
+    counts: { hosts: sum(LIST_KINDS.hosts), networks: sum(LIST_KINDS.networks), domains: sum(LIST_KINDS.domains), applications: sum(LIST_KINDS.applications) },
   };
 }
 

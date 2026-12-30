@@ -57,7 +57,7 @@ export class FileError extends Error {
 }
 
 /** What somebody should know about a file that was read. The page has a sentence for each (inventory.import.notes). */
-export type NoteKind = "cutOff" | "failed" | "badLines" | "silent" | "columns" | "tooMany" | "cdn" | "noPorts" | "noHosts";
+export type NoteKind = "cutOff" | "failed" | "badLines" | "dates" | "silent" | "columns" | "tooMany" | "cdn" | "noPorts" | "noHosts";
 export interface FileNote {
   what: NoteKind;
   count: number;

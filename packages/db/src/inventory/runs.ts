@@ -11,8 +11,8 @@ import { InventoryError, takeIn, type Delivery } from "./intake";
 /** What is kept of those that didn't simply go in. */
 const PROBLEMS = 500;
 const CUT_OFF_MS = 10 * 60_000;
-/** One that says it is running for so long was cut off: the server stopped, or the worker did. */
-export const wasCutOff = (run: Pick<Row<"InventoryRun">, "state" | "createdAt">): boolean => run.state === "running" && Date.now() - run.createdAt.getTime() >= CUT_OFF_MS;
+/** One that is running and didn't get on for so long was cut off: the server stopped, or the worker did. */
+export const wasCutOff = (run: Pick<Row<"InventoryRun">, "state" | "createdAt" | "progressAt">): boolean => run.state === "running" && Date.now() - (run.progressAt ?? run.createdAt).getTime() >= CUT_OFF_MS;
 
 export interface Named {
   /** What the sender calls this delivery. The same one again changes nothing. */
@@ -34,10 +34,10 @@ export async function openRun(db: Db, d: Pick<Delivery, "source" | "customerId" 
   const row = { id, sourceId: d.source.id, customerId: d.customerId, externalId: d.externalId || null, format: d.format ?? "", fileName: (d.fileName ?? "").slice(0, 300), state, total, startedById: d.byId ?? null };
   if (await addAll(db, "InventoryRun", [row], { skip: true })) return { run: (await db.InventoryRun.first({ id }))!, again: false };
   const run = (await db.InventoryRun.where({ sourceId: d.source.id, externalId: d.externalId! }).first())!;
-  if (run.customerId !== d.customerId) throw new InventoryError(`${d.source.name} already used the id ${d.externalId} for another customer.`);
+  if (run.customerId !== d.customerId) throw new InventoryError(`${d.source.name} already used the id ${d.externalId} for something else. Give this delivery one of its own.`);
   if (run.state === "done") return { run, again: true };
   if (run.state === "running" && !wasCutOff(run)) throw new InventoryError("This delivery is still being read. Try again in a few minutes.");
-  await db.InventoryRun.where({ id: run.id }).updateFirst({ state, total, done: 0, error: "", createdAt: new Date(), startedById: row.startedById });
+  await db.InventoryRun.where({ id: run.id }).updateFirst({ state, total, done: 0, error: "", createdAt: new Date(), progressAt: null, startedById: row.startedById });
   return { run: { ...run, state, total }, again: false };
 }
 
@@ -54,7 +54,7 @@ export async function finishRun(db: Db, run: Row<"InventoryRun">, d: Omit<Delive
     const { counts, results } = await takeIn(db, {
       ...d,
       runId: run.id,
-      onProgress: async (done, counts) => void (await db.InventoryRun.where({ id: run.id }).updateFirst({ done, counts: json({ ...counts }) })),
+      onProgress: async (done, counts) => void (await db.InventoryRun.where({ id: run.id }).updateFirst({ done, counts: json({ ...counts }), progressAt: new Date() })),
     });
     // Without this PostgreSQL goes on for a minute as if the tables were as small as before, and the pages are slow for that long.
     if (counts.created >= 500) await db.run(sql`ANALYZE "InventoryAsset", "InventoryService", "InventoryContact", "InventoryChange", "InventoryRelation", "InventoryDns"`);

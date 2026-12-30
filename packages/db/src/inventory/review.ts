@@ -371,12 +371,13 @@ class Answer {
     const now = await this.tx.InventoryService.first({ assetId: a.id, port: s.port, transport: s.transport });
     const fits = now && now.state === s.state && (!s.product || now.product === s.product) && (!s.version || now.version === s.version);
     // Somebody saw something else there later.
-    if (!fits) await this.byHandService(a, s);
+    if (!fits) await this.byHandService(a, { ...s, name: s.name || undefined, product: s.product || undefined, version: s.version || undefined });
   }
+  /** What is said about it counts, also that it has no name, product or version. What isn't said stays. */
   private async byHandService(a: Asset, s: Pick<ServiceReport, "port" | "transport" | "state" | "name" | "product" | "version">): Promise<void> {
     const { port, transport, state, name, product, version } = s;
     await this.tx.InventoryService.where({ assetId: a.id, port, transport }).updateAndCount({ held: false });
-    await this.hand({ services: [{ port, transport, state, ...(name && { name }), ...(product && { product }), ...(version && { version }) }] }, a);
+    await this.hand({ services: [{ port, transport, state, name, product, version }] }, a);
     await this.tx.InventoryService.where({ assetId: a.id, port, transport }).updateAndCount({ held: true });
   }
 
@@ -493,7 +494,8 @@ async function addAllNew(db: Db, items: readonly { id: string; mark?: string }[]
     await lockInventory(tx, some[0]!.customerId);
     const all = await tx.InventoryProposal.where((p) => p.id.in(some.map((x) => x.id))).where({ state: "open", customerId: some[0]!.customerId }).all();
     const is = await standings(tx, all);
-    const fits = all.filter((p) => { const mark = items.find((i) => i.id === p.id)?.mark; return mark === undefined || mark === is.get(p.id)!.mark; });
+    const marks = new Map(items.map((i) => [i.id, i.mark]));
+    const fits = all.filter((p) => { const [now, mark] = [is.get(p.id)!, marks.get(p.id)]; return !now.over && (mark === undefined || mark === now.mark); });
     const spaces = new Map((await tx.InventorySpace.where({ customerId: some[0]!.customerId, kind: "internal" }).all()).map((s) => [s.id, s.name]));
     const out: Outcome[] = [];
     for (const list of grouped(fits, (p) => `${p.sourceId} ${p.runId ?? ""} ${p.findingId ?? ""} ${p.engagementId ?? ""}`).values()) {

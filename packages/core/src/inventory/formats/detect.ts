@@ -1,6 +1,6 @@
 import { INVENTORY_FORMAT } from "../report";
 import { parseNetwork } from "../address";
-import { placeOf } from "./build";
+import { placeOf, withoutRemark } from "./build";
 import { isZmapTable, tableIn } from "./csv";
 import { FileError, type InventoryFormat } from "./types";
 
@@ -22,7 +22,7 @@ export function detectFormat(head: string): InventoryFormat {
   if (isZmapTable(first.split(/[,;\t|]/))) return "zmap";
   if (table) return "csv";
   // Most of the lines have to lead somewhere: a letter can have an address in it as well.
-  const lines = text.split(/\r?\n/).slice(0, -1).concat(text.length < 60_000 ? (text.split(/\r?\n/).at(-1) ?? "") : []).map((l) => l.replace(/(?:^|\s)(?:#|\/\/).*$/, "").trim()).filter(Boolean).slice(0, 200);
+  const lines = text.split(/\r?\n/).slice(0, -1).concat(text.length < 60_000 ? (text.split(/\r?\n/).at(-1) ?? "") : []).map((l) => withoutRemark(l)).filter(Boolean).slice(0, 200);
   const good = lines.filter((l) => l.split(/[\s,;]+/).every((p) => parseNetwork(p) || /^[\d.]+-[\d.]+$/.test(p) || isPlace(p))).length;
   if (lines.length && good >= lines.length * 0.8) return "list";
   if (isTable(lines)) throw new FileError("noColumns");
@@ -37,12 +37,37 @@ const isPlace = (text: string) => {
 };
 
 function fromXml(text: string): InventoryFormat {
-  const [, root, attrs = ""] = /<([A-Za-z_][^\s/>]*)([^>]*)>/.exec(text.replace(/<!--[\s\S]*?(?:-->|$)/g, "").replace(/<!DOCTYPE[^[>]*(?:\[[\s\S]*?\]\s*)?>/i, "").replace(/<\?[\s\S]*?\?>/g, "")) ?? [];
-  if (!root) throw new FileError("broken");
+  const { root, attrs } = rootOf(text);
   if (root === "nmaprun") return /scanner\s*=\s*["']masscan["']/.test(attrs) ? "masscan" : "nmap";
   const format = ROOTS[root];
   if (!format) throw new FileError("otherXml", { root: root.slice(0, 60) });
   return format;
+}
+
+/** Right after what ends something. */
+function after(text: string, end: string, from: number): number {
+  const at = text.indexOf(end, from);
+  if (at < 0) throw new FileError("broken");
+  return at + end.length;
+}
+/** The first element. It only goes forward, so nobody can make a file that takes forever to look at. */
+function rootOf(text: string): { root: string; attrs: string } {
+  for (let at = 0; ; ) {
+    at = after(text, "<", at) - 1;
+    if (text.startsWith("<!--", at)) at = after(text, "-->", at + 4);
+    else if (text[at + 1] === "?") at = after(text, "?>", at);
+    else {
+      const end = after(text, ">", at);
+      const tag = text.slice(at + 1, end - 1);
+      if (tag[0] !== "!") {
+        const [, root, attrs = ""] = /^([A-Za-z_][^\s/]*)([\s\S]*)$/.exec(tag) ?? [];
+        if (!root) throw new FileError("broken");
+        return { root, attrs };
+      }
+      // <!DOCTYPE … [ … ]>
+      at = tag.includes("[") ? after(text, ">", after(text, "]", at)) : end;
+    }
+  }
 }
 
 function fromJson(text: string): InventoryFormat {

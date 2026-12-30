@@ -18,7 +18,7 @@ const emit = defineEmits<{ change: [q: ListQuery] }>();
 const shown = defineModel<string[]>("shown", { required: true });
 
 const several = (key: "exposure" | "owner" | "tag" | "environment") =>
-  computed({ get: () => props.query[key]?.split(",") ?? [], set: (v: string[]) => emit("change", { [key]: v.join(",") || undefined }) });
+  computed({ get: () => fromFilter(props.query[key]), set: (v: string[]) => emit("change", { [key]: inFilter(v) || undefined }) });
 const exposure = several("exposure");
 const owner = several("owner");
 const tag = several("tag");

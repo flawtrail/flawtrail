@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const s = await requireScope(event, param(event), "write");
   const { giving, said } = await givenBack(s);
   const { fields } = await listRules(s.user, s.engagement.customerId);
-  const text = await inWords(said.flatMap((x) => x.values.flatMap((v) => [{ field: v.field, value: v.value }, { field: v.field, value: v.now }])), fields);
+  const text = await inWords(s.user, said.flatMap((x) => x.values.flatMap((v) => [{ field: v.field, value: v.value }, { field: v.field, value: v.now }])), fields);
   const { review } = inventoryMay(s.user);
   return {
     customer: s.engagement.customerId ? ((await db.Customer.where({ id: s.engagement.customerId }).select("name").first())?.name ?? null) : null,

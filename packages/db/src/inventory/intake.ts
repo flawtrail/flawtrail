@@ -109,6 +109,7 @@ export function identify(type: AssetType, value: string): { type: AssetType; key
 }
 
 export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
+  if (d.source.state !== "active") throw new InventoryError(`${d.source.name} is ${d.source.state}, so nothing was added. Somebody who manages the asset inventory can turn it on again under Sources.`);
   if (!reachesCustomer(d.source, d.customerId)) throw new InventoryError(`${d.source.name} isn't allowed to add to this inventory.`);
   const results: IntakeResult[] = [];
   const counts = noCounts();
@@ -117,7 +118,9 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
   // each is read again when its turn comes: a large scan would be in memory twice otherwise.
   // Domains go first: whose a name is, is no question when the file says so further down.
   const rounds: { domains: number[]; others: number[] }[] = [];
-  const nth = new Map<string, number>();
+  const nth = new Map<string, { n: number; first: number; last: number }>();
+  // A preview writes nothing, so the second doesn't meet the first there. When it says the very same thing, it adds nothing.
+  const repeats: { at: number; of: number; what: string }[] = [];
   for (let at = 0; at < d.assets.length; at++) {
     const read = readOne(d.assets.at(at), at, d, now);
     if ("result" in read) {
@@ -125,9 +128,14 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
       continue;
     }
     const key = `${read.type} ${read.network ?? ""} ${read.key}`;
-    const n = nth.get(key) ?? 0;
-    nth.set(key, n + 1);
-    const round = (rounds[n] ??= { domains: [], others: [] });
+    const before = nth.get(key);
+    nth.set(key, { n: (before?.n ?? 0) + 1, first: before?.first ?? at, last: at });
+    const of = d.preview && before ? [before.first, before.last].find((i) => canonical(d.assets.at(i)) === canonical(d.assets.at(at))) : undefined;
+    if (of !== undefined) {
+      repeats.push({ at, of, what: read.key });
+      continue;
+    }
+    const round = (rounds[before?.n ?? 0] ??= { domains: [], others: [] });
     (read.type === "domain" ? round.domains : round.others).push(at);
   }
   counts.rejected = results.length;
@@ -157,6 +165,15 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
     }
   }
   results.sort((a, b) => a.at - b.at);
+  if (repeats.length) {
+    const first = new Map(results.map((r) => [r.at, r]));
+    for (const { at, of, what } of repeats) {
+      const result = ["created", "enriched"].includes(first.get(of)!.result) ? "unchanged" : first.get(of)!.result;
+      results.push({ at, what, result, why: [] });
+      counts[result]++;
+    }
+    results.sort((a, b) => a.at - b.at);
+  }
   return { counts, results, would };
 }
 
@@ -196,6 +213,16 @@ type Known = Awaited<ReturnType<typeof context>>;
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 const later = (a: Date | null, b: Date) => (a && a > b ? a : b);
 const earlier = (a: Date | null, b: Date) => (a && a < b ? a : b);
+/**
+ * When something was over already at that time: an old report can come in late, or again. `others`: what the same source showed in its
+ * place. Null: it isn't, or it is there again.
+ */
+function overSince(old: { endedAt: Date | null } | undefined, others: readonly { firstSeenAt: Date; lastSeenAt: Date }[], at: Date): Date | null {
+  if (old && !old.endedAt) return null;
+  if (old?.endedAt && at <= old.endedAt) return old.endedAt;
+  const since = others.filter((o) => o.lastSeenAt > at).map((o) => (o.firstSeenAt > at ? o.firstSeenAt : o.lastSeenAt));
+  return since.length ? new Date(Math.min(...since.map(Number))) : null;
+}
 export const portName = (s: { port: number; transport: string }) => `${s.port}/${s.transport}`;
 /** Letters, digits and spaces of what a source wrote, for a list. */
 const short = (s: string | undefined, max: number) => cleanText(s ?? "").text.slice(0, max);
@@ -364,8 +391,9 @@ class Chunk {
         db.InventoryFact.where((f) => f.assetId.in(all)).all(),
         db.InventoryService.where((s) => s.assetId.in(all)).all(),
         db.InventoryExposure.where((e) => e.assetId.in(all)).all(),
-        db.InventoryCertificateUse.where((u) => and(u.assetId.in(all), u.endedAt.isNull())).all(),
-        db.InventoryDns.where((r) => and(r.assetId.in(all), r.endedAt.isNull())).all(),
+        // Also what is over: an old report must not start it again.
+        db.InventoryCertificateUse.where((u) => u.assetId.in(all)).all(),
+        db.InventoryDns.where((r) => r.assetId.in(all)).all(),
         db.InventoryRelation.where((r) => r.fromId.in(all)).all(),
       ]);
       const [f, s, e] = [grouped(facts, (x) => x.assetId), grouped(services, (x) => x.assetId), grouped(exposures, (x) => x.assetId)];
@@ -444,16 +472,21 @@ class Chunk {
     this.exposure(draft, w);
     this.names(draft, w);
     this.relate(draft, w);
-    const seen = later(draft.row.lastSeenAt, w.observedAt);
-    // Writing about something isn't seeing it, and neither is finding it in a register.
-    if (((!this.d.held && w.report.seen !== false) || draft.isNew) && (seen !== draft.row.lastSeenAt || earlier(draft.row.firstSeenAt, w.observedAt) !== draft.row.firstSeenAt)) {
-      draft.row = { ...draft.row, lastSeenAt: seen, firstSeenAt: earlier(draft.row.firstSeenAt, w.observedAt) };
-      draft.seen = true;
-    }
+    if (this.sees(w) || draft.isNew) this.sight(draft, w.observedAt);
     return () => {
       const waits = wait();
       return { at: w.at, what, assetId: id, why: w.why, result: draft.isNew && !again ? "created" : waits ? "review" : draft.touched ? "enriched" : "unchanged" };
     };
+  }
+
+  /** Writing about something isn't seeing it. Neither is finding it in a register, or hearing that it is gone. */
+  private sees = (w: Wanted) => !this.d.held && w.report.seen !== false && !w.report.retired;
+  private sight(draft: Draft, at: Date) {
+    const { row } = draft;
+    const [first, last] = [earlier(row.firstSeenAt, at), later(row.lastSeenAt, at)];
+    if (first === row.firstSeenAt && last === row.lastSeenAt) return;
+    draft.row = { ...row, firstSeenAt: first, lastSeenAt: last };
+    draft.seen = true;
   }
 
   private find(w: Wanted): { space: Space & { isNew?: boolean }; id?: string; as?: string } | { spaces: Space[] } {
@@ -486,7 +519,7 @@ class Chunk {
     const row: Asset = {
       id: newId(), spaceId: space.id, customerId: this.d.customerId, type, key, name: name.slice(0, 300), hostname: "", names: "", ipKey: ip?.key ?? null, ipLast: ip?.last ?? null, prefix: ip?.prefix ?? null,
       registered: type === "domain" ? registeredDomain(key) : "", exposure: "unknown", exposedVia: "", environment: "", systemId: null, provider: "", region: "", asn: null, asnName: "", country: "", os: "",
-      tags: [], inheritedTags: [], fields: {}, winners: {}, firstSeenAt: null, lastSeenAt: null, state: "active", mergedIntoId: null, revision: 1, createdById: this.d.byId ?? null, createdAt: this.receivedAt, updatedAt: this.receivedAt,
+      tags: [], inheritedTags: [], fields: {}, winners: {}, firstSeenAt: null, lastSeenAt: null, state: "active", retiredAt: null, retiredBy: null, mergedIntoId: null, revision: 1, createdById: this.d.byId ?? null, createdAt: this.receivedAt, updatedAt: this.receivedAt,
     };
     const draft: Draft = { row, isNew: true, touched: true, seen: true, facts: [], was: [], services: new Map(), exposures: [], relink: true };
     this.drafts.set(row.id, draft);
@@ -535,14 +568,27 @@ class Chunk {
       // Only its other name or address is gone.
       if (this.as) return void w.why.push(`It is part of ${row.key} here, which stays`);
       if (row.state !== "active" || (row.lastSeenAt && row.lastSeenAt > w.observedAt)) return;
+      // It said so before, and was wrong: it was seen after that. A register that isn't kept up doesn't put it away every day.
+      if (row.retiredBy === this.source.id && w.report.seen === false && !this.d.held) return void w.why.push(`${row.key} was seen after ${this.source.name} first said that it is gone, so it stays`);
       const mode = this.mode(this.source.may.creates);
       if (mode === "review") this.propose("retire", "retired", { what: row.key, suggested: { state: "retired" }, current: { state: row.state }, assetId: row.id, observedAt: w.observedAt, about: `${row.id} ${row.revision}` }, "That it is gone waits for approval");
-      if (mode === "auto") this.changed(draft, "state", "state", row.state, "retired", w.observedAt), (draft.row = { ...row, state: "retired" });
+      if (mode === "auto") this.changed(draft, "state", "state", row.state, "retired", w.observedAt), (draft.row = { ...row, state: "retired", retiredAt: w.observedAt, retiredBy: this.source.id });
       return;
     }
-    // Somebody put it away on purpose; what only went by itself comes back when it is seen again.
-    const away = row.state !== "active" && !(row.winners as Record<string, unknown> | null)?.["@state"];
-    if (away && w.observedAt > (row.lastSeenAt ?? new Date(0))) this.changed(draft, "state", "state", row.state, "active", w.observedAt), (draft.row = { ...row, state: "active" });
+    if (this.sees(w)) this.back(draft, w.observedAt);
+    // The one that said it is gone says that it is there.
+    else if (!this.d.held && row.retiredBy === this.source.id && w.observedAt > row.retiredAt!) {
+      this.back(draft, w.observedAt);
+      draft.row = { ...draft.row, retiredAt: null, retiredBy: null };
+      draft.seen = true;
+    }
+  }
+  /** Somebody put it away on purpose; what only went by itself comes back when it is seen again. */
+  private back(draft: Draft, at: Date) {
+    const { row } = draft;
+    if (row.state === "active" || (row.winners as Record<string, unknown> | null)?.["@state"] || at <= later(row.lastSeenAt, row.retiredAt ?? new Date(0))) return;
+    this.changed(draft, "state", "state", row.state, "active", at);
+    draft.row = { ...row, state: "active" };
   }
 
   /** What the source sent, as it sent it. */
@@ -567,8 +613,7 @@ class Chunk {
     const guess = w.type === "ip" && !host?.provider && (!this.d.held || draft.isNew) ? [r.hostname, ...(r.names ?? [])].map((n) => (n ? hostingOf(n.toLowerCase()) : null)).find(Boolean) : null;
     const given: Record<string, unknown> = {
       // What another one was called before it became part of this one isn't what this one is called.
-      ...(NAMED.includes(w.type) && !this.as && { name: r.name ?? (draft.isNew || w.key === draft.row.key ? undefined : r.value.trim()) }),
-      ...(w.type === "network" && !this.as && { name: r.name }),
+      ...(!this.as && { name: r.name ?? (!NAMED.includes(w.type) || draft.isNew || w.key === draft.row.key ? undefined : r.value.trim()) }),
       hostname: r.hostname && (hostKey(r.hostname) ? r.hostname.trim().replace(/\.$/, "") : r.hostname.trim()),
       os: r.os,
       provider: host?.provider !== undefined && (host.provider || this.d.held) ? providerKey(host.provider) : guess?.provider,
@@ -669,7 +714,12 @@ class Chunk {
       if (r.names?.length || r.dns?.length || r.relations?.length || r.certificates?.length) w.why.push(`Names, DNS records, certificates and links from ${this.source.name} are left out as long as what it sees waits for approval`);
       for (const s of list) {
         const there = draft.services.get(portName(s));
-        if (there && there.state === s.state && (!s.product || there.product === s.product) && (!s.version || there.version === s.version)) continue;
+        if (there && there.state === s.state && (!s.product || there.product === s.product) && (!s.version || there.version === s.version)) {
+          // It says what is known already: nothing to ask, and one more who saw it.
+          const at = s.observedAt ? instantOf(s.observedAt) : w.observedAt;
+          if (this.sees(w) && s.state === "open" && at > there.lastSeenAt) draft.services.set(portName(s), { ...there, lastSeenAt: at, dirty: true });
+          continue;
+        }
         this.propose("service", "not_trusted", { what: portName(s), suggested: clean({ ...s, observedAt: undefined }).value, current: there ? { state: there.state, name: there.name, product: there.product, version: there.version } : null, assetId: draft.row.id, observedAt: w.observedAt, about: `${draft.row.id} ${portName(s)}` }, `${portName(s)} waits for approval`);
       }
       return;
@@ -686,7 +736,7 @@ class Chunk {
       for (const s of draft.services.values()) {
         if (s.transport !== transport || s.state !== "open" || here.has(s.port) || s.lastSeenAt >= w.observedAt || !ranges.some(([a, b]) => s.port >= a && s.port <= b)) continue;
         this.changed(draft, "service", portName(s), { state: s.state }, { state: "missing" }, w.observedAt);
-        draft.services.set(portName(s), { ...s, state: "missing", dirty: true });
+        draft.services.set(portName(s), { ...s, state: "missing", goneAt: w.observedAt, dirty: true });
       }
     }
   }
@@ -711,15 +761,18 @@ class Chunk {
       ...(software?.length && { software }),
       ...(s.fingerprints?.length && { fingerprints: s.fingerprints.map(({ kind, value }) => ({ kind, value })) }),
     };
-    const isLater = !before || at >= before.lastSeenAt;
-    // A port scan without a name, or with only a guess, doesn't take away the name that a better one found.
-    const pick = (k: "name" | "product" | "version") => (before && (!isLater || before.held || !said[k] || (k === "name" && s.guessed && before.name)) ? (k === "version" && isLater && !before.held && said.product && said.product !== before.product ? "" : before[k]) : said[k]);
+    // Older than the scan that didn't find it any more: that one knows better.
+    const isLater = !before || at >= later(before.goneAt, before.lastSeenAt);
+    // A port scan without a name, or with only a guess, doesn't take away the name that a better one found. A person empties it on purpose.
+    const pick = (k: "name" | "product" | "version") => (before && (!isLater || before.held || (!said[k] && !(this.d.held && s[k] === "")) || (k === "name" && s.guessed && before.name)) ? (k === "version" && isLater && !before.held && said.product && said.product !== before.product ? "" : before[k]) : said[k]);
     const next = {
       id: before?.id ?? newId(), assetId: draft.row.id, transport: s.transport, port: s.port,
       state: isLater ? s.state : before.state, name: pick("name"), product: pick("product"), version: pick("version"),
       tls: isLater ? (s.tls ?? (s.certificate ? true : (before?.tls ?? false))) : before.tls,
       data: (isLater ? { ...(before?.data as object), ...data } : { ...data, ...(before.data as object) }) as Row<"InventoryService">["data"],
-      held: before?.held ?? !!this.d.held, sourceId: isLater ? this.source.id : before.sourceId, firstSeenAt: earlier(before?.firstSeenAt ?? null, at), lastSeenAt: later(before?.lastSeenAt ?? null, at), isNew: !before || !!before.isNew,
+      held: before?.held ?? !!this.d.held, sourceId: isLater ? this.source.id : before.sourceId, firstSeenAt: earlier(before?.firstSeenAt ?? null, at), lastSeenAt: later(before?.lastSeenAt ?? null, at), goneAt: isLater ? null : before.goneAt,
+      // Of two that were merged: found at the one that went, and at that one only.
+      asId: before && (!before.asId || before.asId !== this.as) ? null : (this.as ?? null), isNew: !before || !!before.isNew,
     };
     const facts = (x: { state: string; name: string; product: string; version: string }) => ({ state: x.state, name: x.name, product: x.product, version: x.version });
     if (!before || canonical(facts(before)) !== canonical(facts(next))) this.changed(draft, "service", name, before ? facts(before) : null, facts(next), at);
@@ -770,12 +823,15 @@ class Chunk {
       notBefore: c.notBefore ? iso(instantOf(c.notBefore)) : null, notAfter: c.notAfter ? iso(instantOf(c.notAfter)) : null, chain: c.chain ?? [], data: {}, createdAt: iso(this.receivedAt),
     });
     const use = `${c.sha256}:${draft.row.id}:${serviceId ?? ""}`;
-    const now = this.uses.get(draft.row.id) ?? [];
-    const old = now.find((u) => u.key === use);
-    if (!old) this.changed(draft, "certificate", c.names?.[0] ?? c.subject ?? c.sha256.slice(0, 16), null, { sha256: c.sha256, notAfter: c.notAfter ?? null }, at);
-    if (!old || at > old.lastSeenAt || at < old.firstSeenAt) this.out.uses.set(use, { id: old?.id ?? newId(), certificateKey: key, assetId: draft.row.id, serviceId, key: use, sourceId: this.source.id, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: null });
+    const all = this.uses.get(draft.row.id) ?? [];
+    const old = all.find((u) => u.key === use);
+    // Of the same place, from the same source.
+    const others = serviceId ? all.filter((u) => u.serviceId === serviceId && u.key !== use && u.sourceId === this.source.id) : [];
+    const endedAt = overSince(old, others, at);
+    if ((!old || old.endedAt) && !endedAt) this.changed(draft, "certificate", c.names?.[0] ?? c.subject ?? c.sha256.slice(0, 16), null, { sha256: c.sha256, notAfter: c.notAfter ?? null }, at);
+    if (!old || at > old.lastSeenAt || at < old.firstSeenAt) this.out.uses.set(use, { id: old?.id ?? newId(), certificateKey: key, assetId: draft.row.id, serviceId, key: use, sourceId: this.source.id, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: iso(endedAt) });
     // Another one in its place, and the source that showed the old one says so.
-    if (serviceId) for (const u of now) if (u.serviceId === serviceId && u.key !== use && u.sourceId === this.source.id && at > u.lastSeenAt) this.out.usesEnded.push({ id: u.id, endedAt: iso(at) });
+    for (const u of others) if (!u.endedAt && at > u.lastSeenAt) this.out.usesEnded.push({ id: u.id, endedAt: iso(at) });
   }
 
   private exposure(draft: Draft, w: Wanted) {
@@ -786,7 +842,10 @@ class Chunk {
       const service = e.port === undefined ? null : draft.services.get(`${e.port}/${e.transport ?? "tcp"}`);
       if (mode === "never") continue;
       if (mode === "review") {
-        if (!draft.exposures.some((x) => x.level === e.level && x.via === via)) this.propose("exposure", "not_trusted", { what: via || e.level, suggested: { ...e, via, observedAt: undefined }, current: { level: draft.row.exposure, via: draft.row.exposedVia }, assetId: draft.row.id, observedAt: at, about: draft.row.id }, "From where it can be reached waits for approval");
+        const same = draft.exposures.filter((x) => x.level === e.level && x.via === via);
+        // One more who says what is known already: it doesn't get old then.
+        if (same.length) draft.exposures = draft.exposures.map((x) => (same.includes(x) && !x.held && at > x.observedAt ? { ...x, observedAt: at, dirty: true } : x));
+        else this.propose("exposure", "not_trusted", { what: via || e.level, suggested: { ...e, via, observedAt: undefined }, current: { level: draft.row.exposure, via: draft.row.exposedVia }, assetId: draft.row.id, observedAt: at, about: draft.row.id }, "From where it can be reached waits for approval");
         continue;
       }
       const key = `${draft.row.id}:${this.source.id}:${service?.id ?? ""}:${via}${this.as ? `|${this.as}` : ""}`;
@@ -818,22 +877,32 @@ class Chunk {
     if (w.type !== "domain") return;
     const mine = this.dns.get(draft.row.id) ?? [];
     for (const [type, list] of grouped(r.dns ?? [], (x) => x.type)) {
-      const values = new Set<string>();
-      for (const x of list) {
+      const said = list.map((x) => ({ ...x, value: ["A", "AAAA"].includes(type) ? assetKeyOf(x.value) : ["CNAME", "NS", "PTR"].includes(type) ? (domainKey(x.value) ?? x.value) : short(x.value, 4000) }));
+      const others = mine.filter((y) => y.type === type && y.sourceId === this.source.id && !said.some((x) => x.value === y.value));
+      for (const x of said) {
+        const { value } = x;
         const at = x.observedAt ? instantOf(x.observedAt) : w.observedAt;
-        const value = ["A", "AAAA"].includes(type) ? assetKeyOf(x.value) : ["CNAME", "NS", "PTR"].includes(type) ? (domainKey(x.value) ?? x.value) : short(x.value, 4000);
-        values.add(value);
         const key = `${draft.row.id} ${type} ${value}`;
         const old = mine.find((y) => y.type === type && y.value === value);
-        if (!old) this.changed(draft, "relation", type, null, value, at);
-        if (!old || at > old.lastSeenAt || at < old.firstSeenAt) this.out.dns.set(key, { id: old?.id ?? newId(), assetId: draft.row.id, type, value, ttl: x.ttl ?? null, sourceId: this.source.id, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: x.endedAt ? iso(instantOf(x.endedAt)) : null });
-        const ip = ["A", "AAAA"].includes(type) && !x.endedAt ? parseIp(value) : null;
+        const endedAt = x.endedAt ? instantOf(x.endedAt) : overSince(old, others, at);
+        if ((!old || old.endedAt) && !endedAt) this.changed(draft, "relation", type, null, value, at);
+        if (old && !old.endedAt && endedAt) this.changed(draft, "relation", type, value, null, endedAt), this.left.push({ from: draft.row.id, ip: value, at: endedAt });
+        if (!old || at > old.lastSeenAt || at < old.firstSeenAt || (endedAt && !old.endedAt)) this.out.dns.set(key, { id: old?.id ?? newId(), assetId: draft.row.id, type, value, ttl: x.ttl ?? null, sourceId: this.source.id, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: iso(endedAt) });
+        const ip = ["A", "AAAA"].includes(type) && !endedAt ? parseIp(value) : null;
         if (ip) this.pointsAt.push({ draft, kind: "resolves_to", type: "ip", key: value, network: isPrivate(ip.key) ? undefined : null, at, quiet: true });
       }
       // The other records of this kind that the same source showed are gone.
-      for (const y of mine) if (y.type === type && !values.has(y.value) && y.sourceId === this.source.id && w.observedAt > y.lastSeenAt) this.out.dnsEnded.push({ id: y.id, endedAt: iso(w.observedAt) }), this.changed(draft, "relation", type, y.value, null, w.observedAt);
+      for (const y of others) {
+        if (y.endedAt || w.observedAt <= y.lastSeenAt) continue;
+        this.out.dnsEnded.push({ id: y.id, endedAt: iso(w.observedAt) });
+        this.changed(draft, "relation", type, y.value, null, w.observedAt);
+        if (type === "A" || type === "AAAA") this.left.push({ from: draft.row.id, ip: y.value, at: w.observedAt });
+      }
     }
   }
+
+  /** Names that don't lead to an address any more. */
+  private readonly left: { from: string; ip: string; at: Date }[] = [];
 
   /** A name that leads to an address. It becomes an asset where the domain above it is one; otherwise somebody is asked about that domain. */
   private domain(name: string, to: Draft, w: Wanted) {
@@ -853,7 +922,8 @@ class Chunk {
     const mode = this.mode(this.source.may.creates);
     if (!id && mode !== "auto") return;
     const from = id ? this.drafts.get(id)! : this.create("domain", name, name, pub, undefined, w.observedAt);
-    if (!id) from.row = { ...from.row, firstSeenAt: w.observedAt, lastSeenAt: w.observedAt };
+    if (this.sees(w)) this.back(from, w.observedAt);
+    if (this.sees(w) || !id) this.sight(from, w.observedAt);
     this.relation(from, to.row.id, "resolves_to", w.observedAt);
   }
 
@@ -880,9 +950,11 @@ class Chunk {
     const key = `${from.row.id} ${toId} ${kind}`;
     const old = this.relations.get(key);
     const planned = this.out.relations.get(key);
-    if (!old && !planned) this.changed(from, "relation", kind, null, this.drafts.get(toId)?.row.key ?? toId, at);
-    if (old && !old.endedAt && at <= old.lastSeenAt && at >= old.firstSeenAt) return;
-    this.out.relations.set(key, { id: old?.id ?? planned?.id ?? newId(), fromId: from.row.id, toId, kind, data: old?.data ?? {}, sourceId: this.source.id, held: old?.held ?? !!this.d.held, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: null });
+    // It was over after that.
+    const endedAt = old?.endedAt && at <= old.endedAt ? old.endedAt : null;
+    if ((!old || old.endedAt) && !planned && !endedAt) this.changed(from, "relation", kind, null, this.drafts.get(toId)?.row.key ?? toId, at);
+    if (old && (!old.endedAt || endedAt) && at <= old.lastSeenAt && at >= old.firstSeenAt) return;
+    this.out.relations.set(key, { id: old?.id ?? planned?.id ?? newId(), fromId: from.row.id, toId, kind, data: old?.data ?? {}, sourceId: this.source.id, held: old?.held ?? !!this.d.held, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: iso(endedAt) });
   }
 
   // ── What it comes to ──
@@ -902,7 +974,9 @@ class Chunk {
         draft.row = { ...row, ...is, fields: is.fields as Asset["fields"], winners: is.winners as unknown as Asset["winners"] };
         draft.seen = true;
       }
-      if (draft.exposures.some((e) => e.dirty) || [...draft.services.values()].some((s) => s.dirty)) {
+      // A name that nobody said anything about follows its addresses (domainsFollow).
+      const follows = row.type === "domain" && !draft.exposures.length;
+      if (!follows && (draft.exposures.some((e) => e.dirty) || [...draft.services.values()].some((s) => s.dirty))) {
         const now = exposureNow(draft.row, draft.exposures, draft.services.values(), this.known.policy, this.receivedAt);
         if (now.level !== draft.row.exposure || now.via !== draft.row.exposedVia) {
           this.changed(draft, "exposure", "exposure", { level: draft.row.exposure, via: draft.row.exposedVia }, now, draft.row.lastSeenAt ?? this.receivedAt);
@@ -911,6 +985,20 @@ class Chunk {
       }
       if (draft.touched && !draft.isNew) draft.row = { ...draft.row, revision: draft.row.revision + 1 };
     }
+  }
+  /**
+   * What goes in the history. All that is known of something new was found together with it, so that is one line: a first
+   * scan of a large network would otherwise have a line for each port, and all of it would count as changed.
+   */
+  private history(): Record<string, unknown>[] {
+    const found = new Set(["service", "exposure", "certificate", "relation", "name", "tag", "changed", "filled"]);
+    return this.out.changes.flatMap((c) => {
+      const draft = this.drafts.get(c.assetId as string);
+      if (!draft?.isNew) return [c];
+      if (c.kind !== "created") return found.has(c.kind as string) ? [] : [c];
+      const ports = [...draft.services.values()].filter((s) => s.state === "open").sort((a, b) => a.port - b.port).map(portName);
+      return [ports.length ? { ...c, after: { ...(c.after as object), ports: ports.slice(0, 10), more: Math.max(0, ports.length - 10) } } : c];
+    });
   }
   /** Who was in the field before this delivery. */
   private contactsNow(draft: Draft, field: string): Who[] {
@@ -927,7 +1015,7 @@ class Chunk {
     const newSpaces = [...this.spaces.values()].filter((s) => s.isNew);
     // The internet is only worth a row once something is on it.
     await put(db, "InventorySpace", { id: "text", customerId: "text", key: "text", name: "text", kind: "text", note: "text", order: "integer" }, newSpaces.filter((s) => drafts.some((d) => d.isNew && d.row.spaceId === s.id)) as never, ["key"]);
-    const rows = (list: Draft[]) => list.map((d) => ({ ...d.row, firstSeenAt: iso(d.row.firstSeenAt), lastSeenAt: iso(d.row.lastSeenAt), createdAt: iso(d.row.createdAt), updatedAt: iso(d.touched ? this.receivedAt : d.row.updatedAt) }));
+    const rows = (list: Draft[]) => list.map((d) => ({ ...d.row, firstSeenAt: iso(d.row.firstSeenAt), lastSeenAt: iso(d.row.lastSeenAt), retiredAt: iso(d.row.retiredAt), createdAt: iso(d.row.createdAt), updatedAt: iso(d.touched ? this.receivedAt : d.row.updatedAt) }));
     await put(db, "InventoryAsset", ASSET, rows(drafts.filter((d) => d.isNew)), ["spaceId", "type", "key"]);
     const { id: _id, spaceId: _s, customerId: _c, type: _t, key: _k, ipKey: _i, ipLast: _l, prefix: _p, registered: _r, createdById: _b, createdAt: _a, ...changing } = ASSET;
     await change(db, "InventoryAsset", changing, rows(drafts.filter((d) => !d.isNew && (d.touched || d.seen))));
@@ -945,9 +1033,9 @@ class Chunk {
       await put(db, "InventoryContact", { id: "text", assetId: "text", field: "text", userId: "text", groupId: "text", name: "text", sourceId: "text", order: "integer" }, contacts.flatMap((c) => c.rows), ["id"]);
     }
     await put(
-      db, "InventoryService", { id: "text", assetId: "text", transport: "text", port: "integer", state: "text", name: "text", product: "text", version: "text", tls: "boolean", data: "jsonb", held: "boolean", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp" },
-      drafts.flatMap((d) => [...d.services.values()].filter((s) => s.dirty).map((s) => ({ ...s, firstSeenAt: iso(s.firstSeenAt), lastSeenAt: iso(s.lastSeenAt) }))),
-      ["assetId", "transport", "port"], ["state", "name", "product", "version", "tls", "data", "held", "sourceId", "firstSeenAt", "lastSeenAt"],
+      db, "InventoryService", { id: "text", assetId: "text", transport: "text", port: "integer", state: "text", name: "text", product: "text", version: "text", tls: "boolean", data: "jsonb", held: "boolean", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp", goneAt: "timestamp", asId: "text" },
+      drafts.flatMap((d) => [...d.services.values()].filter((s) => s.dirty).map((s) => ({ ...s, firstSeenAt: iso(s.firstSeenAt), lastSeenAt: iso(s.lastSeenAt), goneAt: iso(s.goneAt) }))),
+      ["assetId", "transport", "port"], ["state", "name", "product", "version", "tls", "data", "held", "sourceId", "firstSeenAt", "lastSeenAt", "goneAt", "asId"],
     );
     await put(db, "InventoryEndpoint", { id: "text", serviceId: "text", host: "text", path: "text", kind: "text", data: "jsonb", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp" }, [...out.endpoints.values()], ["serviceId", "host", "path", "kind"], ["data", "sourceId", "firstSeenAt", "lastSeenAt"]);
     // The same record from before keeps its id, so which one it is, is only known now.
@@ -968,12 +1056,20 @@ class Chunk {
     await change(db, "InventoryCertificateUse", { endedAt: "timestamp" }, out.usesEnded);
     await put(db, "InventoryDns", { id: "text", assetId: "text", type: "text", value: "text", ttl: "integer", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp", endedAt: "timestamp" }, [...out.dns.values()], ["assetId", "type", "value"], ["ttl", "sourceId", "firstSeenAt", "lastSeenAt", "endedAt"]);
     await change(db, "InventoryDns", { endedAt: "timestamp" }, out.dnsEnded);
+    // Unless somebody saw it there later than that.
+    if (this.left.length) {
+      await db.run(sql`
+        UPDATE "InventoryRelation" r SET "endedAt" = x.at
+        FROM unnest(${this.left.map((l) => l.from)}::text[], ${this.left.map((l) => l.ip)}::text[], ${this.left.map((l) => iso(l.at))}::timestamp[]) AS x(name, ip, at)
+        JOIN "InventoryAsset" a ON a.key = x.ip AND a.type = 'ip' AND a."customerId" IS NOT DISTINCT FROM ${this.d.customerId}
+        WHERE r."fromId" = x.name AND r."toId" IN (a.id, a."mergedIntoId") AND r.kind = 'resolves_to' AND r."endedAt" IS NULL AND NOT r.held AND r."lastSeenAt" <= x.at`);
+    }
     await put(db, "InventoryRelation", { id: "text", fromId: "text", toId: "text", kind: "text", data: "jsonb", sourceId: "text", held: "boolean", firstSeenAt: "timestamp", lastSeenAt: "timestamp", endedAt: "timestamp" }, [...out.relations.values()], ["fromId", "toId", "kind"], ["firstSeenAt", "lastSeenAt", "endedAt"]);
     await put(
       db, "InventoryExposure", { id: "text", assetId: "text", serviceId: "text", sourceId: "text", key: "text", level: "text", how: "text", via: "text", note: "text", held: "boolean", observedAt: "timestamp", byId: "text" },
       drafts.flatMap((d) => d.exposures.filter((e) => e.dirty).map((e) => ({ ...e, observedAt: iso(e.observedAt) }))), ["key"], ["level", "how", "note", "held", "observedAt", "byId"],
     );
-    await put(db, "InventoryChange", { id: "text", assetId: "text", customerId: "text", kind: "text", what: "text", before: "jsonb", after: "jsonb", sourceId: "text", byId: "text", runId: "text", observedAt: "timestamp", at: "timestamp" }, out.changes, ["id"], [], ["before", "after"]);
+    await put(db, "InventoryChange", { id: "text", assetId: "text", customerId: "text", kind: "text", what: "text", before: "jsonb", after: "jsonb", sourceId: "text", byId: "text", runId: "text", observedAt: "timestamp", at: "timestamp" }, this.history(), ["id"], [], ["before", "after"]);
     await this.writeProposals();
     await this.afterwards(drafts.filter((d) => d.isNew), touched);
   }
@@ -1031,7 +1127,7 @@ class Chunk {
 
 const ASSET = {
   id: "text", spaceId: "text", customerId: "text", type: "text", key: "text", name: "text", hostname: "text", names: "text", ipKey: "text", ipLast: "text", prefix: "integer", registered: "text", exposure: "text", exposedVia: "text", environment: "text", systemId: "text",
-  provider: "text", region: "text", asn: "float8", asnName: "text", country: "text", os: "text", tags: "text[]", inheritedTags: "text[]", fields: "jsonb", winners: "jsonb", firstSeenAt: "timestamp", lastSeenAt: "timestamp", state: "text", revision: "integer", createdById: "text", createdAt: "timestamp", updatedAt: "timestamp",
+  provider: "text", region: "text", asn: "float8", asnName: "text", country: "text", os: "text", tags: "text[]", inheritedTags: "text[]", fields: "jsonb", winners: "jsonb", firstSeenAt: "timestamp", lastSeenAt: "timestamp", state: "text", retiredAt: "timestamp", retiredBy: "text", revision: "integer", createdById: "text", createdAt: "timestamp", updatedAt: "timestamp",
 } as const;
 
 /**

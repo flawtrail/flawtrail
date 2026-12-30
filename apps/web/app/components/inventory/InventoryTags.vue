@@ -4,7 +4,7 @@ import type { InternalApi } from "nitropack/types";
 
 // The tags in this part of the inventory. A press shows what has it.
 const props = defineProps<{ query: ListQuery; facets: InternalApi["/api/inventory/facets"]["get"] | null; tab: ListTab }>();
-const to = (tag: string) => listPath({ ...without(props.query, ...FILTERS, "page", "view"), tab: props.tab, tag });
+const to = (tag: string) => listPath({ ...without(props.query, ...FILTERS, "page", "view"), tab: props.tab, tag: inFilter([tag]) });
 </script>
 
 <template>

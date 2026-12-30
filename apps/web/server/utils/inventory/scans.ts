@@ -14,7 +14,7 @@ export interface ScanOffer {
 }
 /** Whether to offer it, by the inventory's rules and what this person may do there. */
 export async function scanOffer(user: SessionUser, customerId: string | null): Promise<ScanOffer | null> {
-  if (!inventoryMay(user).edit || !inInventory(user, customerId)) return null;
+  if (!inventoryMay(user).add || !inInventory(user, customerId)) return null;
   const { scans } = await inventoryPolicy(db, customerId);
   if (!scans.offer) return null;
   const customer = customerId ? await db.Customer.where({ id: customerId }).where(inventoryCustomers(user)).select("name").first() : { name: "" };

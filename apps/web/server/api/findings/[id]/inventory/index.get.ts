@@ -3,7 +3,7 @@ import { readersOf, requireGiving } from "../../../../utils/inventory/findings";
 /** What this finding can tell the inventory about the assets it is linked to, beside what is there now. */
 export default defineEventHandler(async (event) => {
   const { user, engagement, giving, assets, fresh } = await requireGiving(event, param(event));
-  const systems = new Map((await db.System.where((s) => s.id.in(assets.flatMap((a) => a.values.filter((v) => v.field === "system").flatMap((v) => [v.value, v.now].filter((x): x is string => typeof x === "string"))))).select("id", "name").all()).map((s) => [s.id, s.name]));
+  const systems = new Map((await db.System.where(systemScope(user)).where((s) => s.id.in(assets.flatMap((a) => a.values.filter((v) => v.field === "system").flatMap((v) => [v.value, v.now].filter((x): x is string => typeof x === "string"))))).select("id", "name").all()).map((s) => [s.id, s.name]));
   const text = (field: string, v: unknown): string => (field === "system" ? (systems.get(v as string) ?? "") : Array.isArray(v) ? v.join(", ") : String(v ?? ""));
   return {
     customer: engagement.engagement.customerId ? (await db.Customer.where({ id: engagement.engagement.customerId }).select("name").first())?.name ?? null : null,

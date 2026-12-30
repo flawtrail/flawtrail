@@ -1,12 +1,10 @@
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Permission } from "@flawtrail/core";
 import { usualRules, type AssetReport } from "@flawtrail/core/inventory";
-import { asIs, closeDb, count, sql, there } from "@flawtrail/db";
+import { closeDb, count, there } from "@flawtrail/db";
 import { addInventoryDefaults, sourceFor, takeIn, withRules, type Delivery } from "@flawtrail/db/inventory";
-import type { H3Event } from "h3";
 import { testDatabase } from "../../worker/test/database";
+import type { Asking } from "./endpoints";
 
 // The settings of the asset inventory over their endpoints: who may change them, that what they leave out is left out
 // of lists, filters and numbers too, and that a dry run saves nothing. Against a real PostgreSQL in a database of its
@@ -16,28 +14,8 @@ await testDatabase("_web_inv_settings_test");
 const hasDb = !!process.env.TEST_DATABASE_URL;
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-vi.stubEnv("SECRETS_KEY", "test-secret-key-that-is-long-enough-123");
-vi.stubGlobal("createError", (o: { statusCode: number; statusMessage: string }) => Object.assign(new Error(o.statusMessage), o));
-vi.stubGlobal("defineEventHandler", <T>(fn: T) => fn);
-const SERVER = join(import.meta.dirname, "../server");
-const utils: Record<string, unknown> = {};
-for (const f of ["insights.ts", "customers.ts", ...(await readdir(join(SERVER, "utils")))]) {
-  if (!f.endsWith(".ts")) continue;
-  for (const [name, value] of Object.entries(await import(/* @vite-ignore */ join(SERVER, "utils", f)))) vi.stubGlobal(name, (utils[name] = value));
-}
-const { ACCOUNT, accountOf } = utils as typeof import("../server/utils/auth");
-
-interface Asking { as: string; query?: Record<string, unknown>; body?: unknown; id?: string }
-const told = vi.fn();
-vi.stubGlobal("requireUser", async (e: Asking) => accountOf(there(await db.User.where({ id: e.as }).with(ACCOUNT).first())));
-vi.stubGlobal("readBody", async (e: Asking) => e.body);
-vi.stubGlobal("readValid", async (e: Asking, schema: { parse: (v: unknown) => unknown }) => schema.parse(e.body ?? {}));
-vi.stubGlobal("queryValid", (e: Asking, schema: { parse: (v: unknown) => unknown }) => schema.parse(e.query ?? {}));
-vi.stubGlobal("param", (e: Asking) => e.id);
-vi.stubGlobal("recordActivity", async (_: unknown, a: unknown) => told(a));
-vi.stubGlobal("collabRooms", { recheck: async () => {} });
-/** Asks an endpoint, with whatever it answers. */
-const ask = async (path: string, e: Asking): Promise<any> => ((await import(/* @vite-ignore */ join(SERVER, "api/inventory", `${path}.ts`))).default as (e: H3Event) => Promise<unknown>)(e as unknown as H3Event);
+const { ask: open, emptied, told } = await import("./endpoints");
+const ask = (path: string, e: Asking) => open(`inventory/${path}`, e);
 const refused = (statusCode: number, part = "") => ({ statusCode, message: expect.stringContaining(part) });
 
 describe.skipIf(!hasDb)("the settings of the inventory", () => {
@@ -54,9 +32,7 @@ describe.skipIf(!hasDb)("the settings of the inventory", () => {
   const filter = (fields: object) => ({ fields: JSON.stringify(fields) });
 
   beforeEach(async () => {
-    told.mockClear();
-    const tables = await db.rows(sql`SELECT quote_ident(tablename) AS t FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`, { t: "text" });
-    await db.run(asIs(`TRUNCATE ${tables.map((r) => r.t).join(", ")}`));
+    await emptied();
     await addInventoryDefaults(db);
     const role = (id: string, permissions: Permission[], builtIn = false) => db.Role.create({ id, key: id, name: id, permissions, builtIn });
     await role("admin", ["users.manage", "settings.manage", "inventory.view_all", "inventory.edit", "inventory.review", "inventory.originals", "inventory.manage"], true);

@@ -8,19 +8,18 @@ const route = useRoute();
 const router = useRouter();
 const id = route.params.id as string;
 const inventory = useInventory();
-const { side } = inventory;
+const { side, chosen: list } = inventory;
 const { data, refresh } = mustLoad(await useFetch(`/api/inventory/assets/${id}`, { key: `asset ${id}` }));
 if (data.value?.mergedInto) await navigateTo(`/inventory/${data.value.mergedInto}`, { replace: true });
 const a = computed(() => data.value!.asset!);
 const isIp = computed(() => a.value.type === "ip");
-const shownName = computed(() => (isIp.value || a.value.type === "network" ? a.value.key : a.value.name || a.value.key));
+/** An address, a network or a domain is what it is, whatever somebody calls it. The name stands beside it. */
+const shownName = computed(() => (["ip", "network", "domain"].includes(a.value.type) ? a.value.key : a.value.name || a.value.key));
 const beside = computed(() => (isIp.value ? a.value.hostname.split(".")[0]! : a.value.name !== shownName.value ? a.value.name : ""));
 useHead({ title: () => [shownName.value, beside.value].filter(Boolean).join(" ") });
-inventory.stands({ key: a.value.key, type: a.value.type, space: a.value.network?.kind === "public" ? null : (a.value.network?.id ?? null), registered: a.value.registered, provider: a.value.facts.find((f) => f.key === "provider") ? a.value.provider : "", region: a.value.region });
+await inventory.stands({ id, customer: a.value.customer?.id ?? "own", key: a.value.key, type: a.value.type, space: a.value.network?.id ?? null, registered: a.value.registered, provider: a.value.provider, region: a.value.region });
 
 // ── The way back to the list, as it was left ──
-const last = useLastList();
-const list = computed<ListQuery>(() => (last.value && inventory.chosen.value === last.value.query ? last.value.query : inventory.chosen.value));
 const backLabel = computed(() => {
   const place = placeName(list.value, side.value) || side.value.customers.find((c) => c.id === inventory.customer.value)?.name || $t("inventory.side.own");
   return $t(list.value.tab === "domains" || a.value.type === "domain" ? "inventory.asset.backDomains" : "inventory.asset.backHosts", { name: place });
@@ -124,7 +123,7 @@ function addNote() {
           <span v-if="a.state !== 'active'" class="rounded-xs bg-sunken px-2 py-0.5 text-xs font-medium text-warning">{{ $t(`inventory.filter.states.${a.state as "retired"}`) }}</span>
         </div>
         <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <ExposureLabel :exposure="a.exposure" />
+          <ExposureLabel :exposure="a.exposure" alone />
           <template v-if="a.exposedVia"><span class="text-muted">{{ $t(why?.how === "gateway" ? "inventory.asset.via" : "inventory.asset.viaProxy") }}</span><span class="font-mono text-[0.78125rem] text-ink-2 [overflow-wrap:anywhere]">{{ a.exposedVia }}</span></template>
           <span v-if="a.stale" class="ml-2 inline-flex items-center gap-1.5 text-warning"><Icon name="clock" :size="14" />{{ $t("inventory.asset.stale") }}</span>
         </p>

@@ -150,6 +150,7 @@ export async function importInventory(event: H3Event, o: ImportRequest): Promise
     const { read, format, label, warnings } = await readFile(event, o, bytes);
     const review = o.review ?? (isInventoryFormat(format) && !!FORMAT_META[format].strays);
     const source = o.program?.source ?? (await sourceFor(db, "import", `import:${format}`, label));
+    if (source.state !== "active") throw sayError(409, `inventoryFile.${source.state === "paused" ? "paused" : "disconnected"}`, { name: source.name });
     // The same content for the same place is the same delivery, whatever the file is called and however it was packed.
     const externalId = `file:${sha(JSON.stringify([await contentHash(bytes), o.customerId, o.network ?? "", o.scanned ?? "", review])).slice(0, 40)}`;
     const state = { preview: !!o.preview, format, label, notes: read.notes, warnings, about: await otherCustomer(read.customer, o.customerId), again: null, job: null, runId: null, problem: null };
@@ -238,6 +239,8 @@ export async function importState(user: SessionUser, id: string): Promise<Import
   const job = await db.Job.where({ id, type: IMPORT_JOB, createdById: user.id }).first();
   if (!job) throw sayError(404, "inventoryFile.noImport");
   const p = job.payload as unknown as ImportJob;
+  // They can have been let in to fewer customers since.
+  await requireInventoryOf(user, p.customerId ?? OWN_INVENTORY);
   const [source, run] = await Promise.all([db.InventorySource.where({ id: p.sourceId }).select("key", "name").first(), p.runId ? db.InventoryRun.where({ id: p.runId }).select("done", "total").first() : null]);
   const known = { job: id, preview: !p.runId, format: source?.key.replace(/^import:/, "") ?? p.format, label: source?.name ?? "", runId: p.runId ?? null, again: null, warnings: [], about: null };
   const empty = { counts: null, refused: 0, notes: [], rows: [], problem: null };
@@ -258,7 +261,7 @@ async function forEyes(user: SessionUser, o: ImportOutcome, reads = true): Promi
   const defs = await assetFields(db);
   const system = (field: string) => field === "system" || defs.find((d) => d.key === field)?.type === "system";
   const values = o.rows.flatMap((r) => (seen(r) ? (r.would?.values ?? []) : []));
-  const names = await valueNames(values.flatMap((v) => [v.before, v.after].map((value) => ({ value, system: system(v.field) }))));
+  const names = await valueNames(user, values.flatMap((v) => [v.before, v.after].map((value) => ({ value, system: system(v.field) }))));
   const rows = o.rows.map((r): RowOnPage => {
     if (!seen(r)) return { what: r.what, type: r.type, assetId: null, result: null, why: [], changes: [], services: [], more: 0 };
     const w = r.would;

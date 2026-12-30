@@ -191,12 +191,23 @@ export function csvReader(found: Found, o: ReadOptions, zmap = false): Reader {
   };
 }
 
+/** 10.42.1.5/32 is one address, and so is 10.42.1.6/24: how a machine's own address is written, with the size of its network. */
+function withMask(value: string): string | null {
+  const network = parseNetwork(value);
+  const ip = network && parseIp(value.replace(/\s*\/.*$/, ""));
+  return ip && (network.first === network.last || ip.key !== network.first) ? ip.text : null;
+}
+/** 04.06.2026, and with a time: the day comes first when there are dots between. 04/06/2026 can be two dates, so it is none. */
+const dateOf = (said: string | undefined): string | undefined => time(said?.replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?=$|[ T,])[ T,]*/, (_, d: string, m: string, y: string) => `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")} `).trim());
+
 function subject(row: Partial<Record<Column, string>>): { type: AssetType; value: string; place?: ReturnType<typeof placeOf> } | null {
   const said = row.type?.toLowerCase();
   const type = isAssetType(said) ? said : undefined;
   const value = row.value ?? row.ip ?? row.host ?? row.url ?? row.subnet ?? row.domain ?? row.hostname;
-  if (type) return value || row.name ? { type, value: (value ?? row.name)!.slice(0, 300), place: value ? placeOf(value) : null } : null;
+  const ip = value && value !== row.subnet ? withMask(value) : null;
+  if (type) return value || row.name ? { type, value: ((type === "ip" && ip) || (value ?? row.name)!).slice(0, 300), place: value ? placeOf(value) : null } : null;
   if (!value) return null;
+  if (ip) return { type: "ip", value: ip };
   const network = parseNetwork(value);
   if (network) return { type: "network", value: network.text };
   const place = placeOf(value);
@@ -206,8 +217,9 @@ function subject(row: Partial<Record<Column, string>>): { type: AssetType; value
 function one(found: Found, all: Together, row: Partial<Record<Column, string>>, fields: Record<string, string>): void {
   const about = subject(row);
   if (!about) return found.note("badLines", 1, row.value ?? row.ip ?? row.host ?? row.name);
-  const seen = time(row.seen);
-  const b = all.at(about.type, about.type === "ip" ? (parseIp(about.value)?.text ?? about.value) : about.value, seen);
+  const seen = dateOf(row.seen);
+  if (row.seen && !seen) found.note("dates", 1, row.seen);
+  const b = all.at(about.type, about.type === "ip" ? (parseIp(about.value)?.text ?? about.value) : about.value, seen, row.network?.trim().toLowerCase());
   if (!b) return;
   const { asset } = b;
   const set = <K extends keyof AssetReport>(key: K, v: AssetReport[K] | undefined) => {

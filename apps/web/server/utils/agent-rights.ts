@@ -70,8 +70,8 @@ export const mayFollow = (owner: Parameters<typeof accountOf>[0], actor: Session
  */
 export const mayGiveThemes = (person: SessionUser): boolean => person.kind === "human" && !person.outside && !person.vendorId && can(person, "themes.manage");
 
-/** Whether somebody can let an agent, a key or an app into the asset inventory: only who can do the same there, and nobody from a consultancy. */
-export const mayGiveInventory = (person: SessionUser, right: "inventory" | "inventory_read"): boolean => person.kind === "human" && !person.outside && !person.vendorId && can(person, right === "inventory" ? "inventory.edit" : "inventory.view_all");
+/** Whether somebody can let an agent, a key or an app into the asset inventory: only who can do the same there (`add` in inventory.ts), and nobody from a consultancy. */
+export const mayGiveInventory = (person: SessionUser, right: "inventory" | "inventory_read"): boolean => person.kind === "human" && !person.outside && !person.vendorId && can(person, "inventory.view_all") && (right === "inventory_read" || can(person, "inventory.edit"));
 
 /** Whether they can lead what an agent of theirs makes. */
 export const mayLeadFor = (owner: Parameters<typeof accountOf>[0]): boolean => owner.isActive && owner.kind === "human" && can(accountOf(owner), "engagements.manage");

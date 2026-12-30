@@ -40,8 +40,15 @@ function placeIn(word: string): Place | null {
   return domain?.includes(".") && (scheme || said || !FILE.test(domain)) ? { kind: "domain", key: domain, port } : null;
 }
 
+/** Without the dots and colons that end a sentence. */
+function withoutEnd(word: string): string {
+  let end = word.length;
+  while (end && ".:".includes(word[end - 1]!)) end--;
+  return word.slice(0, end);
+}
+
 /** The places in one line, each once. */
 export function placesIn(line: string): Place[] {
-  const found = line.split(/[\s,;()<>"'|]+/).flatMap((w) => placeIn(w.replace(/[.:]+$/, "")) ?? []);
+  const found = line.split(/[\s,;()<>"'|]+/).flatMap((w) => placeIn(withoutEnd(w)) ?? []);
   return found.filter((p, i) => found.findIndex((x) => x.key === p.key && x.port === p.port) === i);
 }

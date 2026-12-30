@@ -4,7 +4,7 @@ import { Button, EmptyState, LoadingText, Switch } from "@flawtrail/ui";
 // The changes of a part of the inventory, as far back as they are kept.
 const props = defineProps<{ query: Record<string, string | undefined> }>();
 const all = ref(false);
-type Item = ChangeOnPage & { asset?: { id: string; type: string; key: string; hostname: string } };
+type Item = ChangeOnPage & { asset?: { id: string; type: string; key: string; hostname: string }; then?: string };
 interface Page { items: Item[]; next: string | null }
 const url = "/api/inventory/changes";
 const query = computed(() => ({ ...props.query, ...(all.value && { all: "1" }) }));

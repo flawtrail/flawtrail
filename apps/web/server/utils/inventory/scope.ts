@@ -103,13 +103,20 @@ export async function enriched({ user, engagement, scope, sees, open, canManage,
 
 // ── What there is to take ──
 
-/** The assets behind these targets, for whoever may take something from them. */
+/** The assets behind these targets, for whoever may take something from them, and those something was taken from before. */
 export async function offered({ user, engagement, scope }: Awaited<ReturnType<typeof requireScope>>, only?: readonly string[]) {
   const targets = [...new Map(scope.filter((t) => t.inScope && (!only || only.includes(targetOf(t)))).map((t) => [targetOf(t), t])).values()];
   const { fields } = await listRules(user, engagement.customerId);
   const [matches, kept] = await Promise.all([matchTargets(db, { customerId: engagement.customerId, may: inventoryScope(user), scope, targets }), keptIn(db, engagement.id)]);
-  const assets = [...new Map([...matches.values()].flatMap((m) => ("assets" in m ? m.assets : [])).map((a) => [a.id, a])).values()];
-  return { targets, matches, kept, fields, live: await liveFor(user, assets, fields) };
+  // News is about the asset it was taken from, also when that one is archived, was merged or has another name by now.
+  const before = await takenFrom(user, targets.map((t) => kept.get(targetOf(t)) ?? []));
+  const answers = new Map(targets.map((t) => {
+    const m = matches.get(targetOf(t));
+    const taken = (kept.get(targetOf(t)) ?? []).flatMap((k) => k.taken?.assetId ?? []).flatMap((id) => { const a = before.get(id); return a ? [[id, a], [a.id, a]] as const : []; });
+    return [targetOf(t), new Map([...(m && "assets" in m ? m.assets : []).map((a) => [a.id, a] as const), ...taken])];
+  }));
+  const assets = [...new Map([...answers.values()].flatMap((m) => [...m.values()]).map((a) => [a.id, a])).values()];
+  return { targets, matches, kept, fields, /** By target: the assets whose word counts there, by their ids, also from before they were merged. */ answers, live: await liveFor(user, assets, fields) };
 }
 
 export async function offerOf(s: Awaited<ReturnType<typeof requireScope>>, only?: readonly string[]) {
@@ -163,12 +170,12 @@ export async function givenBack(s: Awaited<ReturnType<typeof requireScope>>) {
   return { giving, said: said.filter((x) => mine.has(x.asset.id)) };
 }
 
-/** Values of fields in words: names of people, groups and systems. */
-export async function inWords(values: { field: string; value: unknown }[], fields: ReadonlyMap<string, AssetField>): Promise<(field: string, value: unknown) => string> {
+/** Values of fields in words: names of people and groups, and of the systems that this person may know of. */
+export async function inWords(user: SessionUser, values: { field: string; value: unknown }[], fields: ReadonlyMap<string, AssetField>): Promise<(field: string, value: unknown) => string> {
   const isPeople = (f: string) => f === OWNER_FIELD || f === TEAM_FIELD || isWho(fields.get(f)?.type ?? "");
   const [who, systems] = await Promise.all([
     whoIn(values.filter((v) => isPeople(v.field)).map((v) => v.value)),
-    db.System.where((s) => s.id.in(values.flatMap((v) => (v.field === "system" && typeof v.value === "string" ? [v.value] : [])))).select("id", "name").all(),
+    db.System.where(systemScope(user)).where((s) => s.id.in(values.flatMap((v) => (v.field === "system" && typeof v.value === "string" ? [v.value] : [])))).select("id", "name").all(),
   ]);
   return (field, value) => {
     if (field === "system") return systems.find((s) => s.id === value)?.name ?? "";

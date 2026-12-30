@@ -195,9 +195,9 @@ const NAMED = ["hostname", "system", "tags", "environment"];
 /** Would take the place of something else that is there. The settings can't let that through: somebody looks at it. */
 const replaces = (value: unknown, now: unknown) => now !== null && now !== undefined && now !== "" && !sameValue(value, now);
 
-/** Takes in what somebody chose, or what the settings let through by themselves. Throws an InventoryError for what may not be given. */
 /** A report names a person as a source does. */
 const asReported = (v: unknown): unknown => (Array.isArray(v) ? v.map((x) => (x && typeof x === "object" && "user" in x ? { person: (x as { user: string }).user } : x && typeof x === "object" && "name" in x ? (x as { name: string }).name : x)) : v);
+/** Takes in what somebody chose, or what the settings let through by themselves. Throws an InventoryError for what may not be given. */
 export async function give(db: Db, s: Sending, given: readonly Given[], fresh: readonly GivenNew[] = []): Promise<Sent> {
   const { giving: g, engagement: e } = s;
   if (g.mode === "off") throw new InventoryError("Nothing may be sent to the inventory from here.");
@@ -205,7 +205,7 @@ export async function give(db: Db, s: Sending, given: readonly Given[], fresh: r
   const ids = [...new Set(given.map((x) => x.assetId))];
   const [assets, services, taken, source] = await Promise.all([
     ids.length ? db.InventoryAsset.where({ customerId: e.customerId, mergedIntoId: null }).where((a) => a.id.in(ids)).include("space", (x) => x.select("name", "kind")).all() : [],
-    ids.length ? db.InventoryService.where((x) => x.assetId.in(ids)).select("assetId", "port", "transport", "product", "version").all() : [],
+    ids.length ? db.InventoryService.where((x) => x.assetId.in(ids)).select("assetId", "port", "transport", "product", "version", "state").all() : [],
     takenBy(db, e.id, ids),
     giverSource(db, s.from),
   ]);
@@ -232,7 +232,9 @@ export async function give(db: Db, s: Sending, given: readonly Given[], fresh: r
     if (x.service) {
       const { port, transport, product, version } = x.service;
       const there = services.find((v) => v.assetId === a.id && v.port === port && v.transport === transport);
-      ((product && replaces(product, there?.product)) || (version && replaces(version, there?.version)) ? clash : calm).service = x.service;
+      // A port that was found closed since isn't open again because a finding names it.
+      const clashes = (there && there.state !== "open") || (product && replaces(product, there?.product)) || (version && replaces(version, there?.version));
+      (clashes ? clash : calm).service = x.service;
     }
     for (const [said, list] of [[calm, reports], [clash, others]] as const) {
       if (!said.service && !Object.keys(said.values).length && !Object.keys(said.fields).length) continue;

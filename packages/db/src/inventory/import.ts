@@ -216,7 +216,7 @@ async function importFile(db: Db, job: Row<"Job">, p: ImportJob, mayStill: () =>
     throw e;
   }
   const total = read.assets.length;
-  if (run) await db.InventoryRun.where({ id: run.id }).updateFirst({ state: "running", total, done: 0, error: "" });
+  if (run) await db.InventoryRun.where({ id: run.id }).updateFirst({ state: "running", total, done: 0, error: "", progressAt: new Date() });
   let told = 0;
   const onProgress = async (done: number) => {
     if (Date.now() - told < 1000) return;

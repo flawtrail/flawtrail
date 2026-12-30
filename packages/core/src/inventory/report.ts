@@ -14,6 +14,7 @@ export const INVENTORY_LIMITS = {
   services: 70_000,
   names: 200,
   endpoints: 500,
+  certificates: 200,
 } as const;
 
 const text = (max: number) => z.string().max(max);
@@ -149,7 +150,7 @@ export const assetSchema = z.object({
   services: z.array(serviceSchema).max(INVENTORY_LIMITS.services).optional(),
   /** Which ports were looked at. Those among them that aren't in `services` are missing now, and only then. */
   scanned: z.object({ tcp: words(20_000).optional(), udp: words(20_000).optional() }).optional(),
-  certificates: z.array(certificateSchema).max(200).optional(),
+  certificates: z.array(certificateSchema).max(INVENTORY_LIMITS.certificates).optional(),
   dns: z.array(z.object({ type: z.string().trim().toUpperCase().max(10), value: words(4000), ttl: z.number().int().min(0).max(2_147_483_647).optional(), observedAt: instant.optional(), endedAt: instant.optional() })).max(500).optional(),
   relations: z.array(z.object({ kind: z.enum(RELATIONS), to: target, observedAt: instant.optional() })).max(500).optional(),
   /** It isn't there any more, as far as the source knows. */

@@ -7,7 +7,7 @@ const body = z.object({ customer: z.string().min(1).max(64), asset: assetSchema.
 
 /** One that somebody types in. It goes the same way as what a scanner sends, so one that is known already gets what is new. */
 export default defineEventHandler(async (event) => {
-  const user = await requireInventory(event, "edit");
+  const user = await requireInventory(event, "add");
   const b = await readValid(event, body);
   const customerId = await requireInventoryOf(user, b.customer);
   await assertFilledIn(b.asset.type, b.asset, true);
@@ -15,7 +15,5 @@ export default defineEventHandler(async (event) => {
   const r = results[0]!;
   if (r.result === "rejected" || !r.assetId) throw createError({ statusCode: 400, statusMessage: r.why[0] ?? "That can't be added." });
   await recordActivity(event, { actor: user, action: r.result === "created" ? "added_asset" : "updated_asset", entityType: "inventory", entityId: r.assetId, metadata: { name: r.what, type: b.asset.type } });
-  // Whoever only sees the assets of their own systems may have added one for somebody else.
-  const seen = !!(await db.InventoryAsset.where({ id: r.assetId }).where(inventoryScope(user)).select("id").first());
-  return { id: r.assetId, isNew: r.result === "created", seen, why: r.why };
+  return { id: r.assetId, isNew: r.result === "created", why: r.why };
 });

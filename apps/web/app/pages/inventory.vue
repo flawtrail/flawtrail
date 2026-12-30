@@ -12,14 +12,20 @@ const onList = () => route.path === "/inventory";
 /** The customer that was open last, for whoever opens the inventory from the menu. */
 const last = useCookie<string | null>("sk-inventory", { sameSite: "lax", maxAge: 400 * 24 * 3600 });
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
-const ask = shallowRef(
+const ask = shallowRef<{ asset?: string; customer?: string; last?: string; space?: string; net?: string }>(
   typeof route.params.id === "string" ? { asset: route.params.id } : { customer: text(route.query.customer), last: last.value ?? undefined, space: text(route.query.space), net: text(route.query.net) },
 );
 const { data, refresh: reload } = mustLoad(await useFetch("/api/inventory", { query: ask, key: "inventory" }));
 const side = computed(() => data.value as InventorySide);
 const customer = computed(() => side.value.customer);
 watch(customer, (c) => c && (last.value = c), { immediate: true });
-watch(() => route.query.customer, (c) => text(c) && c !== customer.value && (ask.value = { customer: text(c), last: undefined, space: text(route.query.space), net: text(route.query.net) }));
+/** Everything beside the page becomes this customer's, and whoever asks for it waits until it is. */
+async function turnTo(whose: string | null | undefined, next: typeof ask.value) {
+  if (!whose || whose === customer.value) return;
+  if (ask.value.customer !== whose) ask.value = next;
+  await reload({ dedupe: "defer" });
+}
+watch(() => route.query.customer, (c) => void turnTo(text(c), { customer: text(c), space: text(route.query.space), net: text(route.query.net) }));
 
 const { data: found, refresh: recount } = await useFetch("/api/inventory/views", { query: computed(() => ({ customer: customer.value ?? "own" })), immediate: !!customer.value, lazy: true, default: () => ({ items: [] }) });
 const views = computed(() => (found.value?.items ?? []) as SavedView[]);
@@ -28,12 +34,12 @@ const views = computed(() => (found.value?.items ?? []) as SavedView[]);
 const children = ref<Record<string, NetNode[]>>({});
 const opened = ref(new Set<string>());
 watch(
-  () => side.value.open,
-  (open, before) => {
+  side,
+  (now, before) => {
     // Another customer has other networks. After a refresh the ones that are open stay open.
-    if (!before || !Object.keys(open).some((k) => k in children.value)) (children.value = {}), (opened.value = new Set());
-    Object.assign(children.value, open);
-    for (const k of Object.keys(open)) opened.value.add(k);
+    if (now.customer !== before?.customer) (children.value = {}), (opened.value = new Set());
+    Object.assign(children.value, now.open);
+    for (const k of Object.keys(now.open)) opened.value.add(k);
   },
   { immediate: true },
 );
@@ -57,18 +63,24 @@ const list = useLastList();
 const straight = ref<ListQuery | null>(null);
 const chosen = computed<ListQuery>(() => {
   if (onList()) return listQuery(route.query);
-  if (list.value && (list.value.query.customer ?? customer.value) === customer.value) return list.value.query;
+  if (list.value?.customer === customer.value) return list.value!.query;
   return straight.value ?? { customer: customer.value ?? undefined };
 });
 provideInventory({
   side, customer, views, refresh, children, toggle, opened, chosen,
-  stands: (at) => {
-    if (list.value) return;
-    const spaces = side.value.overview?.spaces ?? [];
-    const top = at.space ? spaces.find((s) => s.id === at.space)?.nets.find((n) => isIn(at.key, n.net)) : undefined;
+  // An address that doesn't say whose list it is means the one they left.
+  opens: (q) => turnTo(q.customer ?? (list.value && sameList(list.value.query, q) ? list.value.customer : null), { customer: q.customer ?? list.value?.customer ?? undefined, space: q.space, net: q.net }),
+  stands: async (at) => {
+    await turnTo(at.customer, { asset: at.id });
+    if (list.value?.customer === customer.value) return;
+    const { spaces = [], public: internet } = side.value.overview ?? {};
+    const top = (internet?.id === at.space ? internet : spaces.find((s) => s.id === at.space))?.nets.find((n) => isIn(at.key, n.net));
     straight.value = {
       customer: customer.value ?? undefined,
-      ...(top ? { space: at.space!, net: top.net } : at.type === "domain" ? { registered: at.registered, tab: "domains" } : at.type === "ip" && at.provider ? { provider: at.provider, region: at.region || "none" } : {}),
+      ...(at.type === "domain" ? { registered: at.registered, tab: "domains" }
+        : top ? { space: at.space!, net: top.net }
+        : at.type === "ip" && internet?.id === at.space ? hostedBy(at.space!, at.provider, at.region)
+        : spaces.length > 1 && spaces.some((s) => s.id === at.space) ? { space: at.space! } : {}),
     };
   },
 });

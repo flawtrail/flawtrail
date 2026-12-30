@@ -136,7 +136,7 @@ export async function listReview(user: SessionUser, customerId: string | null, f
     return [...out].map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count);
   };
   return {
-    groups: await groupsOf(user, list, is, names),
+    groups: await groupsOf(user, scope, list, is, names),
     total: await count(db.InventoryProposal.where(where)),
     all: facets.reduce((n, r) => n + r.n, 0),
     per: PER,
@@ -151,18 +151,18 @@ export async function reviewIds(user: SessionUser, customerId: string | null, f:
   const where = matching(await reviewable(user, customerId), f);
   const all = await db.InventoryProposal.where(where).orderBy([(p) => p.createdAt.desc(), (p) => p.id.asc()]).limit(MOST).all();
   const is = await standings(db, all);
-  return { items: all.map((p) => ({ id: p.id, mark: is.get(p.id)!.mark, kind: p.kind, reason: p.reason, answers: answersTo(p) })) };
+  return { items: all.filter((p) => !is.get(p.id)!.over).map((p) => ({ id: p.id, mark: is.get(p.id)!.mark, kind: p.kind, reason: p.reason, answers: answersTo(p) })) };
 }
 
 type Listed = Row<"InventoryProposal"> & { finding: { id: string; title: string } | null; engagement: { id: string; code: string } | null };
-async function groupsOf(user: SessionUser, list: Listed[], is: Map<string, Standing>, sources: Map<string, { id: string; name: string; kind: string }>): Promise<ReviewGroup[]> {
+async function groupsOf(user: SessionUser, scope: Where<"InventoryProposal">, list: Listed[], is: Map<string, Standing>, sources: Map<string, { id: string; name: string; kind: string }>): Promise<ReviewGroup[]> {
   if (!list.length) return [];
   const said = list.flatMap((p) => [is.get(p.id)!.would, is.get(p.id)!.now]);
   const [who, defs, people, unknown, systems] = await Promise.all([
     whoIn(said),
     assetFields(db, { archived: true }),
     db.User.where((u) => u.id.in(list.flatMap((p) => is.get(p.id)!.from?.byId ?? []))).select("id", "name").all(),
-    db.InventoryProposal.where({ customerId: list[0]!.customerId, state: "open", reason: "person_unknown" }).select("id", "sourceId", "suggested").limit(MOST).all(),
+    db.InventoryProposal.where(scope).where({ reason: "person_unknown" }).select("id", "sourceId", "suggested").limit(MOST).all(),
     db.System.where(systemScope(user)).where((s) => s.id.in(list.filter((p) => p.what === "system").flatMap((p) => [is.get(p.id)!.would, is.get(p.id)!.now]).filter((v): v is string => typeof v === "string"))).select("id", "name").all(),
   ]);
   const byKey = new Map(defs.map((d) => [d.key, d]));

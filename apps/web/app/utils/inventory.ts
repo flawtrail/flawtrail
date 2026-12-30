@@ -32,9 +32,15 @@ export const listPath = (q: ListQuery): string => {
   const text = new URLSearchParams(listQuery(q as LocationQuery) as Record<string, string>).toString();
   return text ? `/inventory?${text}` : "/inventory";
 };
+/** The public addresses that somebody hosts, in one region or in all of them. "none": nobody knows who, or where. */
+export const hostedBy = (space: string, provider: string, region?: string): ListQuery => ({ space, provider: provider || "none", ...(region !== undefined && { region: region || "none" }) });
 export const sameList = (a: ListQuery, b: ListQuery): boolean => listPath(a) === listPath(b);
 export const without = (q: ListQuery, ...keys: Key[]): ListQuery => Object.fromEntries(Object.entries(q).filter(([k]) => !keys.includes(k as Key)));
 export const asQuery = (q: ListQuery): LocationQueryRaw => ({ ...listQuery(q as LocationQuery) });
+
+/** Several values of one filter have commas between them, so a comma in one of them is written %2C. The server reads it the same way. */
+export const inFilter = (values: readonly string[]): string => values.map((v) => v.replace(/%(?=2C|25)/gi, "%25").replaceAll(",", "%2C")).join(",");
+export const fromFilter = (said: string | undefined): string[] => (said ? said.split(",").map((v) => v.replace(/%(?:2C|25)/gi, decodeURIComponent)) : []);
 
 /** What the address says about the fields of an administrator's own: {"criticality":["High"]}. An old or broken one says nothing. */
 export function fieldFilter(raw: string | undefined): Record<string, unknown[]> {

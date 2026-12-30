@@ -65,9 +65,14 @@ export function ipText(key: string): string {
   return `${groups.slice(0, best.at).join(":")}::${groups.slice(best.at + best.length).join(":")}`;
 }
 
+/** The longest way to write one, with brackets, a zone and a size. What is longer isn't looked at any closer. */
+const LONGEST = 100;
+
 /** An address, however it was written: with brackets, a zone, in capitals or as ::ffff:10.0.0.1. Null when it isn't one. */
 export function parseIp(raw: string): Ip | null {
-  const text = raw.trim().replace(/^\[(.*)\]$/, "$1").replace(/%[\w.-]+$/, "");
+  const said = raw.trim();
+  if (said.length > LONGEST) return null;
+  const text = said.replace(/^\[(.*)\]$/, "$1").replace(/%[\w.-]+$/, "");
   const v4 = parseV4(text);
   if (v4) return { family: 4, text, key: `4${v4}` };
   if (!text.includes(":")) return null;
@@ -91,7 +96,8 @@ export function networkOf(key: string, prefix: number): Network {
 
 /** 10.42.0.0/16. What stands after the network's own bits doesn't count: 10.42.7.1/16 is the same one. A bare address isn't a network. */
 export function parseNetwork(raw: string): Network | null {
-  const [, address, bits] = /^(.+?)\s*\/\s*(\d{1,3})$/.exec(raw.trim()) ?? [];
+  const said = raw.trim();
+  const [, address, bits] = (said.length <= LONGEST && /^(.+?)\s*\/\s*(\d{1,3})$/.exec(said)) || [];
   const ip = address ? parseIp(address) : null;
   if (!ip) return null;
   // ::ffff:10.0.0.0/112 is written for the longer kind.

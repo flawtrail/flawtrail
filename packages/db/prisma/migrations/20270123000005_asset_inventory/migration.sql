@@ -27,6 +27,8 @@ CREATE TABLE "InventoryAsset" (
   "provider" text DEFAULT '' NOT NULL,
   "region" text DEFAULT '' NOT NULL,
   "registered" text DEFAULT '' NOT NULL,
+  "retiredAt" timestamp(3),
+  "retiredBy" text,
   "revision" int4 DEFAULT 1 NOT NULL,
   "spaceId" text NOT NULL,
   "state" text DEFAULT 'active' NOT NULL,
@@ -317,6 +319,7 @@ CREATE TABLE "InventoryRun" (
   "format" text DEFAULT '' NOT NULL,
   "id" text NOT NULL,
   "problems" jsonb DEFAULT '[]'::jsonb NOT NULL,
+  "progressAt" timestamp(3),
   "sourceId" text NOT NULL,
   "spaceId" text,
   "startedById" text,
@@ -326,9 +329,11 @@ CREATE TABLE "InventoryRun" (
 );
 
 CREATE TABLE "InventoryService" (
+  "asId" text,
   "assetId" text NOT NULL,
   "data" jsonb DEFAULT '{}'::jsonb NOT NULL,
   "firstSeenAt" timestamp(3) NOT NULL,
+  "goneAt" timestamp(3),
   "held" bool DEFAULT false NOT NULL,
   "id" text NOT NULL,
   "lastSeenAt" timestamp(3) NOT NULL,
@@ -439,7 +444,17 @@ ALTER TABLE "FieldDefinition" ADD CONSTRAINT "FieldDefinition_appliesTo_elem_not
 
 ALTER TABLE "FieldDefinition" ADD CONSTRAINT "FieldDefinition_sources_elem_not_null_c1af8fa8" CHECK (array_position("sources", NULL) IS NULL);
 
-CREATE INDEX "InventoryAsset_customerId_type_lastSeenAt_idx" ON "InventoryAsset" ("customerId", "type", "lastSeenAt");
+CREATE INDEX "InventoryAsset_place_idx" ON "InventoryAsset" ("customerId", "type", "spaceId", "ipKey", "state", "mergedIntoId");
+
+-- Searches for any part of a name. Whoever owns a database may add pg_trgm to it. Where that isn't allowed,
+-- or it isn't installed, everything works without: a search in a large inventory only takes longer.
+DO $$
+BEGIN
+  CREATE EXTENSION IF NOT EXISTS pg_trgm;
+  CREATE INDEX "InventoryAsset_names_idx" ON "InventoryAsset" USING gin (names gin_trgm_ops);
+EXCEPTION WHEN insufficient_privilege OR undefined_file OR undefined_object OR feature_not_supported THEN
+  RAISE NOTICE 'pg_trgm can''t be added here, so searches in a large asset inventory take longer.';
+END $$;
 
 CREATE INDEX "InventoryAsset_mergedIntoId_idx" ON "InventoryAsset" ("mergedIntoId");
 
@@ -465,9 +480,11 @@ CREATE INDEX "InventoryCertificateUse_serviceId_idx" ON "InventoryCertificateUse
 
 CREATE INDEX "InventoryChange_assetId_at_idx" ON "InventoryChange" ("assetId", "at");
 
+CREATE INDEX "InventoryChange_changed_idx" ON "InventoryChange" ("customerId", "at", "id") WHERE (kind <> ALL (ARRAY['created'::text, 'filled'::text]));
+
 CREATE INDEX "InventoryChange_customerId_at_idx" ON "InventoryChange" ("customerId", "at");
 
-CREATE INDEX "InventoryContact_assetId_field_idx" ON "InventoryContact" ("assetId", "field");
+CREATE INDEX "InventoryContact_assetId_field_order_idx" ON "InventoryContact" ("assetId", "field", "order");
 
 CREATE INDEX "InventoryContact_groupId_idx" ON "InventoryContact" ("groupId");
 
@@ -566,6 +583,8 @@ CREATE INDEX "InventoryRun_sourceId_createdAt_idx" ON "InventoryRun" ("sourceId"
 CREATE UNIQUE INDEX "InventoryRun_sourceId_externalId_key" ON "InventoryRun" ("sourceId", "externalId");
 
 CREATE UNIQUE INDEX "InventoryService_assetId_transport_port_key" ON "InventoryService" ("assetId", "transport", "port");
+
+CREATE INDEX "InventoryService_port_assetId_idx" ON "InventoryService" ("port", "assetId") WHERE (state = 'open'::text);
 
 CREATE INDEX "InventorySnapshot_assetId_idx" ON "InventorySnapshot" ("assetId");
 

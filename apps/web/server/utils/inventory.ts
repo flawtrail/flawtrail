@@ -12,6 +12,11 @@ export const seesInventory = (user: SessionUser): boolean => !!user.inventory ||
 /** What this person can do there. Everything is checked again where it is done. */
 export const inventoryMay = (user: SessionUser) => ({
   edit: can(user, "inventory.edit") && !user.outside,
+  /**
+   * Put in what isn't there yet, by hand or from a file. Only for who sees all of it: an asset that is reported again is the same one,
+   * so somebody who sees a part could give one they don't see to a system of their own, or find out that it is there.
+   */
+  add: can(user, "inventory.edit") && !user.outside && seesAllAssets(user),
   review: can(user, "inventory.review") && !user.outside,
   originals: can(user, "inventory.originals") && !user.outside,
   manage: can(user, "inventory.manage") && !user.outside && !user.customers,
@@ -56,11 +61,12 @@ export const LIST_KINDS = { hosts: ["ip", "host", "device"], networks: ["network
 export type ListKind = keyof typeof LIST_KINDS;
 export const SORTS = ["seen", "first", "address", "hostname", "exposure", "owner", "environment", "provider"] as const;
 
+/** Several values with commas between them. A comma in one of them is written %2C: inFilter() in the app's utils/inventory.ts. */
 const list = (max: number) =>
   z
     .string()
     .max(max * 80)
-    .transform((s) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))].slice(0, max));
+    .transform((s) => [...new Set(s.split(",").map((x) => x.trim().replace(/%(?:2C|25)/gi, decodeURIComponent)).filter(Boolean))].slice(0, max));
 /** The filters of the list. The same ones are in the page's address, in a saved view and in what changes many at once. */
 export const filterSchema = z.object({
   kind: z.enum(Object.keys(LIST_KINDS) as [ListKind, ...ListKind[]]).optional(),
@@ -68,7 +74,7 @@ export const filterSchema = z.object({
   /** A network of its own, by id, and a range in it. */
   space: z.string().max(64).optional(),
   net: z.string().max(60).optional(),
-  /** Public addresses: who hosts them and where. "none": nobody knows. */
+  /** Who hosts them and where. "none": nobody knows. In the public space the customer's own ranges aren't among them. */
   provider: z.string().max(80).optional(),
   region: z.string().max(80).optional(),
   /** Domains: under which one. */
@@ -106,11 +112,22 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 export interface ListRules {
   hidden: AssetType[];
   fields: ReadonlyMap<string, AssetField>;
+  /** The space of the public addresses, and the customer's own ranges in it that this person sees. */
+  internet: { space: string | null; ranges: { first: string; last: string }[] };
 }
 export async function listRules(user: SessionUser, customerId: string | null): Promise<ListRules> {
-  const [policy, defs] = await Promise.all([inventoryPolicy(db, customerId), assetFields(db)]);
-  return { hidden: hiddenTypes(policy), fields: new Map(defs.filter((d) => !user.outside || d.shared).map((d) => [d.key, d])) };
+  const [policy, defs, internet] = await Promise.all([inventoryPolicy(db, customerId), assetFields(db), db.InventorySpace.where({ customerId, kind: "public" }).select("id").first()]);
+  const hidden = hiddenTypes(policy);
+  const nets = internet && !hidden.includes("network")
+    ? await db.InventoryAsset.where(inventoryScope(user)).where({ spaceId: internet.id, type: "network", state: "active" }).where((a) => a.mergedIntoId.isNull()).orderBy([(a) => a.ipKey.asc(), (a) => a.prefix.asc()]).select("ipKey", "ipLast").all()
+    : [];
+  const ranges: ListRules["internet"]["ranges"] = [];
+  // A range in another one has nothing that the other one hasn't.
+  for (const n of nets) if (!ranges.length || n.ipLast! > ranges.at(-1)!.last) ranges.push({ first: n.ipKey!, last: n.ipLast! });
+  return { hidden, fields: new Map(defs.filter((d) => !user.outside || d.shared).map((d) => [d.key, d])), internet: { space: internet?.id ?? null, ranges } };
 }
+/** What stands under who hosts it: everything in the public space that isn't in one of the customer's own ranges. */
+export const isHosted = ({ internet: { space, ranges } }: ListRules): Where<"InventoryAsset"> => (a) => and(space ? a.spaceId.eq(space) : nothing(), not(or(...ranges.map((n) => within(n)(a)))));
 /** Which of the fields that say who answers for an asset they see. */
 export const ownersSeen = ({ fields }: ListRules): string[] => OWNERS.filter((o) => fields.has(o));
 
@@ -125,7 +142,7 @@ export function assetsWhere(customerId: string | null, f: Filters, seen: ListRul
   if (types.length) rules.push((a) => a.type.in(types));
   if (f.state !== "any") rules.push((a) => a.state.eq(f.state ?? "active"));
   const place: Where<"InventoryAsset">[] = [];
-  if (f.space) place.push((a) => a.spaceId.eq(f.space!));
+  if (f.space) place.push(f.provider && !f.net && f.space === seen.internet.space ? isHosted(seen) : (a) => a.spaceId.eq(f.space!));
   if (f.net) {
     const n = parseNetwork(f.net);
     place.push(n ? within(n) : nothing);

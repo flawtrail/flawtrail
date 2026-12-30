@@ -9,3 +9,4 @@ export * from "./decide";
 export * from "./clean";
 export * from "./fields";
 export * from "./image";
+export * from "./search";

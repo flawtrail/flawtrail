@@ -21,14 +21,9 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const s = await requireScope(event, id, "manage");
   const { targets } = await readValid(event, body);
-  const { matches, live, kept } = await offered(s, targets.map((t) => t.target));
-  // An update of something that was taken before is about the same asset, also when the inventory finds several now.
-  const ids = [...new Set(targets.map((t) => t.assetId))];
-  const assets = new Map([...matches.values()].flatMap((m) => ("assets" in m ? m.assets : [])).map((a) => [a.id, a]));
-  if (ids.some((x) => !assets.has(x))) throw sayError(409, "inventory.scope.changed");
+  const { answers, live, kept } = await offered(s, targets.map((t) => t.target));
   const chosen = targets.map((t) => {
-    const match = matches.get(t.target);
-    const asset = match && "assets" in match ? match.assets.find((a) => a.id === t.assetId) : undefined;
+    const asset = answers.get(t.target)?.get(t.assetId);
     const says = asset ? (live.get(asset.id) ?? []) : [];
     const values = t.fields.map((f) => says.find((l) => l.field === f.field && stampOf(l) === f.stamp));
     if (!asset || values.includes(undefined)) throw sayError(409, "inventory.scope.changed");
@@ -38,6 +33,8 @@ export default defineEventHandler(async (event) => {
     for (const c of chosen) await approve(tx, { engagementId: id, byId: s.user.id, ...c });
   });
   const fields = [...new Set(targets.flatMap((t) => t.fields.map((f) => f.field)))];
-  await recordActivity(event, { actor: s.user, action: "used_inventory", entityType: "engagement", entityId: id, engagementId: id, metadata: { code: s.engagement.code, title: s.engagement.title, targets: targets.slice(0, 50).map((t) => t.target.replace(/^\S+ /, "")), count: targets.length, fields, again: targets.some((t) => kept.has(t.target)) } });
-  return { targets: targets.length };
+  // What was taken for one target can come from two assets.
+  const which = [...new Set(targets.map((t) => t.target))];
+  await recordActivity(event, { actor: s.user, action: "used_inventory", entityType: "engagement", entityId: id, engagementId: id, metadata: { code: s.engagement.code, title: s.engagement.title, targets: which.slice(0, 50).map((t) => t.replace(/^\S+ /, "")), count: which.length, fields, again: which.some((t) => kept.has(t)) } });
+  return { targets: which.length };
 });

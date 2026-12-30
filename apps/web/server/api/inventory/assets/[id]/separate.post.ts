@@ -17,6 +17,8 @@ export default defineEventHandler(async (event) => {
   const { user, asset } = await requireAsset(event, param(event), "review");
   const { to, ...parts } = await readValid(event, body);
   if ("assetId" in to && !(await db.InventoryAsset.where({ id: to.assetId, customerId: asset.customerId, mergedIntoId: null }).where(inventoryScope(user)).select("id").first())) throw sayError(404, "missing.asset");
+  // Whether something is there already is only for who sees all of it.
+  if (!("assetId" in to) && !seesAllAssets(user)) throw sayError(403, "role");
   // The one that is new is in the same network. A name isn't in one.
   const space = "assetId" in to ? null : await db.InventorySpace.where({ id: asset.spaceId }).select("name", "kind").first();
   const target = "assetId" in to ? to : { ...to, ...(space && space.kind !== "public" && { network: space.name }) };

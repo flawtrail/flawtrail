@@ -1,6 +1,6 @@
 import { parseIp } from "../address";
 import { domainKey } from "../names";
-import type { AssetReport, CertificateReport } from "../report";
+import { INVENTORY_LIMITS, type AssetReport, type CertificateReport } from "../report";
 import { isRow, listOf, placeOf, port, texts, time, transport, whole, words, Together, type Building, type Endpoint, type Row, type Service } from "./build";
 import { either, jsonReader } from "./ports";
 import type { Found, ReadOptions, Reader } from "./types";
@@ -73,7 +73,9 @@ export function httpxReader(found: Found): Reader {
         records(got.name, "AAAA", aaaa);
         records(got.name, "CNAME", texts(row.cname, 20, 253).filter((c) => domainKey(c)));
         const { asset } = got.name;
-        if (certificate && !asset.certificates?.some((c) => c.sha256 === certificate.sha256)) asset.certificates = [...(asset.certificates ?? []), certificate];
+        const known = (asset.certificates ??= []);
+        if (certificate && known.length < INVENTORY_LIMITS.certificates && !known.some((c) => c.sha256 === certificate.sha256)) known.push(certificate);
+        if (!known.length) delete asset.certificates;
         if (cdn && words(row.cdn_name)) asset.hosting = { provider: words(row.cdn_name) };
       }
       const asn = isRow(row.asn) ? row.asn : undefined;
@@ -121,7 +123,8 @@ export function nessusReader(found: Found): Reader {
     const ip = parseIp(about.get("host-ip") ?? "") ?? (called?.type === "ip" ? parseIp(called.value) : null);
     const names = texts([about.get("host-fqdn"), about.get("hostname"), about.get("netbios-name"), called?.type === "ip" ? undefined : called?.value].filter((n) => domainKey(n ?? "")), 20, 253);
     if (!ip && !names.length) return found.note("badLines", 1, node.attrs.name);
-    const seen = nessusTime(about.get("HOST_END")) ?? nessusTime(about.get("HOST_START"));
+    // The first says when in every time zone; older files only have the other.
+    const seen = time(about.get("HOST_END_TIMESTAMP")) ?? nessusTime(about.get("HOST_END")) ?? time(about.get("HOST_START_TIMESTAMP")) ?? nessusTime(about.get("HOST_START"));
     const services = new Map<string, Service>();
     for (const item of children(node, "ReportItem")) {
       const [number, kind] = [port(item.attrs.port), transport(item.attrs.protocol)];

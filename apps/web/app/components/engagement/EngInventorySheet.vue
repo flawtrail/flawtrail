@@ -27,7 +27,8 @@ async function send(key: string, method: "POST" | "PATCH", body: Record<string, 
 const use = (f: ScopeKept) => send(`use ${f.field}`, "POST", { targets: [{ target: props.target, assetId: f.taken!.assetId, fields: [{ field: f.field, stamp: f.news!.stamp }] }] }, $t("inventory.scope.updated"));
 const keep = (f: ScopeKept) => send(`keep ${f.field}`, "PATCH", { do: "decline", target: props.target, fields: [{ field: f.field, stamp: f.news!.stamp }] }, $t("inventory.scope.kept"));
 const news = computed(() => props.fields.filter((f) => f.news));
-const useAll = () => send("all", "POST", { targets: [{ target: props.target, assetId: news.value[0]!.taken!.assetId, fields: news.value.map((f) => ({ field: f.field, stamp: f.news!.stamp })) }] }, $t("inventory.scope.updated"));
+/** What stands here can come from two assets, and each answers for its own. */
+const useAll = () => send("all", "POST", { targets: [...new Set(news.value.map((f) => f.taken!.assetId))].map((assetId) => ({ target: props.target, assetId, fields: news.value.filter((f) => f.taken!.assetId === assetId).map((f) => ({ field: f.field, stamp: f.news!.stamp })) })) }, $t("inventory.scope.updated"));
 
 // ── What is different for this engagement ──
 const editing = ref<string | null>(null);

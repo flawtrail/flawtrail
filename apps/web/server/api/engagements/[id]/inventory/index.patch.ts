@@ -19,19 +19,16 @@ export default defineEventHandler(async (event) => {
   const id = param(event);
   const s = await requireScope(event, id, "manage");
   const b = await readValid(event, body);
-  const { matches, live, kept, fields } = await offered(s, [b.target]);
+  const { matches, answers, live, kept, fields } = await offered(s, [b.target]);
   if (!s.scope.some((t) => t.inScope && targetOf(t) === b.target)) throw sayError(404, "missing.target");
   const mine = kept.get(b.target) ?? [];
-  const match = matches.get(b.target);
-  const assets = match && "assets" in match ? match.assets : [];
-  const from = mine.find((k) => k.taken)?.taken?.assetId;
-  const asset = assets.find((a) => a.id === from) ?? (assets.length === 1 ? assets[0]! : null);
+  /** The asset this field was taken from. */
+  const from = (field: string) => answers.get(b.target)?.get(mine.find((k) => k.field === field)?.taken?.assetId ?? "");
 
   if (b.do === "decline") {
-    const says = asset ? (live.get(asset.id) ?? []) : [];
-    const values = b.fields.map((f) => says.find((l) => l.field === f.field && stampOf(l) === f.stamp));
-    if (values.includes(undefined)) throw sayError(409, "inventory.scope.changed");
-    await inEngagement(s.engagement, (tx) => decline(tx, { engagementId: id, target: b.target, live: values as typeof says }));
+    const values = b.fields.flatMap((f) => live.get(from(f.field)?.id ?? "")?.find((l) => l.field === f.field && stampOf(l) === f.stamp) ?? []);
+    if (values.length < b.fields.length) throw sayError(409, "inventory.scope.changed");
+    await inEngagement(s.engagement, (tx) => decline(tx, { engagementId: id, target: b.target, live: values }));
   } else if (b.do === "remove") {
     await inEngagement(s.engagement, (tx) => tx.InventorySnapshot.where({ engagementId: id, target: b.target, field: b.field, state: "current" }).updateAndCount({ state: "removed" }));
   } else {
@@ -47,7 +44,9 @@ export default defineEventHandler(async (event) => {
         value = read.value;
       }
     }
-    const text = (await inWords([{ field: b.field, value }], fields))(b.field, value);
+    const text = (await inWords(s.user, [{ field: b.field, value }], fields))(b.field, value);
+    const match = matches.get(b.target);
+    const asset = [b.field, ...mine.map((k) => k.field)].map(from).find(Boolean) ?? (match && "assets" in match && match.assets.length === 1 ? match.assets[0]! : null);
     await inEngagement(s.engagement, (tx) => correct(tx, { engagementId: id, target: b.target, asset, field: b.field, value, text, byId: s.user.id }));
   }
   await recordActivity(event, { actor: s.user, action: "used_inventory", entityType: "engagement", entityId: id, engagementId: id, metadata: { code: s.engagement.code, title: s.engagement.title, targets: [b.target.replace(/^\S+ /, "")], count: 1, how: b.do, fields: b.do === "decline" ? b.fields.map((f) => f.field) : [b.field] } });

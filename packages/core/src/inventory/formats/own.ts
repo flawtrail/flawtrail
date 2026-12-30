@@ -1,6 +1,6 @@
 import { ipText, parseIp, parseNetwork } from "../address";
 import { INVENTORY_FORMAT, assetSchema, serviceSchema } from "../report";
-import { isRow, placeOf, time, words, Together, type Row } from "./build";
+import { isRow, placeOf, time, withoutRemark, words, Together, type Row } from "./build";
 import { Lines } from "./json";
 import { jsonReader } from "./ports";
 import { FILE_LIMITS, FileError, type Found, type Reader } from "./types";
@@ -41,9 +41,8 @@ export function flawtrailReader(found: Found): Reader {
 export function listReader(found: Found): Reader {
   const all = new Together(found);
   const lines = new Lines((line) => {
-    const text = line.replace(/^\uFEFF/, "").replace(/(?:^|\s)(?:#|\/\/).*$/, "").trim();
     // Several on one line, as they are written for a scanner.
-    for (const part of text.split(/[\s,;]+/).filter(Boolean)) if (!entry(all, part)) found.note("badLines", 1, part);
+    for (const part of withoutRemark(line.replace(/^\uFEFF/, "")).split(/[\s,;]+/).filter(Boolean)) if (!entry(all, part)) found.note("badLines", 1, part);
   });
   return {
     feed: (text) => lines.feed(text),

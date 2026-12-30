@@ -21,8 +21,8 @@ export async function assetFields(db: Db, { archived = false } = {}): Promise<As
 
 export type Source = Row<"InventorySource"> & { may: SourceRules };
 export const withRules = (s: Row<"InventorySource">): Source => ({ ...s, may: readRules(s.rules, s.kind as SourceKind) });
-/** Whether it may say something about the inventory of this customer. */
-export const reachesCustomer = (s: Source, customerId: string | null): boolean => s.state !== "disconnected" && reaches(s.may.customers, customerId);
+/** Whether it may say something about the inventory of this customer. Not while it is paused or disconnected. */
+export const reachesCustomer = (s: Source, customerId: string | null): boolean => s.state === "active" && reaches(s.may.customers, customerId);
 
 /** The source with this key. It is made with what a new one of its kind may do when it isn't there yet. */
 export async function sourceFor(db: Db, kind: SourceKind, key: string, name: string, more: Partial<SourceRules> = {}): Promise<Source> {

@@ -1,5 +1,5 @@
 import { ACTIVITY, ACTIVITY_GROUPS, ACTIVITY_ACTIONS, findingRef, isActivityAction } from "@flawtrail/core";
-import { allOf, always, and, type CollectionRowOf, or, type Where } from "@flawtrail/db";
+import { allOf, always, and, everything, type CollectionRowOf, or, type Where } from "@flawtrail/db";
 import { z } from "zod";
 
 // The audit log (ActivityEvent) for people with audit.view: filters, cursor
@@ -94,7 +94,12 @@ export async function tokensFor(rows: { tokenId: string | null }[]): Promise<Map
   return new Map([...tokens.map((t) => ({ ...t, app: false })), ...apps.map((c) => ({ id: c.id, name: c.clientName, prefix: "", app: true }))].map((t) => [t.id, t]));
 }
 
-export function auditRow(r: AuditRow, tokens: Map<string, UsedToken>) {
+export async function auditRows(rows: AuditRow[]) {
+  // The log names whatever something was done with, as it does for changes in the inventory itself.
+  const [tokens, asset] = await Promise.all([tokensFor(rows), assetNames(rows, everything)]);
+  return rows.map((r) => auditRow(r, tokens, asset(r.metadata)));
+}
+function auditRow(r: AuditRow, tokens: Map<string, UsedToken>, about: { name?: string }) {
   const meta = isActivityAction(r.action) ? ACTIVITY[r.action] : null;
   return {
     id: r.id,
@@ -110,7 +115,7 @@ export function auditRow(r: AuditRow, tokens: Map<string, UsedToken>) {
     engagement: r.engagement,
     finding: r.finding ? { id: r.finding.id, ref: r.finding.number ? findingRef(r.finding.number, r.finding.engagement.code) : null, title: r.finding.title } : null,
     system: r.system,
-    metadata: activityMetadata(r.metadata),
+    metadata: { ...activityMetadata(r.metadata), ...about },
     request: (r.metadata as { requestContext?: { method: string; device: string } } | null)?.requestContext ?? null,
     ip: r.ip,
   };

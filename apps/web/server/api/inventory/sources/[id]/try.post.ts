@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
   const { results, would } = await orSay(takeIn(db, { source: { ...source, state: "active", mapping, may: rules }, customerId, assets, preview: true, explain: true }));
   const defs = await assetFields(db, { archived: true });
   const isSystem = (field: string) => field === "system" || defs.find((d) => d.key === field)?.type === "system";
-  const names = await valueNames(would.flatMap((w) => [...w.values.flatMap((v) => [v.says, v.before, v.after].map((value) => ({ value, system: isSystem(v.field) }))), ...w.waits.map((x) => ({ value: x.says, system: isSystem(x.what) }))]));
+  const names = await valueNames(user, would.flatMap((w) => [...w.values.flatMap((v) => [v.says, v.before, v.after].map((value) => ({ value, system: isSystem(v.field) }))), ...w.waits.map((x) => ({ value: x.says, system: isSystem(x.what) }))]));
   const word = (field: string, v: unknown) => names(v, isSystem(field));
   const kept = clean(record).value;
   return {

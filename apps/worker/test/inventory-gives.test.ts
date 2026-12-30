@@ -137,6 +137,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("what findings give to the inven
     expect((await open()).map((p) => [p.kind, p.what])).toEqual([["service", "443/tcp"], ["value", "hostname"]]);
   });
 
+  it("asks before it opens a port that was found closed since, also in automatic", async () => {
+    await allow({ mode: "auto", fields: ["software"] });
+    await link(portal);
+    await takeIn(db, { source: await sourceFor(db, "import", "import:nmap", "Nmap"), customerId: aster, assets: [{ type: "ip", value: PORTAL, services: [], scanned: { tcp: "1-65535" } }], observedAt: day(2) });
+    const sent = await send([{ assetId: portal, values: {}, service: { port: 443, transport: "tcp", product: "nginx", version: "1.24" } }]);
+    expect(sent.counts).toMatchObject({ enriched: 0, review: 1 });
+    expect((await db.InventoryService.first({ assetId: portal, port: 443 }))?.state).toBe("missing");
+    expect((await open()).map((p) => [p.kind, p.what])).toEqual([["service", "443/tcp"]]);
+  });
+
   it("refuses fields that aren't allowed, also from somebody who may approve", async () => {
     await allow({ mode: "review", fields: ["hostname"] });
     await link(portal);

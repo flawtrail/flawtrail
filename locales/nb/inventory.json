@@ -145,7 +145,8 @@
     "andMore": "{{first}} og {{count}} til",
     "more": "Detaljer",
     "networks_one": "{{count}} nettverk",
-    "networks_other": "{{count}} nettverk"
+    "networks_other": "{{count}} nettverk",
+    "nothingYet": "Eiendeler kommer hit når noen importerer en skanning, eller når en agent eller plugin rapporterer dem."
   },
   "filter": {
     "port": "Åpen port",
@@ -278,7 +279,8 @@
     },
     "edit": "Rediger",
     "copy": "Kopier adressen",
-    "under": "Under"
+    "under": "Under",
+    "exposureUnknown": "Ukjent eksponering"
   },
   "ports": {
     "port": "Port",
@@ -560,7 +562,9 @@
     "example": {
       "application": "Kundeportal",
       "device": "Skriver, 2. etasje"
-    }
+    },
+    "chooseNetwork": "Velg et nettverk",
+    "networkHelp": "Flere interne nettverk kan ha samme adresse eller navn."
   },
   "plugins": {
     "fromEnvironment": "Fra servermiljøet ({{name}})",
@@ -978,7 +982,9 @@
       "cdn_one": "{{count}} adresse tilhører et innholdsnettverk (CDN) og legges ikke til som eiendel. {{detail}}",
       "cdn_other": "{{count}} adresser tilhører innholdsnettverk (CDN) og legges ikke til som eiendeler. {{detail}}",
       "noPorts": "Filen sier ikke hvilken port som ble undersøkt, så bare adressene er lest.",
-      "noHosts": "Det er ingen eiendeler i filen."
+      "noHosts": "Det er ingen eiendeler i filen.",
+      "dates_one": "{{count}} dato kan ikke leses, så den eiendelen regnes som sett nå. Skriv den slik: 2026-06-04. {{detail}}",
+      "dates_other": "{{count}} datoer kan ikke leses, så de eiendelene regnes som sett nå. Skriv dem slik: 2026-06-04. Den første er {{detail}}"
     },
     "moreChanges_one": "Og {{count}} endring til",
     "moreChanges_other": "Og {{count}} endringer til",

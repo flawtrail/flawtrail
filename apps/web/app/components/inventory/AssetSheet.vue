@@ -1,24 +1,35 @@
 <script setup lang="ts">
 import { Button, LoadingText, Select, Sheet, SuggestField, TextField, toast } from "@flawtrail/ui";
-import { sameValue, type AssetFieldType, type AssetType } from "@flawtrail/core/inventory";
+import { isPrivate, parseIp, parseNetwork, sameValue, type AssetFieldType, type AssetType } from "@flawtrail/core/inventory";
 import type { InputField } from "./InventoryFieldInput.vue";
 
 // Adds an asset, or changes one. What a person fills in here counts until they let go of it, whatever a scan or another
 // system says later. So each field says where its value comes from, and only what was changed is sent.
-const props = defineProps<{ asset?: AssetDetail; /** Whose it becomes, for a new one. */ customer: string | null; /** What a new one is most likely. */ kind?: AssetType; network?: string }>();
+const props = defineProps<{ asset?: AssetDetail; /** Whose it becomes, for a new one. */ customer: string | null; /** What a new one is most likely. */ kind?: AssetType; /** The network it is in, when that is clear from the page. */ network?: string }>();
 const open = defineModel<boolean>("open", { default: false });
-const emit = defineEmits<{ saved: [asset: { id: string; seen: boolean }] }>();
+const emit = defineEmits<{ saved: [asset: { id: string }] }>();
+const { side } = useInventory();
 const whose = computed(() => (props.asset ? (props.asset.customer?.id ?? null) : props.customer === "own" ? null : props.customer));
 
 const { data: known, execute } = useFetch("/api/inventory/fields", { query: computed(() => ({ customer: whose.value ?? "own" })), immediate: false, watch: false });
 const type = ref<AssetType>("ip");
 const value = ref("");
+/** Every internal network can have the same address or name in it. On the internet there is one of each. */
+const spaces = computed(() => side.value.overview?.spaces ?? []);
+const asksNetwork = computed(() => {
+  if (props.asset || props.network || spaces.value.length < 2 || type.value === "domain" || type.value === "application") return false;
+  const key = type.value === "ip" ? parseIp(value.value)?.key : type.value === "network" ? parseNetwork(value.value)?.first : undefined;
+  return !key || isPrivate(key);
+});
+const chosenNetwork = ref<string | null>(null);
+const noNetwork = ref(false);
 const tags = ref("");
 const values = ref<Record<string, unknown>>({});
 const start = ref<Record<string, unknown>>({});
 const letGo = ref<string[]>([]);
 const reach = reactive({ level: "", via: "" });
 const at = useTemplateRef<{ focus: () => void }>("at");
+const form = useTemplateRef<HTMLFormElement>("form");
 const error = ref("");
 const busy = ref(false);
 
@@ -42,7 +53,7 @@ const factOf = (key: string) => props.asset?.facts.find((f) => f.key === key);
 watch(open, async (on) => {
   if (!on) return;
   Object.assign(reach, { level: "", via: "" });
-  [error.value, value.value, tags.value, letGo.value] = ["", "", "", []];
+  [error.value, value.value, tags.value, letGo.value, chosenNetwork.value, noNetwork.value] = ["", "", "", [], null, false];
   type.value = props.asset?.type ?? props.kind ?? "ip";
   await execute();
   const now: Record<string, unknown> = { name: props.asset?.name ?? "" };
@@ -81,17 +92,24 @@ async function save() {
     if (props.asset) {
       if (Object.keys(set).length || letGo.value.length) {
         const r = await api<{ why: string[] }>(`/api/inventory/assets/${props.asset.id}`, { method: "PATCH", body: { revision: props.asset.revision, set, release: letGo.value }, quiet: true });
-        if (r.why.length) return void ((error.value = r.why.join(" ")), emit("saved", { id: props.asset.id, seen: true }));
+        if (r.why.length) return void ((error.value = r.why.join(" ")), emit("saved", { id: props.asset.id }));
         toast.success($t("inventory.form.saved"));
       }
       open.value = false;
-      emit("saved", { id: props.asset.id, seen: true });
+      emit("saved", { id: props.asset.id });
       return;
     }
     if (!value.value.trim()) return void (error.value = $t("inventory.form.noValue"));
-    const made = await api<{ id: string; isNew: boolean; seen: boolean }>("/api/inventory/assets", {
+    noNetwork.value = asksNetwork.value && !chosenNetwork.value;
+    if (noNetwork.value) {
+      // The button is always in sight, and the field can be far above it.
+      await nextTick();
+      return form.value?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
+    }
+    const network = asksNetwork.value ? chosenNetwork.value : props.network;
+    const made = await api<{ id: string; isNew: boolean }>("/api/inventory/assets", {
       method: "POST", quiet: true,
-      body: { customer: props.customer ?? "own", asset: { type: type.value, value: value.value.trim(), ...(props.network && { network: props.network }), ...set, ...(tags.value.trim() && { tags: tags.value.split(",").map((t) => t.trim()).filter(Boolean) }) } },
+      body: { customer: props.customer ?? "own", asset: { type: type.value, value: value.value.trim(), ...(network && { network }), ...set, ...(tags.value.trim() && { tags: tags.value.split(",").map((t) => t.trim()).filter(Boolean) }) } },
     });
     toast.success($t(made.isNew ? "inventory.form.added" : "inventory.form.known", { name: value.value.trim() }));
     open.value = false;
@@ -110,12 +128,13 @@ const flip = (key: string) => (letGo.value = letGo.value.includes(key) ? letGo.v
 
 <template>
   <Sheet v-model:open="open" :title="asset ? $t('inventory.form.edit', { name: asset.key }) : $t('inventory.list.addAsset')" width-class="w-[min(96vw,480px)]">
-    <form id="asset-form" class="flex flex-col gap-4 px-5 pt-4 pb-6" @submit.prevent="save">
+    <form id="asset-form" ref="form" class="flex flex-col gap-4 px-5 pt-4 pb-6" @submit.prevent="save">
       <LoadingText v-if="!known">{{ $t("app.filter.loading") }}</LoadingText>
       <template v-else>
         <template v-if="!asset">
           <Select v-model="type" :label="$t('inventory.form.type')" :options="known.types.map((t) => ({ value: t, label: $t(`inventory.types.${t}`) }))" />
           <TextField ref="at" v-model="value" :label="$t(`inventory.form.value.${type}`)" :placeholder="example[type]" input-class="font-mono" />
+          <Select v-if="asksNetwork" v-model="chosenNetwork" :label="$t('inventory.list.internalNetwork')" :placeholder="$t('inventory.form.chooseNetwork')" :options="spaces.map((s) => ({ value: s.name, label: s.name }))" :help="$t('inventory.form.networkHelp')" :error="noNetwork && !chosenNetwork ? $t('inventory.form.chooseNetwork') : null" />
         </template>
         <div v-for="f in fields" :key="f.key">
           <SuggestField v-if="f.key === 'provider'" :model-value="String(values.provider ?? '')" :label="f.label" :suggestions="known.providers" @update:model-value="(v: string) => (values.provider = v)" />

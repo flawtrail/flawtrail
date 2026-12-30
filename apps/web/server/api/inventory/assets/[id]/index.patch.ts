@@ -18,20 +18,20 @@ export default defineEventHandler(async (event) => {
   if (asset.revision !== b.revision) throw sayError(409, "inventory.changedMeanwhile");
   await assertFilledIn(asset.type as AssetType, b.set, false);
   const by = await byPerson(user);
-  // From where it can be reached is one answer when a person gives it: the new one takes the place of the one before.
-  if (b.set.exposure) b.release.push("exposure");
-  if (b.release.length)
-    await db.transaction(async (tx) => {
-      await lockInventory(tx, asset.customerId);
-      await release(tx, asset.id, b.release, by);
-    });
-  let why: string[] = [];
-  if (Object.keys(b.set).length) {
-    const space = await db.InventorySpace.where({ id: asset.spaceId }).select("name", "kind").first();
-    const { results } = await takeIn(db, { source: await byHand(db), customerId: asset.customerId, assets: [{ type: asset.type, value: asset.key, ...(space?.kind !== "public" && { network: space?.name }), ...b.set }], byId: user.id, held: true });
-    why = results[0]!.why;
-    if (results[0]!.result === "rejected") throw createError({ statusCode: 400, statusMessage: why[0] ?? "That can't be saved." });
-  }
+  const space = await db.InventorySpace.where({ id: asset.spaceId }).select("name", "kind").first();
+  // All of it or nothing: what they let go of is only gone when the rest can be saved.
+  const why = await db.transaction(async (tx) => {
+    await lockInventory(tx, asset.customerId);
+    if ((await tx.InventoryAsset.where({ id: asset.id }).select("revision").first())?.revision !== b.revision) throw sayError(409, "inventory.changedMeanwhile");
+    // From where it can be reached is one answer when a person gives it: the new one takes the place of the one before, and that is one change.
+    if (b.set.exposure) await tx.InventoryExposure.where({ assetId: asset.id, held: true }).deleteAndCount();
+    const letGo = b.release.filter((f) => f !== "exposure" || !b.set.exposure);
+    if (letGo.length) await release(tx, asset.id, letGo, by);
+    if (!Object.keys(b.set).length) return [];
+    const { results } = await takeIn(tx, { source: await byHand(tx), customerId: asset.customerId, assets: [{ type: asset.type, value: asset.key, ...(space?.kind !== "public" && { network: space?.name }), ...b.set }], byId: user.id, held: true });
+    if (results[0]!.result === "rejected") throw createError({ statusCode: 400, statusMessage: results[0]!.why[0] ?? "That can't be saved." });
+    return results[0]!.why;
+  }, { timeout: 120_000 });
   await recordActivity(event, { actor: user, action: "updated_asset", entityType: "inventory", entityId: asset.id, metadata: { name: asset.key, fields: [...new Set([...Object.keys(b.set).flatMap((k) => (k === "fields" ? Object.keys(b.set.fields!) : [k])), ...b.release])] } });
   return { ok: true, why };
 });

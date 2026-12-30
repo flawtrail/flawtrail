@@ -16,6 +16,7 @@ const q = shallowRef(listQuery(route.query));
 watch(() => route.query, (now) => {
   if (route.path === "/inventory") q.value = listQuery(now);
 });
+await inventory.opens(q.value);
 const at = computed(() => Object.fromEntries(PLACE.flatMap((k) => (q.value[k] ? [[k, q.value[k]]] : []))));
 const { data: about, error, refresh: again } = canFail(await useFetch("/api/inventory/place", { query: computed(() => ({ customer: customer.value ?? "own", ...at.value })), immediate: !!customer.value }));
 
@@ -102,12 +103,19 @@ const target = computed(() => (whole.value ? { customer: customer.value ?? "own"
 
 // ── Coming back to where they were ──
 const body = useTemplateRef<{ $el: HTMLElement }>("body");
-const remember = () => (back.value = { query: q.value, scroll: body.value?.$el.scrollTop ?? 0, chosen: chosen.value });
+const remember = () => (back.value = { customer: customer.value, query: q.value, scroll: body.value?.$el.scrollTop ?? 0, chosen: chosen.value });
 onBeforeRouteLeave(() => void remember());
 onMounted(async () => {
   if (!cameBack) return;
+  const put = () => body.value && (body.value.$el.scrollTop = cameBack.scroll);
+  // The filters come a moment later, and on a phone they can take one more line above the list.
+  if (!facets.value) watch(facets, async () => {
+    const moved = Math.abs((body.value?.$el.scrollTop ?? 0) - cameBack.scroll) > 1;
+    await nextTick();
+    if (!moved) put();
+  }, { once: true });
   await nextTick();
-  if (body.value) body.value.$el.scrollTop = cameBack.scroll;
+  put();
 });
 
 // ── What the page is called ──
@@ -170,9 +178,9 @@ async function setState() {
     putting.value = false;
   }
 }
-async function added(asset: { id: string; seen: boolean }) {
+async function added(asset: { id: string }) {
   await done();
-  if (asset.seen) await navigateTo(`/inventory/${asset.id}`);
+  await navigateTo(`/inventory/${asset.id}`);
 }
 async function done() {
   chosen.value = [];
@@ -207,12 +215,12 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
           <Button v-if="may.inside" size="sm" icon="plug" @click="navigateTo(`/inventory/sources?customer=${customer}`)">{{ $t("inventory.list.sources") }}</Button>
           <Button v-if="listed && !nothingAtAll" size="sm" icon="bookmark" @click="saving = true">{{ $t("inventory.views.save") }}</Button>
           <Button v-if="may.manage" size="sm" square icon="settings" class="!size-8 max-sm:[&_svg]:!block" :aria-label="$t('inventory.settings.open')" :title="$t('inventory.settings.open')" @click="navigateTo(customer && customer !== 'own' ? `/settings/inventory?customer=${customer}` : '/settings/inventory')" />
-          <Menu v-if="may.edit" :items="addMenu" placement="bottom-end"><Button size="sm" variant="primary" icon="plus">{{ $t("inventory.list.add") }}</Button></Menu>
+          <Menu v-if="may.add" :items="addMenu" placement="bottom-end"><Button size="sm" variant="primary" icon="plus">{{ $t("inventory.list.add") }}</Button></Menu>
         </div>
       </header>
 
-      <EmptyState v-if="nothingAtAll" icon="network" :title="$t('inventory.list.nothing')" :description="$t('inventory.list.nothingHelp')">
-        <template v-if="may.edit">
+      <EmptyState v-if="nothingAtAll" icon="network" :title="$t('inventory.list.nothing')" :description="$t(may.add ? 'inventory.list.nothingHelp' : 'inventory.list.nothingYet')">
+        <template v-if="may.add">
           <Button variant="primary" icon="file-input" @click="navigateTo(`/inventory/import?customer=${customer}`)">{{ $t("inventory.list.import") }}</Button>
           <Button icon="plus" @click="adding = true">{{ $t("inventory.list.addAsset") }}</Button>
         </template>
@@ -224,7 +232,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
           <InventoryFilters ref="filterBar" v-model:shown="shownColumns" :tab="listed" :query="q" :facets="facets ?? null" :columns="all" @change="change" />
           <LoadFailed v-if="list.error.value" :title="$t('inventory.list.failed')" :again="list.refresh" />
           <LoadingText v-else-if="list.pending.value && !list.data.value">{{ $t("app.filter.loading") }}</LoadingText>
-          <EmptyState v-else-if="!items.length" icon="search" :title="$t(filtered ? 'inventory.list.noMatch' : 'inventory.list.nothing')" :description="$t(filtered ? 'inventory.list.noMatchHelp' : 'inventory.list.nothingHelp')">
+          <EmptyState v-else-if="!items.length" icon="search" :title="$t(filtered ? 'inventory.list.noMatch' : 'inventory.list.nothing')" :description="$t(filtered ? 'inventory.list.noMatchHelp' : may.add ? 'inventory.list.nothingHelp' : 'inventory.list.nothingYet')">
             <Button v-if="filtered" @click="change(Object.fromEntries(FILTERS.map((k) => [k, undefined])))">{{ $t("inventory.list.clear") }}</Button>
           </EmptyState>
           <template v-else>

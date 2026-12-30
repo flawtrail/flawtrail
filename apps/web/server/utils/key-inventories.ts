@@ -31,13 +31,13 @@ export async function checkInventories(me: SessionUser, rights: readonly TokenRi
   const open = await count(db.Customer.where((c) => c.id.in(ids)).where({ archived: false }).where(inventoryCustomers(me)));
   if (open !== ids.length || (whose.includes(OWN_INVENTORY) && !inInventory(me, null))) throw sayError(409, "agent.inventoriesChanged");
 
-  // An administrator let it decide things by itself, and for these customers. For others that is up to them again.
+  // An administrator let it decide things by itself, or said whose inventory it reaches. For others that is up to them again.
   if (!programId || !rights.includes("inventory") || inventoryMay(me).manage) return;
   const source = await db.InventorySource.where({ key: agentSourceKey(programId) }).first();
   if (!source) return;
   const { may } = withRules(source);
   const trusted = may.leads.length > 0 || [may.creates, may.exposure, may.tags, may.others, ...Object.values(may.fields)].includes("auto");
-  if (trusted && !whose.every((id) => reachesAll(may.customers, id))) throw sayError(403, "agent.trustedElsewhere");
+  if ((trusted || may.chosen) && !whose.every((id) => reachesAll(may.customers, id))) throw sayError(403, trusted ? "agent.trustedElsewhere" : "agent.chosenElsewhere");
 }
 const reachesAll = (customers: readonly string[], id: string) => customers.includes(ANY_INVENTORY) || customers.includes(id);
 

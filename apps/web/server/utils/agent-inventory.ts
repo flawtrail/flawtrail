@@ -153,6 +153,7 @@ const NOTES: Record<ImportState["notes"][number]["what"], string> = {
   cutOff: "The file stops halfway, so the scan wasn't finished. What was in it was read.", // stays English
   failed: "The scan says that it failed.", // stays English
   badLines: "These lines or entries couldn't be read.", // stays English
+  dates: "These dates couldn't be read, so the assets count as seen now. Write them like 2026-06-04.", // stays English
   silent: "These addresses didn't answer.", // stays English
   columns: "These columns or properties have no place in the inventory and were left out.", // stays English
   tooMany: "The file has more assets than fit in one import. The rest was left out.", // stays English

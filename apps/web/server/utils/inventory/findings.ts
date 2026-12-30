@@ -125,7 +125,7 @@ export const linkKey = (findingId: string, assetId: string, p: AssetPlace) => `$
 export const lastSeen = async (p: AssetPlace): Promise<string | null> => (p.serviceId ? ((await db.InventoryObservation.where({ serviceId: p.serviceId }).orderBy((o) => o.lastAt.desc()).select("id").first())?.id ?? null) : null);
 
 /** Links them, or answers with the link that is there. The caller has asked whether this person may. */
-export async function linkFinding(event: H3Event, user: SessionUser, finding: Pick<Row<"Finding">, "id" | "engagementId" | "systemId">, asset: Pick<Row<"InventoryAsset">, "id" | "key">, place: AssetPlace): Promise<{ link: string; already: boolean }> {
+export async function linkFinding(event: H3Event, user: SessionUser, finding: Pick<Row<"Finding">, "id" | "engagementId" | "systemId">, asset: Pick<Row<"InventoryAsset">, "id">, place: AssetPlace): Promise<{ link: string; already: boolean }> {
   await assertPlace(asset.id, place);
   const key = linkKey(finding.id, asset.id, place);
   const known = () => db.InventoryFinding.where({ key }).select("id").first();
@@ -137,7 +137,7 @@ export async function linkFinding(event: H3Event, user: SessionUser, finding: Pi
     throw e;
   });
   if (!made) return { link: (await known())!.id, already: true };
-  await recordActivity(event, { actor: user, action: "linked_asset", entityType: "finding", entityId: finding.id, engagementId: finding.engagementId, findingId: finding.id, systemId: finding.systemId, metadata: { name: asset.key } });
+  await recordActivity(event, { actor: user, action: "linked_asset", entityType: "finding", entityId: finding.id, engagementId: finding.engagementId, findingId: finding.id, systemId: finding.systemId, metadata: { asset: asset.id } });
   return { link: made.id, already: false };
 }
 
@@ -151,7 +151,8 @@ export async function requireGiving(event: H3Event, findingId: string) {
   const { assets, fresh } = await suggestedBy(db, a.finding, giving, a.customerId);
   // Only what this person sees there: the suggestion says what is there now.
   const seen = new Set((await db.InventoryAsset.where((x) => x.id.in(assets.map((s) => s.asset.id))).where(inventoryScope(a.user)).select("id").all()).map((x) => x.id));
-  return { ...a, giving, assets: assets.filter((s) => seen.has(s.asset.id)), fresh };
+  // What isn't there yet is only told to who sees all of it: of the others, it would say whether something they don't see is there.
+  return { ...a, giving, assets: assets.filter((s) => seen.has(s.asset.id)), fresh: seesAllAssets(a.user) ? fresh : [] };
 }
 
 /** Which roles read what goes in. */

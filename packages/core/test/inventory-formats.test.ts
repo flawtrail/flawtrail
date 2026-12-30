@@ -258,6 +258,20 @@ describe("CSV", () => {
     expect(Array.from({ length: packed.length }, (_, i) => packed.at(i))).toEqual(plain.assets);
     expect([packed.at(-1), packed.at(packed.length), packed.at(-9)]).toEqual([assets.at(-1), undefined, undefined]);
   });
+  it("keeps the same address in two networks apart", async () => {
+    const r = await read("ip,network,hostname,port\n10.42.8.1,Oslo,oslo-01,22\n10.42.8.1,Bergen,bergen-01,443\n10.42.8.1,oslo,,80\n");
+    expect(assets(r).map((a) => [a.network, a.hostname, a.services?.map((s) => s.port)])).toEqual([["oslo", "oslo-01", [22, 80]], ["Bergen", "bergen-01", [443]]]);
+  });
+  it("knows a machine's own address from a network", async () => {
+    const r = await read("ip,hostname\n10.42.8.5/32,db-01\n10.42.8.6/24,db-02\n10.42.9.0/24,\n2001:db8::5/128,db-03\n");
+    expect(assets(r).map((a) => [a.type, a.value, a.hostname])).toEqual([["ip", "10.42.8.5", "db-01"], ["ip", "10.42.8.6", "db-02"], ["network", "10.42.9.0/24", undefined], ["ip", "2001:db8::5", "db-03"]]);
+    expect(assets(await read("subnet,name\n10.42.8.6/24,Office\n")).map((a) => [a.type, a.value])).toEqual([["network", "10.42.8.0/24"]]);
+  });
+  it("reads the dates people write, and says which it can't", async () => {
+    const r = await read("ip;sist sett\n10.42.8.1;04.06.2026\n10.42.8.2;4.6.2026 14:08\n10.42.8.3;2026-06-04\n10.42.8.4;04/06/2026\n10.42.8.5;32.13.2026\n10.42.8.6;\n");
+    expect(assets(r).map((a) => a.observedAt)).toEqual(["2026-06-04T00:00Z", "2026-06-04T14:08Z", "2026-06-04T00:00Z", undefined, undefined, undefined]);
+    expect(note(r, "dates")).toMatchObject({ count: 2, detail: "04/06/2026" });
+  });
   it("names the columns it has no place for", async () => {
     const r = await read("ip,Rack,Colour\n10.42.8.3,B4,blue\n");
     expect(note(r, "columns")).toMatchObject({ count: 2, detail: "Rack, Colour" });
@@ -303,6 +317,11 @@ describe("what scan reports for findings say about hosts", () => {
     const r = await read(`<?xml version="1.0" ?><NessusClientData_v2><Policy><policyName>x</policyName></Policy><Report name="Aster"><ReportHost name="files.aster.example"><HostProperties><tag name="HOST_END">Thu Jun  4 14:08:21 2026</tag><tag name="operating-system">Microsoft Windows Server 2022 Standard</tag><tag name="host-ip">10.42.10.5</tag><tag name="host-fqdn">files.aster.example</tag><tag name="netbios-name">FILES</tag></HostProperties><ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="1" pluginName="x"/><ReportItem port="445" svc_name="cifs" protocol="tcp" severity="0" pluginID="2" pluginName="x"/><ReportItem port="8443" svc_name="www?" protocol="tcp" severity="0" pluginID="3" pluginName="x"/><ReportItem port="445" svc_name="cifs" protocol="tcp" severity="3" pluginID="4" pluginName="x"/></ReportHost></Report></NessusClientData_v2>`);
     expect(r.format).toBe("nessus");
     expect(r.assets).toEqual([{ type: "ip", value: "10.42.10.5", observedAt: "2026-06-04T14:08:21Z", hostname: "files.aster.example", names: ["files.aster.example", "FILES"], os: "Microsoft Windows Server 2022 Standard", services: [{ port: 445, transport: "tcp", state: "open", name: "cifs" }, { port: 8443, transport: "tcp", state: "open", name: "http", guessed: true }] }]);
+  });
+  it("Nessus: the time that is the same everywhere, where there is one", async () => {
+    const file = (tags: string) => `<NessusClientData_v2><Report name="Aster"><ReportHost name="10.42.10.5"><HostProperties>${tags}<tag name="HOST_END">Thu Jun  4 14:08:21 2026</tag></HostProperties><ReportItem port="22" svc_name="ssh" protocol="tcp"/></ReportHost></Report></NessusClientData_v2>`;
+    expect(assets(await read(file(`<tag name="HOST_END_TIMESTAMP">1780574901</tag>`)))[0]!.observedAt).toBe("2026-06-04T12:08:21Z");
+    expect(assets(await read(file("")))[0]!.observedAt).toBe("2026-06-04T14:08:21Z");
   });
   it("Burp, Nuclei, ZAP and SARIF", async () => {
     const burp = await read(`<?xml version="1.0"?>\n<!DOCTYPE issues [\n<!ELEMENT issues (issue*)>\n<!ATTLIST issues burpVersion CDATA "">\n]>\n<issues burpVersion="2026.1"><issue><host ip="192.0.2.10">https://portal.aster.example</host><path><![CDATA[/a]]></path></issue><issue><host ip="192.0.2.10">https://portal.aster.example</host></issue></issues>`);
@@ -396,6 +415,14 @@ describe("a stranger's file", () => {
       `<nmaprun><host ${"a ".repeat(400_000)}`, `<nmaprun><host a="${"x".repeat(3_000_000)}`, `<nmaprun>${"<!--".repeat(300_000)}`, `<nmaprun><host>${"&".repeat(2_000_000)}`,
       `[${"[".repeat(150)}${"1,".repeat(500_000)}`, `{"ip":"${"\\\\".repeat(1_000_000)}`, `ip,note\n10.42.1.1,"${`""`.repeat(1_000_000)}`, `ip${",".repeat(1_000_000)}\n${",".repeat(1_000_000)}`, `10.42.1.1\n${"a-".repeat(1_000_000)}`,
     ];
+    const xml = (inside: string) => `<nmaprun><scaninfo type="syn" protocol="tcp" services="1-1000"/>${inside}</nmaprun>`;
+    const host = (i: number, more = "") => `<host><status state="up"/><address addr="10.${i >> 16}.${(i >> 8) & 255}.${i & 255}" addrtype="ipv4"/><ports><port protocol="tcp" portid="443"><state state="open"/>${more}</port></ports></host>`;
+    nasty.push(
+      "<a".repeat(300_000), "<!a>".repeat(200_000), `<?xml ${"<?".repeat(300_000)}`, `<!DOCTYPE a [${"[".repeat(500_000)}`, `a${" ".repeat(500_000)}b`, "#\u2028".repeat(200_000), `10.42.1.1 ${"#".repeat(500_000)}\n`, "[".repeat(500_000), ":".repeat(500_000),
+      xml(host(1, `<script id="ssl-cert" output=""><elem key="pem">${"-----BEGIN CERTIFICATE-----".repeat(40_000)}</elem></script>`)),
+      `<nmaprun><scaninfo type="syn" protocol="tcp" services="${Array.from({ length: 20_000 }, (_, i) => i * 3 + 1).join()}"/>${Array.from({ length: 3000 }, (_, i) => host(i)).join("")}</nmaprun>`,
+      Array.from({ length: 5000 }, (_, i) => JSON.stringify({ timestamp: "2026-06-04T14:08:21Z", url: "https://portal.aster.example", input: "portal.aster.example", port: "443", tls: { subject_cn: `n${i}.aster.example`, fingerprint_hash: { sha256: i.toString(16).padStart(64, "0") } } })).join("\n"),
+    );
     for (const text of nasty) {
       const took = stopwatch();
       await why(read(text, {}, 65_536));

@@ -8,7 +8,7 @@ const { side } = inventory;
 useHead({ title: () => `${$t("inventory.import.title")}, ${$t("inventory.title")}` });
 
 const customer = ref(inventory.customer.value ?? "");
-const { data: offer, error, refresh } = canFail(await useFetch("/api/inventory/import", { query: computed(() => ({ customer: customer.value })), immediate: !!customer.value && side.value.may.edit }));
+const { data: offer, error, refresh } = canFail(await useFetch("/api/inventory/import", { query: computed(() => ({ customer: customer.value })), immediate: !!customer.value && side.value.may.add }));
 const formats = computed(() => offer.value?.formats ?? []);
 const max = computed(() => offer.value?.max ?? 0);
 const networks = computed(() => offer.value?.networks ?? []);
@@ -72,7 +72,7 @@ const finished = computed(() => files.value.length > 0 && files.value.every((f) 
       <h1 class="font-display text-[1.5rem] font-extrabold leading-tight tracking-[-0.035em] text-ink sm:text-[1.75rem]">{{ $t("inventory.import.title") }}</h1>
       <p class="mt-1 max-w-[42rem] text-sm text-muted">{{ $t("inventory.import.lead") }}</p>
     </header>
-    <ErrorText v-if="!customer || !side.may.edit">{{ $t("errors.role") }}</ErrorText>
+    <ErrorText v-if="!customer || !side.may.add">{{ $t("errors.role") }}</ErrorText>
     <LoadFailed v-else-if="error && !offer" :title="$t('inventory.list.failed')" :again="refresh" />
     <div v-else class="flex flex-col gap-5">
       <div class="grid gap-x-6 gap-y-4 sm:grid-cols-2">

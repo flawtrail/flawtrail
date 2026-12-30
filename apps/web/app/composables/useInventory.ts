@@ -1,3 +1,4 @@
+import { providerName } from "@flawtrail/core/inventory";
 import type { InternalApi } from "nitropack/types";
 import type { InjectionKey } from "vue";
 import type { ListQuery } from "~/utils/inventory";
@@ -32,8 +33,10 @@ export interface Inventory {
   opened: Ref<Set<string>>;
   /** What is chosen in the tree: what the list is about, also while one asset from it is on the page. */
   chosen: Ref<ListQuery>;
-  /** The page of an asset says where it is, for when somebody came straight there. */
-  stands: (at: { key: string; type: string; space: string | null; registered: string; provider: string; region: string }) => void;
+  /** A list says whose it is, for when somebody comes back to it from another customer's. */
+  opens: (q: ListQuery) => Promise<void>;
+  /** The page of an asset says whose it is and where, for when somebody came straight there. */
+  stands: (at: { id: string; customer: string; key: string; type: string; space: string | null; registered: string; provider: string; region: string }) => Promise<void>;
 }
 const KEY: InjectionKey<Inventory> = Symbol("inventory");
 export const provideInventory = (inventory: Inventory) => provide(KEY, inventory);
@@ -44,7 +47,7 @@ export function useInventory(): Inventory {
 }
 
 /** The list as somebody left it, for when they come back from an asset. */
-export const useLastList = () => useState<{ query: ListQuery; scroll: number; chosen: string[] } | null>("inventory-list", () => null);
+export const useLastList = () => useState<{ customer: string | null; query: ListQuery; scroll: number; chosen: string[] } | null>("inventory-list", () => null);
 
 export const viewName = (v: Pick<SavedView, "id" | "name">): string => v.name || (v.id === "exposed" || v.id === "unassigned" || v.id === "changed" ? $t(`inventory.views.${v.id}`) : v.id);
 
@@ -59,10 +62,7 @@ export function viewPath(v: Pick<SavedView, "id" | "query">, customer: string | 
 export function placeName(q: ListQuery, side: InventorySide): string {
   if (q.net) return q.net;
   if (q.registered) return q.registered;
-  if (q.provider) {
-    const hosted = side.overview?.public.hosted.find((h) => (h.provider || "none") === q.provider);
-    return [hosted?.name || (q.provider === "none" ? $t("inventory.side.noHost") : q.provider), q.region === "none" ? "" : q.region].filter(Boolean).join(", ");
-  }
+  if (q.provider) return [q.provider === "none" ? $t("inventory.side.noHost") : providerName(q.provider), q.region === "none" ? "" : q.region].filter(Boolean).join(", ");
   if (q.space) return side.overview?.spaces.find((s) => s.id === q.space)?.name ?? (side.overview?.public.id === q.space ? $t("inventory.side.public") : "");
   return "";
 }

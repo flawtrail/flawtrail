@@ -42,8 +42,8 @@ const nothingMoved = (): Moved => ({ went: {}, grew: {}, facts: [], lists: [], d
 
 const COLUMN: Record<string, Column> = {
   id: "text", assetId: "text", serviceId: "text", endpointId: "text", fromId: "text", toId: "text", findingId: "text", certificateId: "text", observationId: "text", sourceId: "text", byId: "text", createdById: "text",
-  key: "text", hash: "text", kind: "text", state: "text", name: "text", product: "text", version: "text", level: "text", how: "text", note: "text", tls: "boolean", held: "boolean", primary: "boolean", ttl: "integer", data: "jsonb", value: "jsonb",
-  observedAt: "timestamp", firstSeenAt: "timestamp", lastSeenAt: "timestamp", endedAt: "timestamp", createdAt: "timestamp",
+  asId: "text", key: "text", hash: "text", kind: "text", state: "text", name: "text", product: "text", version: "text", level: "text", how: "text", note: "text", tls: "boolean", held: "boolean", primary: "boolean", ttl: "integer", data: "jsonb", value: "jsonb",
+  observedAt: "timestamp", firstSeenAt: "timestamp", lastSeenAt: "timestamp", goneAt: "timestamp", endedAt: "timestamp", createdAt: "timestamp",
 };
 const DROPPED = {
   InventoryRelation: ["id", "fromId", "toId", "kind", "data", "sourceId", "held", "firstSeenAt", "lastSeenAt", "endedAt"],
@@ -122,7 +122,7 @@ class Move {
     await this.grow("InventoryService", same.map(({ s, there }) => {
       const better = !!s.held !== !!there.held ? !!s.held : text(s.lastSeenAt) > text(there.lastSeenAt);
       const now = better ? s : there;
-      const facts = { name: now.name || (better ? there.name : s.name), product: now.product, version: now.version, state: now.state, tls: now.tls, data: { ...((better ? there : s).data as object), ...(now.data as object) }, held: !!s.held || !!there.held, sourceId: now.sourceId ?? null };
+      const facts = { name: now.name || (better ? there.name : s.name), product: now.product, version: now.version, state: now.state, goneAt: now.goneAt ?? null, tls: now.tls, data: { ...((better ? there : s).data as object), ...(now.data as object) }, held: !!s.held || !!there.held, sourceId: now.sourceId ?? null };
       return { row: there, is: { ...facts, ...both(s, there) } };
     }));
     if (!same.length) return;
@@ -350,6 +350,8 @@ export interface Undone {
   stays: string[];
   /** What was deleted since then, by table. It doesn't come back. */
   lost: Partial<Record<Along, number>>;
+  /** The findings that aren't linked to it any more, so that a page can count those that its reader may see. */
+  unlinked: string[];
 }
 
 /** Makes two of them again. What was merged later has to be undone first, where one of the two went on into another. */
@@ -363,6 +365,7 @@ export async function undoMerge(db: Db, mergeId: string, by: By): Promise<Undone
     if (kept.mergedIntoId) throw new InventoryError(`${kept.key} became part of another asset since. Undo that first.`);
     const moved = { ...nothingMoved(), ...(merge.moved as unknown as Moved) };
     const lost: Undone["lost"] = {};
+    const unlinked: string[] = [];
     const stays = new Set<string>();
 
     for (const table of ALONG) {
@@ -370,6 +373,7 @@ export async function undoMerge(db: Db, mergeId: string, by: By): Promise<Undone
       if (!rows.length) continue;
       const now = new Map((await read(tx, table, sql`t.id = ${any(rows.map((r) => r.id))}`)).map((r) => [r.id, r]));
       if (LOST.includes(table) && now.size < rows.length) lost[table] = rows.length - now.size;
+      if (table === "InventoryFinding") unlinked.push(...rows.filter((r) => !now.has(r.id)).map((r) => text(r.key).split(":")[0]!));
       // Services go last, with all that is on them by now.
       if (table === "InventoryService") continue;
       const back = rows.flatMap((r) => {
@@ -383,8 +387,12 @@ export async function undoMerge(db: Db, mergeId: string, by: By): Promise<Undone
     }
     // From where one of the two could be reached, and we heard since.
     await tx.run(sql`UPDATE "InventoryExposure" SET "assetId" = ${gone.id}, key = ${gone.id} || ':' || "sourceId" || '::' || via WHERE "assetId" = ${kept.id} AND "serviceId" IS NULL AND split_part(key, '|', 2) = ${gone.id} AND NOT id = ${any((moved.went.InventoryExposure ?? []).map((e) => e.id))}`);
+    // The ports that came along, and those that were found at it since.
+    const parts = await partsOf(tx, [gone.id]);
+    const since = await tx.InventoryService.where({ assetId: kept.id }).where((s) => s.asId.in(parts)).select("id", "asId").all();
+    await set(tx, "InventoryService", since.filter((s) => s.asId === gone.id).map((s) => ({ id: s.id, asId: null })));
     const back = new Move(tx, kept, gone);
-    await back.someServices((moved.went.InventoryService ?? []).map((s) => s.id));
+    await back.someServices([...new Set([...(moved.went.InventoryService ?? []), ...since].map((s) => s.id))]);
     await back.rest("services");
 
     for (const [table, rows] of Object.entries(moved.grew) as [Along, NonNullable<Moved["grew"][Along]>][]) {
@@ -392,7 +400,7 @@ export async function undoMerge(db: Db, mergeId: string, by: By): Promise<Undone
       const same = (r: (typeof rows)[number]) => { const n = now.get(r.id); return !!n && canonical(pick(n, Object.keys(r.is))) === canonical({ id: r.id, ...r.is }); };
       await set(tx, table, rows.filter(same).map((r) => ({ id: r.id, ...r.was })));
     }
-    await factsBack(tx, kept, gone, by);
+    await factsBack(tx, kept, gone, new Set(parts), by);
     const facts = new Map((await tx.InventoryFact.where((f) => f.id.in([...moved.facts, ...moved.lists].map((x) => x.id))).select("id", "value", "held").all()).map((f) => [f.id, f]));
     for (const f of moved.facts) if (facts.get(f.id)?.held) stays.add(f.field);
     const over: string[] = [];
@@ -418,13 +426,12 @@ export async function undoMerge(db: Db, mergeId: string, by: By): Promise<Undone
     await networksCount(tx, [kept.id, gone.id]);
     await logChange(tx, kept, by, "separated", gone.key, null, { merge: mergeId, id: gone.id, name: gone.name });
     await logChange(tx, gone, by, "separated", kept.key, null, { merge: mergeId, id: kept.id, name: kept.name });
-    return { keptId: kept.id, goneId: gone.id, stays: [...stays], lost };
+    return { keptId: kept.id, goneId: gone.id, stays: [...stays], lost, unlinked };
   }, LONG);
 }
 
 /** What was said about the one that goes back, also what came in since: the newest of it counts there again. */
-async function factsBack(tx: Db, kept: Asset, gone: Asset, by: By): Promise<void> {
-  const parts = new Set(await partsOf(tx, [gone.id]));
+async function factsBack(tx: Db, kept: Asset, gone: Asset, parts: ReadonlySet<string>, by: By): Promise<void> {
   const all = await tx.InventoryFact.where((f) => f.assetId.in([kept.id, gone.id])).all();
   const theirs = all.filter((f) => f.assetId === kept.id && parts.has((f.origin as { as?: string } | null)?.as ?? ""));
   const had = new Map(all.filter((f) => f.assetId === gone.id).map((f) => [`${f.sourceId} ${f.field}`, f]));

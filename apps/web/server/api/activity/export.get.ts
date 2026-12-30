@@ -12,11 +12,9 @@ export default defineEventHandler(async (event) => {
     .limit(MAX_ROWS)
     .with(auditInclude)
     .all();
-  const tokens = await tokensFor(rows);
   const csv = toCsv(
     ["Time (UTC)", "Actor", "Actor kind", "API key", "Action", "Entity type", "Entity id", "Engagement", "Finding", "System", "IP", "Device", "HTTP method", "Details"],
-    rows.map((raw) => {
-      const r = auditRow(raw, tokens);
+    (await auditRows(rows)).map((r) => {
       return [
         r.createdAt,
         r.actor?.name ?? (FROM_OUTSIDE.has(r.action) ? "Someone" : "System"),

@@ -1,6 +1,7 @@
 import { PERMISSION_GROUPS, type Permission } from "@flawtrail/core";
 import { ANY_INVENTORY, OWN_INVENTORY, type FactKey, type SourceRules } from "@flawtrail/core/inventory";
 import { InventoryError, SettingsError, assetFields, withRules, type Source } from "@flawtrail/db/inventory";
+import type { SessionUser } from "../auth";
 
 /** What a role can allow in the inventory, in the order of the settings. */
 export const INVENTORY_PERMISSIONS: readonly Permission[] = PERMISSION_GROUPS.find((g) => g.permissions.includes("inventory.view"))!.permissions;
@@ -47,14 +48,14 @@ export async function rulesFor(rules: SourceRules): Promise<SourceRules> {
   };
 }
 
-/** Puts names in place of the ids of people, groups and systems, for the values that are given first. */
-export async function valueNames(values: readonly { value: unknown; system: boolean }[]): Promise<(value: unknown, system: boolean) => unknown> {
+/** Puts names in place of the ids of people, groups and systems, for the values that are given first. A system that this person can't open has none. */
+export async function valueNames(user: SessionUser, values: readonly { value: unknown; system: boolean }[]): Promise<(value: unknown, system: boolean) => unknown> {
   const who = values.flatMap((v) => [v.value].flat()).filter((v): v is Record<string, string> => !!v && typeof v === "object");
   const systems = values.flatMap((v) => (v.system ? [v.value].flat() : [])).filter((v): v is string => typeof v === "string");
   const [people, groups, known] = await Promise.all([
     db.User.where((u) => u.id.in(who.flatMap((w) => w.user ?? []))).select("id", "name").all(),
     db.Group.where((g) => g.id.in(who.flatMap((w) => w.group ?? []))).select("id", "name").all(),
-    db.System.where((s) => s.id.in(systems)).select("id", "name").all(),
+    db.System.where(systemScope(user)).where((s) => s.id.in(systems)).select("id", "name").all(),
   ]);
   const names = new Map([...people, ...groups, ...known].map((x) => [x.id, x.name]));
   const word = (v: unknown, system: boolean): unknown => {

@@ -7,7 +7,9 @@ import { rulesFor, sourceToSet } from "../../../../utils/inventory/settings";
 export default defineEventHandler(async (event) => {
   const user = await requireInventory(event, "manage");
   const source = await sourceToSet(param(event));
-  const rules = await rulesFor(await readValid(event, sourceRulesSchema));
+  const said = await rulesFor(await readValid(event, sourceRulesSchema));
+  const same = [...said.customers].sort().join() === [...source.may.customers].sort().join();
+  const rules = { ...said, chosen: source.may.chosen || !same };
   const taken = await db.transaction(async (tx) => {
     const others = (await tx.InventorySource.where((s) => s.id.neq(source.id)).select("id", "name", "rules").all()).flatMap((s) => {
       const theirs = s.rules as { leads?: string[] };

@@ -16,6 +16,8 @@ const some = computed(() => props.items.some((a) => chosen.value.includes(a.id))
 const ids = computed(() => props.items.map((a) => a.id));
 const chooseAll = (on: boolean) => (chosen.value = on ? [...new Set([...chosen.value, ...ids.value])] : chosen.value.filter((id) => !ids.value.includes(id)));
 let last = -1;
+// On another page, or in another order, the one before is somewhere else.
+watch(() => props.items, () => (last = -1));
 let shift = false as boolean;
 /** With Shift from the one before to this one, as in a file list. */
 function choose(i: number, on: boolean) {
@@ -83,7 +85,8 @@ const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key
       <tbody>
         <template v-for="(a, i) in items" :key="a.id">
           <tr :data-href="`/inventory/${a.id}`" :data-active="chosen.includes(a.id)" :class="said.has(a.id) ? 'bg-hover [&>td]:!border-b-0' : ''" @click="go($event, a.id)">
-            <td v-if="selects" class="!pr-0" @click.capture="shift = $event.shiftKey"><Checkbox :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" /></td>
+            <!-- Shift marks text from one press to the next, and then the press isn't one on the box. -->
+            <td v-if="selects" class="!pr-0 select-none" @click.capture="shift = $event.shiftKey"><Checkbox :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" /></td>
             <td class="!px-0">
               <button v-if="known(a).length" type="button" class="grid size-8 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink" :aria-expanded="said.has(a.id)" :aria-label="$t('inventory.list.details', { name: a.key })" @click="flip(a.id)"><Icon name="chevron-right" :size="14" :class="['transition-transform', said.has(a.id) && 'rotate-90']" /></button>
             </td>
@@ -115,11 +118,11 @@ const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key
 
     <ul class="sk-card divide-y divide-line @[46rem]/page:hidden">
       <li v-for="(a, i) in items" :key="a.id" :class="['flex items-start gap-3 p-3.5', chosen.includes(a.id) && 'bg-active']">
-        <Checkbox v-if="selects" class="pt-0.5" :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" />
+        <Checkbox v-if="selects" class="pt-0.5 select-none" @click.capture="shift = $event.shiftKey" :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" />
         <NuxtLink :to="`/inventory/${a.id}`" class="min-w-0 flex-1" @click="emit('open')">
           <span class="flex items-baseline justify-between gap-3"><span class="min-w-0 truncate font-mono text-[0.84375rem] font-medium text-ink">{{ nameOf(a) }}</span><time class="shrink-0 text-xs text-muted" :datetime="a.lastSeenAt ?? undefined">{{ timeAgo(a.lastSeenAt) || $t("inventory.list.never") }}</time></span>
           <span v-if="tab === 'hosts' ? a.hostname : a.leadsTo[0]" class="mt-0.5 block truncate text-sm text-ink-2">{{ tab === "hosts" ? a.hostname : a.leadsTo[0]!.value }}</span>
-          <span class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"><ExposureLabel :exposure="a.exposure" /><span class="text-muted">{{ a.owner?.name ?? $t("inventory.list.unassigned") }}</span><OldMark v-if="a.stale" /><span v-if="tagsOf(a).length" class="flex flex-wrap gap-1"><Tag v-for="t in tagsOf(a).slice(0, 3)" :key="t" class="py-0.5">{{ t }}</Tag></span></span>
+          <span class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"><ExposureLabel :exposure="a.exposure" alone /><span class="text-muted">{{ a.owner?.name ?? $t("inventory.list.unassigned") }}</span><OldMark v-if="a.stale" /><span v-if="tagsOf(a).length" class="flex flex-wrap gap-1"><Tag v-for="t in tagsOf(a).slice(0, 3)" :key="t" class="py-0.5">{{ t }}</Tag></span></span>
         </NuxtLink>
       </li>
     </ul>
