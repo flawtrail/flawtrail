@@ -173,13 +173,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the inventory's intake", () => 
     });
 
     it("an asset that a register retired", async () => {
-      const [cmdb, ipapi, nmap] = [await source("plugin:cmdb", "plugin"), await source("plugin:ipapi", "plugin"), await source("import:nmap", "import")];
+      const [cmdb, lookup, nmap] = [await source("plugin:cmdb", "plugin"), await source("plugin:lookup", "plugin"), await source("import:nmap", "import")];
       const state = async () => (await asset("203.0.113.9")).state;
       const said = (d: number, more: Partial<AssetReport> = {}): AssetReport[] => [{ type: "ip", value: "203.0.113.9", observedAt: at(d), ...more }];
       await give(nmap, said(1, { services: [{ port: 443 }] }));
       await give(cmdb, said(10, { seen: false, retired: true }));
       expect(await asset("203.0.113.9")).toMatchObject({ state: "retired", lastSeenAt: new Date(at(1)) });
-      await give(ipapi, said(11, { seen: false, hosting: { provider: "Harbour" } }));
+      await give(lookup, said(11, { seen: false, hosting: { provider: "Harbour" } }));
       await give(nmap, said(5));
       expect(await state()).toBe("retired");
       await give(nmap, said(12));

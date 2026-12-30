@@ -93,7 +93,9 @@ export default defineEventHandler(async (event) => {
           }
           case "read_evidence": {
             const { evidenceId, ...a } = parseArgs(MCP_INPUTS.read_evidence, args);
-            return mcpEvidence(await readEvidence(me, evidenceId, a));
+            const { audit, ...result } = await readEvidence(me, evidenceId, a);
+            await recordFetch(event, me, audit);
+            return mcpEvidence(result);
           }
           case "update_evidence": {
             const { evidenceId, ...a } = parseArgs(MCP_INPUTS.update_evidence, args);
@@ -121,7 +123,9 @@ export default defineEventHandler(async (event) => {
           }
           case "get_report": {
             const a = parseArgs(MCP_INPUTS.get_report, args);
-            return mcpToolText(await agentReadReport(me, a.engagementId, a.sectionId));
+            const { audit, ...result } = await agentReadReport(me, a.engagementId, a.sectionId);
+            await recordFetch(event, me, audit);
+            return mcpToolText(result);
           }
           case "write_report_section": {
             const { sectionId, ...a } = parseArgs(MCP_INPUTS.write_report_section, args);

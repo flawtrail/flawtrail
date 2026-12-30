@@ -663,7 +663,9 @@ your plugins too, and has the same as an OpenAPI file.
 - Up to 600 calls a minute can come from one address. After that the answer is 429, and
   `Retry-After` says how many seconds to wait.
 - Everything it submits or changes is in the audit log, under the agent's name and the API key or
-  app it used. What it only reads isn't.
+  app it used. So is each piece of evidence, each report and each export of assets that it fetches. When it
+  fetches the same evidence or report again within an hour, that isn't noted again, unless it comes from another
+  address. What else it reads isn't in the log.
 - An engagement that is [locked](OLD-ENGAGEMENTS.md) has `lockedAway` in the list, and everything else
   about it answers 423. An agent can't lock or unlock one: tell it to ask you.
 - An agent's API key works only for `/api/v1`, `/api/mcp` and the OpenAPI file, and your own only for

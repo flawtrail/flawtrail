@@ -31,7 +31,6 @@ on how to set it up.
 | [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
 | [Censys](../plugins/censys/README.md) | Asset inventory: what Censys sees on your public addresses, such as open ports, software and certificates. Uses credits | Censys; it gets only the addresses |
 | [Shodan](../plugins/shodan/README.md) | Asset inventory: the same with what Shodan sees | Shodan; it gets only the addresses |
-| [ipapi](../plugins/ipapi/README.md) | Asset inventory: whose network a public address is in, and in which country | ipapi.is; it gets only the addresses |
 | [ServiceNow CMDB](../plugins/servicenow-cmdb/README.md) | Asset inventory: brings servers, applications and who owns them from your CMDB. It never writes there | Your ServiceNow |
 | [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
 | [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh, OpenVAS / Greenbone, Qualys, InsightVM / Nexpose, Acunetix, Invicti / Netsparker, Nikto, Prowler, ScoutSuite and PingCastle, and [any CSV file](../plugins/scanners/README.md#any-other-csv-file) that you describe | Nothing |

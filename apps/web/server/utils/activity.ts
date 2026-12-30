@@ -1,5 +1,5 @@
 import type { H3Event } from "h3";
-import type { ActivityAction } from "@flawtrail/core";
+import { FETCH_ACTIONS, type ActivityAction } from "@flawtrail/core";
 import { demoOn, queueEmails, queuePluginEvents, queueWebhooks, json, type JsonValue, type New, type Where } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
@@ -92,6 +92,6 @@ export async function recordActivity(event: H3Event | null, a: ActivityInput): P
   } catch (e) {
     console.error("[activity] could not record", a.action, e);
   }
-  // Asking the assistant changes nothing by itself.
-  if (a.action !== "used_ai") collabRooms.changed({ findingId: a.findingId ?? (a.entityType === "finding" ? a.entityId : null), engagementId: a.engagementId });
+  // Asking the assistant and fetching something change nothing by themselves.
+  if (a.action !== "used_ai" && !FETCH_ACTIONS.includes(a.action)) collabRooms.changed({ findingId: a.findingId ?? (a.entityType === "finding" ? a.entityId : null), engagementId: a.engagementId });
 }

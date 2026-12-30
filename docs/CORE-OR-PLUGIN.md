@@ -63,7 +63,7 @@ takes something away from people, so when in doubt start with a plugin.
 | HackerOne and Bugcrowd reports | One product each. The inbox they arrive in is core |
 | Bug bounty for hunters | Only some hunt. The engagement, the findings and the discussion are core, the way to the platforms isn't |
 | CVE lookup | Contacts outside services; many teams are not allowed to |
-| Looking addresses up in Censys, Shodan and ipapi | Outside services, some cost money, and many teams are not allowed to. What they may change is the core's |
+| Looking addresses up in Censys and Shodan | Outside services, some cost money, and many teams are not allowed to. What they may change is the core's |
 | Assets from a ServiceNow CMDB | One product. Apart from the tickets, because it needs other rights: it only reads, and many want one without the other |
 | Nmap, OpenVAS, Qualys, Prowler, PingCastle, BloodHound and other scanners | One format each |
 | CSV files that an organisation describes itself | Their own formats. Recognising them at an import is core, so any plugin can offer it |

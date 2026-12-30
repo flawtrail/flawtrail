@@ -30,6 +30,8 @@ What comes in follows the rules of the source. From the start, the ports, softwa
 
 Each address uses **one credit** at Censys. A free account has 100 credits a month.
 
+What you may do with the answers is in [Censys' terms](https://censys.com/terms-of-service/), and depends on your account. In December 2026 they said that a free one isn't for commercial use. Read them before you use the plugin for customers.
+
 Nothing is looked up before somebody has seen how many addresses it is, and started the first sync, under **Settings → Plugins → Censys → Lookups**. The same page shows how the last sync went and how much of today's limit is used.
 
 - **Lookups a day at most** is 25 from the start. A sync that needs more goes on the next day. The day starts at midnight UTC.

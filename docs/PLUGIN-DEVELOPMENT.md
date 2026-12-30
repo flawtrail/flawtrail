@@ -774,8 +774,8 @@ export default definePlugin({
 
 A lookup often costs money and always tells somebody else what your customer has. Show how many it will
 be before the first one, keep a limit for each day, and remember what you looked up and when.
-`plugins/shared/src/lookups.ts` does all of that for [Censys](../plugins/censys),
-[Shodan](../plugins/shodan) and [ipapi](../plugins/ipapi). [ServiceNow CMDB](../plugins/servicenow-cmdb)
+`plugins/shared/src/lookups.ts` does all of that for [Censys](../plugins/censys)
+and [Shodan](../plugins/shodan). [ServiceNow CMDB](../plugins/servicenow-cmdb)
 looks nothing up and brings a whole register along.
 
 **Findings from another system.** When you know the engagement, use

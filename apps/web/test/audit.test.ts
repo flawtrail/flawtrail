@@ -78,6 +78,13 @@ describe("audit history", () => {
     expect(routes).toContain(route);
   });
 
+  it("notes what a key fetches, wherever evidence and reports are handed out", () => {
+    const calls = (file: string, what: RegExp) => readFileSync(join(SERVER, file), "utf8").match(what)?.length ?? 0;
+    const hand = files.filter((f) => calls(f, /\b(readEvidence|agentReadReport)\(/g));
+    expect(hand).toEqual(["api/mcp.post.ts", "api/v1/engagements/[id]/report.get.ts", "api/v1/evidence/[id].get.ts"]);
+    for (const f of hand) expect(calls(f, /\brecordFetch\(event, me, audit\)/g), f).toBe(calls(f, /\b(readEvidence|agentReadReport)\(/g));
+  });
+
   it.each(downloads)("%s is noted only when a person asks for it", (route) => {
     expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/defineEventHandler\(async \(event\) => \{\s+askedForByPerson\(event\);/);
   });

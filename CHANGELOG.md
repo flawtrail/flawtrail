@@ -24,11 +24,12 @@ need something from you, and says so here.
   - **Ask which assets a new vulnerability affects.** Paste the advisory or write the software and its versions, and you see which
     assets have it. With AI switched on, it reads the advisory for you, and you can search in plain words.
   - **Fields of your own, screenshots with parts blacked out, and as much history as you want to keep**, all of it under Settings → Asset inventory.
-- Four plugins for it: *ServiceNow CMDB* brings assets and who owns them from your register, and *Censys*, *Shodan* and *ipapi*
+- Three plugins for it: *ServiceNow CMDB* brings assets and who owns them from your register, and *Censys* and *Shodan*
   say what they know about public addresses. They ask only about addresses of the customers an administrator chose.
 - **What takes up space** stands first under Settings → Status: evidence, the inventory, backups, reports and the rest in one bar, how
   full the disk is, and which settings give some of it back. Backups are counted from the next one on.
-- The audit log says who downloaded a piece of evidence, a screenshot of an asset or a file that a plugin made.
+- The audit log says who downloaded a piece of evidence, a screenshot of an asset or a file that a plugin made, and which agent or
+  API key fetched evidence or a report.
 - The filters above lists can be searched when they have many choices.
 - A plugin's button in a menu has the plugin's own icon.
 

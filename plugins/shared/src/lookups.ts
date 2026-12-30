@@ -3,7 +3,7 @@ import { ASK, PlatformError } from "./api.ts";
 import { howItRuns, num, plural, resting, type Overview } from "./overview.ts";
 import { line } from "./text.ts";
 
-// What Censys, Shodan and ipapi have in common: they are asked about one address at a time, that costs something or has a
+// What Censys and Shodan have in common: they are asked about one address at a time, that costs something or has a
 // limit, and it tells them what a customer has. So nothing is looked up before somebody has seen how many addresses it is
 // and started it, never more than so many a day, and not again before an answer is old. A service brings its own API.
 
@@ -258,13 +258,13 @@ async function overview(s: Service, flawtrail: Flawtrail): Promise<Overview> {
 }
 
 /** The parts of a plugin that looks addresses up. */
-export function lookups(service: (flawtrail: Flawtrail) => Service | Promise<Service>) {
+export function lookups(service: (flawtrail: Flawtrail) => Service) {
   return definePlugin({
-    schedules: { sync: async (_, flawtrail) => turn(await service(flawtrail), flawtrail) },
+    schedules: { sync: (_, flawtrail) => turn(service(flawtrail), flawtrail) },
 
     actions: {
       async lookUp({ assetId }, flawtrail) {
-        const s = await service(flawtrail);
+        const s = service(flawtrail);
         const [target] = (await flawtrail.inventory.targets({ asset: assetId!, types: ["ip"] })).items;
         if (!target) throw new Error(`${s.name} isn't asked about this one. An administrator chooses the customers, and only public addresses are looked up.`);
         if ((await usedToday(flawtrail)) >= s.perDay) throw new Error(`Today's lookups are used up: ${num(s.perDay)} at most. An administrator can allow more in the plugin's settings.`);
@@ -279,7 +279,7 @@ export function lookups(service: (flawtrail: Flawtrail) => Service | Promise<Ser
     },
 
     calls: {
-      overview: async (_, flawtrail) => overview(await service(flawtrail), flawtrail),
+      overview: (_, flawtrail) => overview(service(flawtrail), flawtrail),
       async start(_, flawtrail) {
         const { ended } = await sync(flawtrail);
         await flawtrail.storage.set("sync", { ...FIRST, on: true, began: Date.now(), ended } satisfies Sync);

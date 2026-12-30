@@ -1,4 +1,4 @@
-import { ACTIVITY, OPEN_ENGAGEMENTS, OWNER_VISIBLE_ACTIONS, SEVERITIES, WRITING_ROLES, findingRef, isActivityAction, isTesterRole, joinAway, type OwnWidgetId, type Severity } from "@flawtrail/core";
+import { ACTIVITY, OPEN_ENGAGEMENTS, OWNER_VISIBLE_ACTIONS, QUIET_ACTIONS, SEVERITIES, WRITING_ROLES, findingRef, isActivityAction, isTesterRole, joinAway, type OwnWidgetId, type Severity } from "@flawtrail/core";
 import { parseSla, allOf, always, and, count, everything, nothing, or, type Where } from "@flawtrail/db";
 import type { Waiting } from "./home";
 import { changedAssets, expiringCertificates, exposedAssets, newAssets, waitingReviews } from "./inventory/widgets";
@@ -208,7 +208,7 @@ const load = {
           );
     // Also what nobody here did: a report that was opened by link, or somebody whose account is gone.
     const others: Where<"ActivityEvent"> = (a) => or(a.actorId.isNull(), a.actorId.neq(user.id));
-    const events = await db.ActivityEvent.where((a) => and(others(a), a.createdAt.gt(inDays(-30))))
+    const events = await db.ActivityEvent.where((a) => and(others(a), a.createdAt.gt(inDays(-30)), a.action.notIn([...QUIET_ACTIONS])))
       .where(near)
       .orderBy((a) => a.createdAt.desc())
       .limit(25)

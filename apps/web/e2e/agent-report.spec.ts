@@ -108,6 +108,8 @@ test("an agent writes a section that somebody has open, and they read it before 
     // Now it is for people again.
     const { value } = await use(agent.api, "get_report", { engagementId: id });
     expect(value).toMatchObject({ canWrite: false });
+    expect(value).not.toHaveProperty("audit");
+    expect((await (await admin.get(`/api/activity?engagement=${id}&action=fetched_report`)).json()).rows).toHaveLength(1);
     const [first] = value!.sections as Section[];
     expect((await use(agent.api, "write_report_section", { sectionId: first!.sectionId, revision: first!.revision, text: "Late" })).error).toContain("can't be changed");
   } finally {

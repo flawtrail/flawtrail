@@ -50,8 +50,11 @@ const aboutFinding = (f: Pick<Row<"Finding">, "id" | "engagementId" | "systemId"
 type InActivity = Pick<Row<"Finding">, "id" | "engagementId" | "systemId" | "number" | "title">;
 /** What the activity says when evidence was changed. */
 export const evidenceChanged = (f: InActivity, fields: string[]): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "edited_finding", metadata: { number: f.number, title: f.title, evidence: fields } });
+const calledWhat = (e: { caption: string; asset: { originalName: string } | null }) => (e.caption || e.asset?.originalName || "").slice(0, 200);
 /** And when it was removed: what it was, by its caption or its file. */
-export const evidenceRemoved = (f: InActivity, e: { kind: string; caption: string; asset: { originalName: string } | null }): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "removed_evidence", metadata: { number: f.number, title: f.title, kind: e.kind, what: (e.caption || e.asset?.originalName || "").slice(0, 200) } });
+export const evidenceRemoved = (f: InActivity, e: { kind: string; caption: string; asset: { originalName: string } | null }): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "removed_evidence", metadata: { number: f.number, title: f.title, kind: e.kind, what: calledWhat(e) } });
+/** And when a tool fetched what is in it. */
+export const evidenceFetched = (f: InActivity, e: { id: string; caption: string; asset: { originalName: string } | null }): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "fetched_evidence", metadata: { number: f.number, title: f.title, evidence: e.id, what: calledWhat(e) } });
 
 // ---------------------------------------------------------------------------
 // Who may read a file

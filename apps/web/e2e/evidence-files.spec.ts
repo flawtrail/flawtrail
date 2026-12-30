@@ -96,7 +96,15 @@ test("an agent sends a script, corrects what it said about it, and takes it back
     expect(sent.status(), await sent.text()).toBeLessThan(300);
     const { fileId } = (await sent.json()) as { fileId: string };
     const { evidenceIds } = (await use(agent.api, "add_evidence", { findingId: mine, evidence: [{ kind: "file", fileId, caption: "Counts them" }] })).value as { evidenceIds: string[] };
-    expect((await use(agent.api, "read_evidence", { evidenceId: evidenceIds[0] })).value).toMatchObject({ file: { name: "count_orders.py" }, fileText: "import requests\nprint(1)\n", canUpdate: true });
+    const read = (await use(agent.api, "read_evidence", { evidenceId: evidenceIds[0] })).value;
+    expect(read).toMatchObject({ file: { name: "count_orders.py" }, fileText: "import requests\nprint(1)\n", canUpdate: true });
+    // That it read it is in the audit log, once, and not in the news of the finding.
+    const again = await agent.api.get(`/api/v1/evidence/${evidenceIds[0]}`);
+    expect(await again.json()).toEqual(read);
+    expect(read).not.toHaveProperty("audit");
+    const { rows } = (await (await admin.get(`/api/activity?finding=${mine}&action=fetched_evidence`)).json()) as { rows: { token: { id: string } | null; metadata: object }[] };
+    expect(rows).toEqual([expect.objectContaining({ metadata: expect.objectContaining({ what: "Counts them" }) })]);
+    expect(JSON.stringify(await (await admin.get(`/api/findings/${mine}/activity`)).json())).not.toContain("fetched_evidence");
     expect((await use(agent.api, "update_evidence", { evidenceId: evidenceIds[0], caption: "Counts ten orders and stops" })).error).toBeUndefined();
 
     await page.goto(`/engagements/${engagement}/triage`);

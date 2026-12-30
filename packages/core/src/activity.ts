@@ -73,6 +73,7 @@ export const ACTIVITY = {
   added_evidence: { label: "added evidence to", icon: "paperclip", group: "finding" },
   removed_evidence: { label: "removed evidence from", icon: "paperclip", group: "finding" },
   downloaded_evidence: { label: "downloaded evidence from", icon: "file-down", group: "finding" },
+  fetched_evidence: { label: "fetched evidence from", icon: "file-down", group: "finding" },
   marked_picture: { label: "edited an image in", icon: "image", group: "finding" },
   restored_finding_version: { label: "restored an earlier version of", icon: "history", group: "finding" },
   // the shared inbox
@@ -101,6 +102,7 @@ export const ACTIVITY = {
   delivered_report: { label: "delivered the report of", icon: "badge-check", group: "report" },
   exported_pdf: { label: "exported a PDF of", icon: "file-down", group: "report" },
   exported_word: { label: "exported a Word file of", icon: "file-down", group: "report" },
+  fetched_report: { label: "fetched the report of", icon: "file-down", group: "report" },
   made_letter: { label: "created the customer letter for", icon: "mail", group: "report" },
   turned_on_pdf_password: { label: "turned on a password for the PDFs of", icon: "lock", group: "report" },
   turned_off_pdf_password: { label: "turned off the password for the PDFs of", icon: "lock-open", group: "report" },
@@ -281,8 +283,11 @@ export const OWNER_VISIBLE_ACTIONS = new Set<ActivityAction>([
   "accepted_risk", "risk_acceptance_expired", "marked_false_positive", "delivered_report", "commented",
 ]);
 
-/** What tools can do all day long. The activity log itself shows it, so the news of an engagement doesn't. */
-export const QUIET_ACTIONS: readonly ActivityAction[] = ["logged_activity", "changed_log"];
+/** What agents and tools fetched with their key: nothing is different afterwards. */
+export const FETCH_ACTIONS: readonly ActivityAction[] = ["fetched_evidence", "fetched_report"];
+
+/** What tools can do all day long. The activity log or the audit log shows it, so the news of an engagement doesn't. */
+export const QUIET_ACTIONS: readonly ActivityAction[] = ["logged_activity", "changed_log", ...FETCH_ACTIONS];
 
 export function isActivityAction(v: string): v is ActivityAction {
   return v in ACTIVITY;

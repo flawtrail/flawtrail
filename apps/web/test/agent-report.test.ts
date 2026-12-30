@@ -80,6 +80,7 @@ describe.skipIf(!hasDb)("an agent that writes the report", () => {
     const recon = await session();
     const got = await agentReadReport(recon, shop);
     expect(got).toMatchObject({ engagementId: shop, language: "nb", canWrite: true });
+    expect(got.audit).toEqual({ action: "fetched_report", entityType: "engagement", entityId: shop, engagementId: shop, metadata: { code: "PT-26-001", title: "PT-26-001" } });
     expect(got.sections.map((s) => s.title)).toEqual(await titles());
     expect(got.sections[0]).toMatchObject({ title: "Executive summary", guideOnly: true, keeps: ["Component, severity-summary"], text: expect.stringMatching(/first\.\]\n\n\{\{keep 1: Component, severity-summary\}\}$/) });
     // The text about the ratings is one to keep.

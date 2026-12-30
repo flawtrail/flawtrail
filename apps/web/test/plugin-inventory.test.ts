@@ -9,7 +9,6 @@ import { addInventoryDefaults, sourceFor, takeIn, withRules } from "@flawtrail/d
 import { manifestSchema, type InventoryAsset, type InventoryReported, type InventoryTarget } from "@flawtrail/plugin-kit";
 import { readHost as fromCensys } from "../../../plugins/censys/src/host";
 import * as censys from "../../../plugins/censys/test/fixtures";
-import { readAnswer as fromIpapi } from "../../../plugins/ipapi/src/answer";
 import { readHost as fromShodan } from "../../../plugins/shodan/src/host";
 import * as shodan from "../../../plugins/shodan/test/fixtures";
 import { testDatabase } from "../../worker/test/database";
@@ -49,7 +48,6 @@ describe("what Flawtrail's own plugins say about an address", () => {
     ["Censys, when everything is too long", fromCensys({ ip: "203.0.113.14", autonomous_system: { name: long }, services: [{ port: 80, protocol: long, banner: long, software: [{ product: long, vendor: long, evidence: [{ data_path: long, found_value: long }] }], endpoints: [{ path: long, http: { html_title: long, status_code: 12_345, uri: long } }] }] })],
     ["Shodan", fromShodan(shodan.host("203.0.113.14"))],
     ["Shodan, when everything is too long", fromShodan({ ip_str: "203.0.113.14", isp: long, data: [{ port: 443, product: long, version: long, data: long, cpe23: [`cpe:2.3:a:${long}`], http: { title: long, status: -1, host: long }, ssl: { jarm: long } }] })],
-    ["ipapi.is", fromIpapi("203.0.113.14", { company: { name: "Harbour Hosting AS" }, asn: { asn: 64496, org: long }, location: { country_code: "NO" } }, [])],
   ])("is something that the inventory reads: %s", (_, asset) => {
     expect(assetSchema.safeParse(asset).error?.issues ?? []).toEqual([]);
   });
