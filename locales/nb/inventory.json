@@ -892,6 +892,7 @@
     "runs": "Siste kjøringer",
     "noRuns": "Den har ikke sendt noe til denne oversikten ennå.",
     "allRuns": "Alle kjøringer",
+    "allRunsOf": "Alle kjøringer av {{name}}",
     "runsOf": "Kjøringer av {{name}}",
     "older": "Vis eldre",
     "run": {

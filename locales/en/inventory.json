@@ -892,6 +892,7 @@
     "runs": "Recent runs",
     "noRuns": "It hasn't sent anything to this inventory yet.",
     "allRuns": "All runs",
+    "allRunsOf": "All runs of {{name}}",
     "runsOf": "Runs of {{name}}",
     "older": "Show older",
     "run": {
