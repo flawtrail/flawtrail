@@ -133,7 +133,7 @@ async function confirm(db: Db, customerId: string | null, policy: Policy, now: D
 /** What stands on a network counts for what is in it, or doesn't any more. */
 const passOnTags = (db: Db, customerId: string | null, policy: Policy): Promise<void> =>
   holding(db, customerId, async (tx) => {
-    if (policy.tags.inherit) await inheritTags(tx, sql`a."customerId" IS NOT DISTINCT FROM ${customerId}`);
+    if (policy.tags.inherit) await inheritTags(tx, { spaces: (await tx.InventorySpace.where({ customerId }).select("id").all()).map((s) => s.id) });
     else await tx.run(sql`UPDATE "InventoryAsset" SET "inheritedTags" = '{}' WHERE "customerId" IS NOT DISTINCT FROM ${customerId} AND cardinality("inheritedTags") > 0`);
   });
 

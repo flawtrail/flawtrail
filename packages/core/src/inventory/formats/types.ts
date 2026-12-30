@@ -34,7 +34,7 @@ export const FORMAT_META: Record<InventoryFormat, FormatMeta> = {
 
 export const FILE_LIMITS = {
   /** Unpacked. */
-  bytes: 256 * 1024 * 1024,
+  bytes: 512 * 1024 * 1024,
   /** One host, one line or one object of it. */
   piece: 16 * 1024 * 1024,
   /** One tag with its attributes, or one cell of a table. */

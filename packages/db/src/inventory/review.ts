@@ -473,7 +473,8 @@ export type Outcome = Decided | { id: string; error: Refusal; message: string };
 /** The same answer to several questions, each on its own: one that can't be answered like that doesn't stop the others. All of one customer. */
 export async function decideAll(db: Db, items: readonly { id: string; mark?: string }[], decision: Decision, by: Reviewer): Promise<Outcome[]> {
   const out = new Map<string, Outcome>();
-  if (decision.do === "accept" && items.length > 1) for (const o of await addAllNew(db, items, by).catch(() => [])) out.set(o.id, o);
+  const together = items.length < 2 ? null : decision.do === "accept" ? addAllNew(db, items, by) : decision.do === "keep" || decision.do === "dismiss" ? refuseAll(db, items, decision.do, by) : null;
+  for (const o of (await together?.catch(() => [])) ?? []) out.set(o.id, o);
   for (const { id, mark } of items) {
     if (out.has(id)) continue;
     try {
@@ -484,6 +485,23 @@ export async function decideAll(db: Db, items: readonly { id: string; mark?: str
     }
   }
   return items.map((i) => out.get(i.id)!);
+}
+/** A no changes nothing but the suggestions, so those that can have it get it together. The others are asked one by one, which says why not. */
+async function refuseAll(db: Db, items: readonly { id: string; mark?: string }[], what: "keep" | "dismiss", by: Reviewer): Promise<Outcome[]> {
+  return db.transaction(async (tx) => {
+    const [ids, marks] = [items.map((i) => i.id), new Map(items.map((i) => [i.id, i.mark]))];
+    const first = await tx.InventoryProposal.where((p) => p.id.in(ids)).select("customerId").first();
+    if (!first) return [];
+    await lockInventory(tx, first.customerId);
+    const all = (await tx.InventoryProposal.where((p) => p.id.in(ids)).where({ state: "open", customerId: first.customerId }).all()).filter((p) => answersTo(p).includes(what));
+    const is = await standings(tx, all);
+    const over = all.filter((p) => is.get(p.id)!.over);
+    const fits = all.filter((p) => { const [now, mark] = [is.get(p.id)!, marks.get(p.id)]; return !now.over && (mark === undefined || mark === now.mark); });
+    if (over.length) await outdate(tx, over.map((p) => p.id));
+    await close(tx, fits.map((p) => p.id), STATE[what], by);
+    const said = (list: Proposal[], state: Decided["state"]) => list.map((p): Outcome => ({ id: p.id, state, assetId: is.get(p.id)!.asset?.id ?? null }));
+    return [...said(over, "outdated"), ...said(fits, STATE[what])];
+  }, LONG);
 }
 /** A source that is new here can have thousands of new assets waiting: those go in together, like a delivery. */
 async function addAllNew(db: Db, items: readonly { id: string; mark?: string }[], by: Reviewer): Promise<Outcome[]> {

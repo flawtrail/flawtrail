@@ -156,7 +156,12 @@
     "larger": "Gjør merket større",
     "wholePicture": "Tilpass til skjermen",
     "actualSize": "Faktisk størrelse",
-    "title": "Hurtigtaster"
+    "title": "Hurtigtaster",
+    "inventory": "Gå til eiendelsoversikten",
+    "searchAssets": "Søk i listen",
+    "tick": "Kryss av (i gjennomgangen)",
+    "acceptChange": "Godta (i gjennomgangen)",
+    "keepOrDismiss": "Behold eller avvis (i gjennomgangen)"
   },
   "session": {
     "idle": "Er du der fortsatt?",

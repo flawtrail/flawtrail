@@ -1,7 +1,7 @@
 import { createHash, X509Certificate } from "node:crypto";
-import { createGunzip } from "node:zlib";
+import { createGunzip, deflateRawSync, inflateRawSync } from "node:zlib";
 import { instantOf, noCounts, type AssetList, type CertificateReport, type IntakeCounts, type IntakeResult } from "@flawtrail/core/inventory";
-import { FILE_LIMITS, FileError, PackedAssets, readInventoryFile, type FileNote, type FileProblem, type FileRead, type InventoryFormat, type ReadOptions } from "@flawtrail/core/inventory/formats";
+import { FILE_LIMITS, FileError, PackedAssets, readInventoryFile, type FileNote, type FileProblem, type FileRead, type InventoryFormat, type ReadOptions, type Squeeze } from "@flawtrail/core/inventory/formats";
 import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db, Row } from "../client";
 import { json } from "../query";
@@ -25,6 +25,9 @@ const PROBLEM_ROWS = 100;
 const LINES = 20;
 const DAY_MS = 86_400_000;
 const STOPPED = "It stopped halfway. What was already read stays. Import the file again to go on.";
+
+/** Quick rather than small: a worker has 1 GB for everything. */
+const squeeze: Squeeze = { pack: (block) => deflateRawSync(block, { level: 1 }), unpack: (packed) => inflateRawSync(packed) };
 
 /** The parts of a file, unpacked when it was packed with gzip. The browser does that to get a large one through quickly. */
 async function* parts(file: Buffer): AsyncGenerator<Uint8Array> {
@@ -210,7 +213,7 @@ async function importFile(db: Db, job: Row<"Job">, p: ImportJob, mayStill: () =>
   if (p.tokenId && !(await mayStill())) return text("The API key or app it came with may no longer add to this inventory. Nothing was read.");
   let read: FileRead<AssetList>;
   try {
-    read = await readUpload(db, await readAssetFile(file.path), { format: p.format, scanned: p.scanned, into: new PackedAssets() });
+    read = await readUpload(db, await readAssetFile(file.path), { format: p.format, scanned: p.scanned, into: new PackedAssets(squeeze) });
   } catch (e) {
     if (e instanceof FileError) return stop({ file: e.why, values: e.values }, "The file can't be read.");
     throw e;

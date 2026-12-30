@@ -186,6 +186,9 @@ describe.skipIf(!hasDb)("the asset inventory with an API key", () => {
       const known = await read(key, "10.42.16.24");
       expect(known).toMatchObject({ value: "10.42.16.24", customer: { key: "ASTER" }, services: [{ port: 443, name: "https", source: "Recon" }] });
       expect((await search(key, { q: "10.42.16.24" })).assets).toMatchObject([{ id: known.id, value: "10.42.16.24" }]);
+      // The filters that people write work here too.
+      expect((await search(key, { q: "port:443 service:https" })).assets).toMatchObject([{ id: known.id }]);
+      expect((await search(key, { q: "-port:443" })).assets.map((a) => a.id)).not.toContain(known.id);
       expect(await agentAssetById(await key.as(), known.id)).toMatchObject({ id: known.id });
     });
 

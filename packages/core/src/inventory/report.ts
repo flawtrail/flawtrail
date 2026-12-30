@@ -10,7 +10,7 @@ export const INVENTORY_FORMAT = "flawtrail.inventory/1";
 export const INVENTORY_LIMITS = {
   /** Assets in one call. A file can have more: it is read in parts. */
   assets: 1000,
-  fileAssets: 200_000,
+  fileAssets: 500_000,
   services: 70_000,
   names: 200,
   endpoints: 500,

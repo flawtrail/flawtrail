@@ -32,8 +32,48 @@ network of its own.
 or *Unknown*. A private address is exposed too when something publishes it, such as a gateway
 or a VPN, and then its page says through what.
 
-The search takes an address, a name, or a whole network such as `10.42.16.0/24`. **Save view** keeps
+## Find what you look for
+
+Write an address, the beginning of one, a whole network such as `10.42.16.0/24`, or a part of a name. Press
+`/` to go to the search.
+
+**Add filter** has the rest: ports, services, software, operating system, provider, region, findings, sources, your own
+fields and dates. Every choice says how many assets there are, and *is not* finds those without it. **Save view** keeps
 the filters you have chosen, for yourself or for everybody who sees this inventory.
+
+You can write filters in the search as well. It suggests them while you do:
+
+| Write | To find |
+|---|---|
+| `port:443` | Assets with port 443 open. `port:8000-8999` is a range, `port:161/udp` is UDP, and `port:none` has nothing open |
+| `service:ssh`, `software:nginx` | What runs on them. `software:"OpenSSH 9*"` has a version |
+| `os:debian`, `hostname:web*` | The operating system, or the hostname |
+| `exposure:exposed` | From where it can be reached: `exposed`, `restricted`, `internal` or `unknown` |
+| `tag:PCI` | Assets with this tag. `tag:PCI,Office` has both |
+| `owner:platform`, `system:portal`, `environment:Production` | Who answers for it, and what it belongs to. `owner:none` has nobody |
+| `provider:aws`, `region:eu-north-1`, `country:NO`, `asn:64500` | Where it is hosted |
+| `finding:open`, `finding:critical` | Assets with a finding that isn't fixed. `finding:any` has the fixed ones too |
+| `source:nmap` | What a source has reported |
+| `seen:7d`, `new:2w`, `changed:1m` | Seen, first seen or changed in the last days (`d`), weeks (`w`), months (`m`) or years (`y`) |
+| `expires:30d` | Assets with a certificate that runs out within 30 days, or already has |
+| `state:archived`, `state:any` | What is in the archive, or everything |
+| `rack:B12` | A field of your own, by its key |
+
+- A comma means *or*: `port:80,443`. Only between tags it means *and*.
+- `-` in front means *not*: `-tag:PCI`, `-software:nginx`. `-seen:30d` hasn't been seen for 30 days.
+- `*` stands for anything, and quotation marks keep words together: `tag:"PCI DSS"`.
+- Filters after each other all have to fit. Port, service and software then mean one and the same service:
+  `port:8443 software:nginx` is nginx on 8443, not nginx somewhere on that host.
+
+You only find what you may see. A filter on a finding, an owner or a source that you may not see finds nothing.
+
+## Change many at once
+
+Tick **Select all on this page** and then **Select all** for everything the filters find. Change the tags of all of
+them, or archive or restore them. You see how many change before anything does.
+
+More than 2,000 are changed in the background by the [worker](OPERATIONS.md). The page says how far it is. You can leave
+it, and **Stop** keeps what is changed so far.
 
 ## Where a value comes from
 

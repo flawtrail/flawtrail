@@ -88,7 +88,7 @@ that line names no target, give it with `--target`.
 | `add_evidence` | `flawtrail evidence add <finding> request.txt order.png --caption "…"` |
 | `import_scan` | `flawtrail import scan.jsonl` |
 | `report_to_inbox`, `list_my_reports` | `flawtrail inbox add report.md --hint "…"`, `flawtrail inbox` |
-| `search_assets`, `get_asset` | `flawtrail inventory search 10.42.16.0/24`, `flawtrail inventory show 10.42.16.24` |
+| `search_assets`, `get_asset` | `flawtrail inventory search 10.42.16.0/24` or `"port:443 software:nginx"`, `flawtrail inventory show 10.42.16.24` |
 | `import_inventory_scan` | `flawtrail inventory import scan.xml`, with `--preview` first |
 
 A finding in triage has no F-number yet: use the id that `new` prints. Then link what you ran to it:

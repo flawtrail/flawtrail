@@ -12,7 +12,7 @@ const words = (max: number, what: string) => z.string().trim().min(1).max(max).o
 
 export const agentAssetsQuery = z.object({
   customer,
-  q: words(200, "An IP address, a network such as 10.42.16.0/24, the beginning of an address, or a part of a name. An address also finds the networks it is in."),
+  q: words(500, 'An IP address, the beginning of one, a network such as 10.42.16.0/24, or a part of a name. An address also finds the networks it is in. Filters can be written too, and all have to fit: port:443 software:nginx -tag:PCI seen:7d. There are port, service, software, os, hostname, exposure, tag, owner, environment, system, provider, region, country, asn, finding (open, critical, any), source, state, seen, new, changed, expires, and the organisation\'s own fields by key. A comma is or, - in front is not, * is anything, none has no value, and "quotation marks" keep words together.'),
   kind: z.enum(["hosts", "networks", "domains", "applications"]).optional().describe("Only these. Hosts are IP addresses, hosts and devices."),
   network: words(120, "Only what is in the internal network with this name."),
   net: words(60, "Only what is in this range: 10.42.16.0/24."),
@@ -20,7 +20,7 @@ export const agentAssetsQuery = z.object({
   port: z.string().regex(port, "Write a port as 443 or 161/udp").optional().describe("Has this port open: 443, or 161/udp."),
   exposure: z.enum(EXPOSURES).optional().describe("From where it can be reached. exposed: from the internet. unknown: nobody has said."),
   owner: words(200, "Who answers for it: user:<id>, group:<id>, name:<text>, or none for those without anybody."),
-  tag: words(500, "Has this tag. Several, separated by commas: all of them."),
+  tag: words(500, "Has this tag. Several, separated by commas: all of them. A comma in a tag is written %2C."),
   environment: words(200, "Production, Staging, or none."),
   provider: words(80, "Who hosts it, such as aws, or none."),
   region: words(80, "Where it is hosted, such as eu-north-1."),

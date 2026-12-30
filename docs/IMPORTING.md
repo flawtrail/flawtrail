@@ -160,7 +160,7 @@ and one of the two can fail without stopping the other. An administrator decides
 under **Settings → Asset inventory** whether this is offered, and whether it is
 ticked from the start. A key for engagements can't do it.
 
-A file can be 256 MB, and 45 MB when it is packed, which the page does by itself.
-It can have 200,000 assets. Flawtrail keeps it encrypted until it is imported,
+A file can be 512 MB, and 45 MB when it is packed, which the page does by itself.
+It can have 500,000 assets. Flawtrail keeps it encrypted until it is imported,
 and deletes it afterwards, also when something goes wrong. A file that nobody
 imported is deleted after a day.

@@ -156,7 +156,12 @@
     "larger": "Make the mark larger",
     "wholePicture": "Fit to screen",
     "actualSize": "Actual size",
-    "title": "Keyboard shortcuts"
+    "title": "Keyboard shortcuts",
+    "inventory": "Go to the asset inventory",
+    "searchAssets": "Search the list",
+    "tick": "Tick (in the review)",
+    "acceptChange": "Accept (in the review)",
+    "keepOrDismiss": "Keep or dismiss (in the review)"
   },
   "session": {
     "idle": "Are you still there?",

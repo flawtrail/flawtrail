@@ -9,8 +9,8 @@ There are three ways in:
 
 | How | For | At most |
 |---|---|---|
-| **Asset inventory → Add → Import a file** | People. You see what the file would do before anything is written | 256 MB for a file |
-| `POST /api/v1/inventory/import` | A file from a script or a CI job | 45 MB as it is sent, 256 MB unpacked |
+| **Asset inventory → Add → Import a file** | People. You see what the file would do before anything is written | 512 MB for a file |
+| `POST /api/v1/inventory/import` | A file from a script or a CI job | 45 MB as it is sent, 512 MB unpacked |
 | `POST /api/v1/inventory/assets` | A script or an agent that has the assets at hand | 1,000 assets in one request |
 
 The two addresses need an API key with the permission *Add to the asset
@@ -214,8 +214,8 @@ would win over everything after it.
 | What | At most |
 |---|---|
 | A file as it is sent | 45 MB. It can be packed with gzip, and the page does that by itself |
-| A file when it is unpacked | 256 MB |
-| Assets in a file | 200,000. The rest is left out, and the answer says so |
+| A file when it is unpacked | 512 MB |
+| Assets in a file | 500,000. The rest is left out, and the answer says so |
 | Assets in one request to `/assets` | 1,000 |
 | One asset | 16 MB, 70,000 services and 200 names |
 | What is kept of a `record` | 256 KB, unless the settings say otherwise |

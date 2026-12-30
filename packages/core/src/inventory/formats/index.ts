@@ -8,7 +8,7 @@ import { either, jsonReader, masscanReader, naabuReader, zmapRow } from "./ports
 import { burpReader, httpxReader, nessusReader, nucleiReader, sarifReader, zapReader } from "./sites";
 import { FILE_LIMITS, FileError, Found, type FileRead, type InventoryFormat, type ReadOptions, type Reader } from "./types";
 
-export { PackedAssets } from "./packed";
+export { PackedAssets, type Squeeze } from "./packed";
 export { FILE_LIMITS, FORMAT_META, FileError, INVENTORY_FORMATS, isInventoryFormat, type FileNote, type FileProblem, type FileRead, type InventoryFormat, type NoteKind, type ReadOptions } from "./types";
 
 const READERS: Record<InventoryFormat, (found: Found, o: ReadOptions) => Reader> = {

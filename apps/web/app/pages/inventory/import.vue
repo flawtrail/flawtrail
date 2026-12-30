@@ -89,7 +89,7 @@ const finished = computed(() => files.value.length > 0 && files.value.every((f) 
       >
         <Icon name="file-up" :size="22" class="text-faint" />
         <span class="text-sm font-medium text-ink">{{ $t(files.length ? "inventory.import.dropMore" : "inventory.import.drop") }}</span>
-        <span class="max-w-[38rem] text-xs text-muted">{{ $t("inventory.import.takes", { formats: names, max: "256 MB" }) }}</span>
+        <span class="max-w-[38rem] text-xs text-muted">{{ $t("inventory.import.takes", { formats: names, max: "512 MB" }) }}</span>
         <input ref="input" type="file" multiple class="sr-only" :accept="accept" @change="choose(($event.target as HTMLInputElement).files)" />
       </label>
 

@@ -464,12 +464,15 @@ export async function agentNetworks(agent: SessionUser, q: z.infer<typeof agentN
     if (spaces.length > 1) agentError(400, `network: say which one: ${spaces.map((s) => s.name).join(", ")}.`);
     return { customer: shown(whose), network: spaces[0]?.name ?? null, net: range.text, networks: spaces[0] ? (await childrenOf(agent, whose.id, spaces[0].id, range)).map(netFor) : [] };
   }
-  const { spaces, public: pub, domains, counts } = await overviewOf(agent, whose.id);
+  const { spaces, public: pub, domains, moreDomains, counts } = await overviewOf(agent, whose.id);
+  /** Of very many only the first are here. How many aren't is said: search_assets finds those. */
+  const left = (n: number) => (n ? { more: n } : {});
   return {
     customer: shown(whose),
-    internal: spaces.map((s) => ({ network: s.name, addresses: s.count, networks: s.nets.map(netFor) })),
-    public: { addresses: pub.count, networks: pub.nets.map(netFor), hosted: pub.hosted.map((h) => ({ provider: h.provider, region: h.region, addresses: h.count })) },
+    internal: spaces.map((s) => ({ network: s.name, addresses: s.count, networks: s.nets.map(netFor), ...left(s.more) })),
+    public: { addresses: pub.count, networks: pub.nets.map(netFor), hosted: pub.hosted.map((h) => ({ provider: h.provider, region: h.region, addresses: h.count })), ...left(pub.more) },
     domains: domains.map((d) => ({ domain: d.domain, names: d.count, assetId: d.id })),
+    ...(moreDomains && { moreDomains }),
     counts,
   };
 }

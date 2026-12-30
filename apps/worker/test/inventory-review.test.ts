@@ -375,4 +375,29 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("reviewing what sources suggest"
     expect((await asset(PORTAL)).hostname).toBe("web-01");
     expect((await open()).map((p) => p.what)).toEqual(["10.42.20.8"]);
   });
+
+  it("says no to many at once, and why it can't to some", async () => {
+    await give(nmap, [{ type: "ip", value: PORTAL, hostname: "portal-01", observedAt: at(1) }]);
+    await give(agent, [...Array.from({ length: 40 }, (_, i): AssetReport => ({ type: "ip", value: `10.42.20.${1 + i}`, observedAt: at(2) })), { type: "ip", value: PORTAL, hostname: "web-01", observedAt: at(3) }]);
+    const all = await open();
+    const named = (what: string) => there(all.find((p) => p.what === what));
+    const is = await standings(db, all);
+    // One that somebody else answered, one that changed, one that is there by now, and a name that nobody disputes any more.
+    await decide(db, named("10.42.20.1"), { do: "dismiss" }, by);
+    await give(nmap, [{ type: "ip", value: "10.42.20.3", observedAt: at(2) }, { type: "ip", value: PORTAL, hostname: "web-01", observedAt: at(4) }]);
+    const out = await decideAll(db, [...all.map((p) => ({ id: p.id, mark: p.what === "10.42.20.2" ? "another" : is.get(p.id)!.mark })), { id: "nothing" }], { do: "dismiss" }, by);
+    const said = (what: string) => out.find((o) => o.id === named(what).id);
+    expect(out).toHaveLength(all.length + 1);
+    expect(said("10.42.20.1")).toMatchObject({ error: "decided" });
+    expect(said("10.42.20.2")).toMatchObject({ error: "changed" });
+    expect(said("10.42.20.3")).toMatchObject({ error: "changed" });
+    expect(said("hostname")).toMatchObject({ state: "outdated", assetId: (await asset(PORTAL)).id });
+    expect(out.at(-1)).toMatchObject({ error: "gone" });
+    expect(out.filter((o) => "state" in o && o.state === "dismissed")).toHaveLength(37);
+    expect(await count(db.InventoryAsset)).toBe(2);
+    expect((await open()).map((p) => p.what).sort()).toEqual(["10.42.20.2", "10.42.20.3"]);
+    // The same again isn't asked again.
+    await give(agent, [{ type: "ip", value: "10.42.20.9", observedAt: at(4) }]);
+    expect((await open()).map((p) => p.what).sort()).toEqual(["10.42.20.2", "10.42.20.3"]);
+  });
 });

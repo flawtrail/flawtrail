@@ -15,7 +15,7 @@ import { SettingsError } from "./settings";
 const filled = sql`value NOT IN ('null'::jsonb, '""'::jsonb, '[]'::jsonb)`;
 /** How many assets have a value for each of these fields. */
 export async function fieldUse(db: Db, keys: readonly string[]): Promise<Map<string, number>> {
-  const rows = await db.rows(sql`SELECT field, count(DISTINCT "assetId")::int AS n FROM "InventoryFact" WHERE field = ANY(${[...keys]}::text[]) AND ${filled} GROUP BY 1`, { field: "text", n: "int" });
+  const rows = await db.rows(sql`SELECT field, count(*)::int AS n FROM (SELECT DISTINCT field, "assetId" FROM "InventoryFact" WHERE field = ANY(${[...keys]}::text[]) AND ${filled}) x GROUP BY 1`, { field: "text", n: "int" });
   return new Map(rows.map((r) => [r.field, r.n]));
 }
 

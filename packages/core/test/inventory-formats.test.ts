@@ -258,6 +258,25 @@ describe("CSV", () => {
     expect(Array.from({ length: packed.length }, (_, i) => packed.at(i))).toEqual(plain.assets);
     expect([packed.at(-1), packed.at(packed.length), packed.at(-9)]).toEqual([assets.at(-1), undefined, undefined]);
   });
+  it("makes the assets of a large file smaller, and gives each of them back wherever one looks", () => {
+    // Instead of a real one: puts each block away, and gives back the number to ask for it with.
+    const away: Uint8Array[] = [];
+    let unpacked = 0;
+    const packed = new PackedAssets({
+      pack: (block) => new Uint8Array([away.push(block.slice()) - 1]),
+      unpack: ([n]) => (unpacked++, away[n!]!),
+    });
+    // The first is larger than a block, and one in the middle too.
+    const asset = (i: number) => ({ type: "ip", value: `10.42.${i >> 8}.${i & 255}`, note: "Portal ".repeat(i === 0 || i === 9000 ? 200_000 : 50), scanned: { tcp: i % 2 ? "1-1024" : "443" } });
+    for (let i = 0; i < 12_000; i++) packed.push(asset(i));
+    expect(packed.length).toBe(12_000);
+    for (const i of [0, 1, 8999, 9000, 9001, 11_999, 3, 0]) expect(packed.at(i)).toEqual(asset(i));
+    expect(away.length).toBeGreaterThan(3);
+    // Whoever goes through all of it unpacks each part once.
+    unpacked = 0;
+    for (let i = 0; i < packed.length; i += 7) packed.at(i);
+    expect(unpacked).toBeLessThanOrEqual(away.length);
+  });
   it("keeps the same address in two networks apart", async () => {
     const r = await read("ip,network,hostname,port\n10.42.8.1,Oslo,oslo-01,22\n10.42.8.1,Bergen,bergen-01,443\n10.42.8.1,oslo,,80\n");
     expect(assets(r).map((a) => [a.network, a.hostname, a.services?.map((s) => s.port)])).toEqual([["oslo", "oslo-01", [22, 80]], ["Bergen", "bergen-01", [443]]]);

@@ -9,7 +9,7 @@ import { registeredDomain } from "@flawtrail/core/inventory/domains";
 import type { Db, Row } from "../client";
 import { newId } from "../ids";
 import { and } from "@prisma/orm-postgres/orm-client";
-import { sql } from "../sql";
+import { asIs, sql } from "../sql";
 import { assetKeyOf, contactRows, finderFor } from "./finder";
 import { tidyHistory } from "./history";
 import { assetFields, byHand, inventoryPolicy, reachesCustomer, withRules, type Source } from "./policy";
@@ -138,6 +138,7 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
     const round = (rounds[before?.n ?? 0] ??= { domains: [], others: [] });
     (read.type === "domain" ? round.domains : round.others).push(at);
   }
+  nth.clear();
   counts.rejected = results.length;
   const made = new Set<string>();
   const would: Would[] = [];
@@ -1119,8 +1120,8 @@ class Chunk {
     if (about.length) await domainsFollow(db, about);
     if (this.known.policy.tags.inherit) {
       const inside = news.filter((n) => n.row.ipKey).map((n) => n.row.id);
-      if (inside.length) await inheritTags(db, sql`a.id = ANY(${inside}::text[])`);
-      for (const n of touched) if (n.row.type === "network" && (n.row.tags.length || !n.isNew)) await inheritTags(db, sql`a."spaceId" = ${n.row.spaceId} AND a."ipKey" >= ${n.row.ipKey} AND a."ipLast" <= ${n.row.ipLast}`);
+      if (inside.length) await inheritTags(db, { spaces: [...new Set(news.map((n) => n.row.spaceId))], ids: inside });
+      for (const n of touched) if (n.row.type === "network" && (n.row.tags.length || !n.isNew)) await inheritTags(db, { spaces: [n.row.spaceId], range: n.row });
     }
     await tidyHistory(db, touched.filter((t) => !t.isNew).map((t) => t.row.id), this.known.policy);
   }
@@ -1156,17 +1157,32 @@ export function exposureNow(asset: Pick<Asset, "type" | "ipKey">, seen: readonly
   return [...services].some((s) => s.state === "open") ? { level: "exposed" as const, via: "" } : is;
 }
 
-/** What stands on the networks around it. `these` names the assets as `a`. */
-export async function inheritTags(db: Db, these: ReturnType<typeof sql>): Promise<void> {
+/** Which addresses and networks: these, or those in a range, or all that is in these internal networks. */
+export interface Tagging {
+  spaces: readonly string[];
+  ids?: readonly string[];
+  range?: { ipKey: string | null; ipLast: string | null };
+}
+/** What stands on the networks around them. It goes out from the networks that have tags: there are few of those, and up to hundreds of thousands of addresses. */
+export async function inheritTags(db: Db, { spaces, ids, range }: Tagging): Promise<void> {
+  // Keys are 0-9 and a-f, so all of them come before a g, however the database sorts.
+  const [from, to] = [range?.ipKey ?? "", range?.ipLast ?? "g"];
+  const inRange = sql`a."spaceId" = ANY(${[...spaces]}::text[]) AND a.type IN ('ip', 'network') AND a."ipKey" >= ${from} AND a."ipKey" <= ${to} AND a."ipLast" <= ${to}`;
+  // OFFSET 0: once for each network, by the index on addresses. The planner would rather compare each address with each network.
+  const inside = ids
+    ? sql`JOIN these a ON a."spaceId" = n."spaceId" AND a."ipKey" >= n."ipKey" AND a."ipLast" <= n."ipLast"`
+    : sql`CROSS JOIN LATERAL (SELECT a.id FROM "InventoryAsset" a WHERE a."spaceId" = n."spaceId" AND a.type IN ('ip', 'network') AND a."ipKey" >= greatest(n."ipKey", ${from}) AND a."ipKey" <= least(n."ipLast", ${to}) AND a."ipLast" <= n."ipLast" OFFSET 0) a`;
   await db.run(sql`
-    UPDATE "InventoryAsset" t SET "inheritedTags" = x.tags FROM (
-      SELECT a.id, COALESCE((
-        SELECT array_agg(DISTINCT tag ORDER BY tag) FROM "InventoryAsset" n, unnest(n.tags) AS tag
-        WHERE n."spaceId" = a."spaceId" AND n.type = 'network' AND n.state = 'active' AND n."mergedIntoId" IS NULL AND cardinality(n.tags) > 0
-          AND n."ipKey" <= a."ipKey" AND n."ipLast" >= a."ipLast" AND n.id <> a.id AND length(n."ipKey") = length(a."ipKey")
-      ), '{}') AS tags
-      FROM "InventoryAsset" a WHERE a."ipKey" IS NOT NULL AND ${these}
-    ) x WHERE t.id = x.id AND t."inheritedTags" <> x.tags`);
+    WITH tagged AS MATERIALIZED (
+      SELECT id, "spaceId", "ipKey", "ipLast", tags FROM "InventoryAsset"
+      WHERE "spaceId" = ANY(${[...spaces]}::text[]) AND type = 'network' AND state = 'active' AND "mergedIntoId" IS NULL AND cardinality(tags) > 0
+    ), these AS ${asIs(ids ? "MATERIALIZED" : "NOT MATERIALIZED")} (
+      SELECT a.id, a."spaceId", a."ipKey", a."ipLast", a."inheritedTags" FROM "InventoryAsset" a WHERE ${ids ? sql`a.id = ANY(${[...ids]}::text[]) AND a."ipKey" IS NOT NULL` : inRange}
+    ), wanted AS (
+      SELECT a.id, array_agg(DISTINCT tag ORDER BY tag) AS tags FROM tagged n ${inside} CROSS JOIN unnest(n.tags) AS tag WHERE a.id <> n.id GROUP BY a.id
+    )
+    UPDATE "InventoryAsset" t SET "inheritedTags" = x.tags
+    FROM (SELECT a.id, COALESCE(w.tags, '{}') AS tags FROM these a LEFT JOIN wanted w ON w.id = a.id WHERE a."inheritedTags" <> COALESCE(w.tags, '{}')) x WHERE t.id = x.id`);
 }
 
 export type { AssetField };

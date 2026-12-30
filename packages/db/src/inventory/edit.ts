@@ -74,7 +74,7 @@ export async function resettle(tx: Db, assetIds: readonly string[], by: By): Pro
   }
   await writeChanges(tx, changes);
   await domainsFollow(tx, ids);
-  if (policy.tags.inherit) for (const a of assets) if (a.type === "network" && changes.some((x) => x.assetId === a.id && x.kind === "tag")) await inheritTags(tx, sql`a."spaceId" = ${a.spaceId} AND a."ipKey" >= ${a.ipKey} AND a."ipLast" <= ${a.ipLast}`);
+  if (policy.tags.inherit) for (const a of assets) if (a.type === "network" && changes.some((x) => x.assetId === a.id && x.kind === "tag")) await inheritTags(tx, { spaces: [a.spaceId], range: a });
   await tidyHistory(tx, [...new Set(changes.map((x) => x.assetId as string))], policy);
 }
 const whoOf = (c: Row<"InventoryContact">): Who => (c.userId ? { user: c.userId } : c.groupId ? { group: c.groupId } : { name: c.name });
@@ -136,7 +136,7 @@ export async function setState(tx: Db, assets: readonly Pick<Row<"InventoryAsset
 export async function networksCount(tx: Db, ids: readonly string[]): Promise<void> {
   const networks = await tx.InventoryAsset.where((a) => and(a.id.in([...ids]), a.type.eq("network"))).select("customerId", "spaceId", "ipKey", "ipLast").all();
   if (!networks.length || !(await inventoryPolicy(tx, networks[0]!.customerId)).tags.inherit) return;
-  for (const n of networks) await inheritTags(tx, sql`a."spaceId" = ${n.spaceId} AND a."ipKey" >= ${n.ipKey} AND a."ipLast" <= ${n.ipLast}`);
+  for (const n of networks) await inheritTags(tx, { spaces: [n.spaceId], range: n });
 }
 
 /** These and all that became part of them, however long ago. */

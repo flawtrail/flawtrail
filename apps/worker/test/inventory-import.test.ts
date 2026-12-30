@@ -66,7 +66,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("files into the asset inventory"
     const plain = many(3);
     expect(await contentHash(gzipSync(plain))).toBe(await contentHash(plain));
     expect((await readUpload(db, gzipSync(plain), {})).assets).toHaveLength(3);
-    await expect(contentHash(gzipSync(Buffer.alloc(257 * 1024 * 1024)))).rejects.toMatchObject({ why: "tooLarge" });
+    // Many small packages after each other are one file too.
+    const part = gzipSync(Buffer.alloc(1024 * 1024));
+    await expect(contentHash(Buffer.concat(Array.from({ length: 513 }, () => part)))).rejects.toMatchObject({ why: "tooLarge" });
     await expect(readUpload(db, gzipSync(plain).subarray(0, 100), {})).rejects.toMatchObject({ why: "broken" });
   });
 

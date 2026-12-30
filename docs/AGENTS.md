@@ -453,7 +453,7 @@ Either way in, it has these tools:
 | `add_lead`, `list_leads`, `update_lead` | [Leads](#leads): what is worth a look and isn't a finding yet |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `list_inventories` | Whose asset inventory it can work in. This and the next five need [permissions of their own](#when-it-works-in-the-asset-inventory) |
-| `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so |
+| `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so. `q` takes [the same filters as the search in the app](INVENTORY.md#find-what-you-look-for), such as `port:443 software:nginx -tag:PCI` |
 | `report_assets` | Adds assets it found, or what is new about known ones |
 | `import_inventory_scan` | Sends a scanner's file with hosts and services, such as Nmap's XML |
 | `add_asset_screenshot` | Adds a screenshot to an asset |

@@ -296,4 +296,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("merging and separating assets",
     expect(await count(db.InventoryMerge)).toBe(1);
     expect(await count(db.InventoryAsset.where((x) => x.mergedIntoId.isNull()))).toBe(1);
   });
+
+  it("knows who has spoken about an asset, also after it became one and two again", async () => {
+    await give(nmap, [{ type: "ip", value: "10.42.16.24", services: [{ port: 443 }] }]);
+    await give(cmdb, [{ type: "ip", value: "10.42.16.24", os: "Debian", externalId: "CI-1" } as AssetReport, { type: "ip", value: "10.42.16.99", os: "Ubuntu", externalId: "CI-2" } as AssetReport]);
+    const from = async (key: string) => (await asset(key)).sources.toSorted();
+    expect(await from("10.42.16.24")).toEqual([nmap.id, cmdb.id].sort());
+    expect(await from("10.42.16.99")).toEqual([cmdb.id]);
+    const [one, other] = [await asset("10.42.16.24"), await asset("10.42.16.99")];
+    const { mergeId } = await mergeAssets(db, other.id, one.id, by);
+    expect(await from("10.42.16.99")).toEqual([nmap.id, cmdb.id].sort());
+    await undoMerge(db, mergeId, by);
+    expect(await from("10.42.16.99")).toEqual([cmdb.id]);
+    expect(await from("10.42.16.24")).toEqual([nmap.id, cmdb.id].sort());
+    const port = there(await db.InventoryService.where({ assetId: one.id, port: 443 }).first());
+    const { assetId } = await separate(db, one.id, { services: [port.id], names: [], externals: [] }, { type: "ip", value: "10.42.20.7" }, by);
+    expect((await asset("10.42.20.7")).id).toBe(assetId);
+    expect(await from("10.42.20.7")).toContain(nmap.id);
+  });
 });

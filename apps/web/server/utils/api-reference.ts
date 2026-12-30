@@ -712,7 +712,7 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     method: "get",
     path: "/api/v1/inventory/networks",
     summary: "List networks and domains",
-    description: "How the inventory of one customer is divided: internal networks, public addresses by provider, and registered domains, with how many addresses each has. With net it lists what is directly in that range.",
+    description: "How the inventory of one customer is divided: internal networks, public addresses by provider, and registered domains, with how many addresses each has. With net it lists what is directly in that range. Of very many only the first are listed: more and moreDomains say how many are left out.",
     needs: "inventory_read",
     params: queryOf(agentNetworksQuery),
     body: null,
