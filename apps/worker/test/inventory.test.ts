@@ -6,7 +6,7 @@ import { testDatabase } from "./database";
 
 // How reports from everywhere come together in the asset inventory, against a real PostgreSQL in a database of its own.
 
-await testDatabase("_inventory_test");
+await testDatabase("_inv_intake_test");
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const trusted: Partial<SourceRules> = { customers: ["*"], creates: "auto", sees: "auto", exposure: "auto", tags: "auto", others: "auto" };
@@ -51,6 +51,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the inventory's intake", () => 
       { port: 443, transport: "tcp", product: "" },
       { port: 443, transport: "udp", product: "" },
     ]);
+
+    // All of it was found together, so that is one line for each.
+    const made = await db.InventoryChange.where({ assetId: a.id }).all();
+    expect(made.map((c) => [c.kind, c.after])).toEqual([["created", expect.objectContaining({ name: "10.42.16.24", ports: ["22/tcp", "443/tcp", "443/udp"], more: 0 })]]);
+    expect(await count(db.InventoryChange)).toBe(2);
+    await give(nmap, [{ type: "ip", value: "10.42.16.25", observedAt: at(2), services: Array.from({ length: 14 }, (_, i) => ({ port: 8000 + i })) }]);
+    expect((await db.InventoryChange.where({ assetId: (await asset("10.42.16.25")).id }).all()).map((c) => c.after)).toEqual([expect.objectContaining({ ports: Array.from({ length: 10 }, (_, i) => `${8000 + i}/tcp`), more: 4 })]);
 
     const before = [await count(db.InventoryChange), await count(db.InventoryObservation), await count(db.InventoryFact)];
     const second = await give(nmap, report);

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { inspect } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
-import { closeDb, count, db, holds, sql, there } from "@flawtrail/db";
+import { bothMatch, closeDb, count, db, holds, inRanges, matches, sql, there, type Condition, type On } from "@flawtrail/db";
 
 // What everything that asks the database something counts on (packages/db/src: client.ts, query.ts and sql.ts).
 const hasDb = !!process.env.TEST_DATABASE_URL;
@@ -66,5 +66,32 @@ describe.skipIf(!hasDb)("the database", () => {
     const at = new Date("2027-07-01T10:00:00.000Z");
     const { id } = there(await db.Job.create({ type: TYPE, payload: {}, runAfter: at }));
     expect(await db.rows(sql`SELECT id FROM "Job" WHERE type = ${TYPE} AND "runAfter" = ANY(${[at]}::timestamp[])`, { id: "text" })).toEqual([{ id }]);
+  });
+
+  it("finds what somebody typed, with * for anything and nothing else for more than it says", async () => {
+    const found = async (rule: (j: On<"Job">) => Condition) => (await db.Job.where({ type: TYPE }).where((j) => j.lockedBy.isNotNull()).where(rule).select("error").all()).map((j) => j.error).sort();
+    for (const error of ["nginx", "Nginx plus", "50% off", "50 off", "a_b", "axb", "a\\b"]) await db.Job.create({ type: TYPE, payload: {}, error, lockedBy: "1.28" });
+    expect(await found((j) => matches(j.error, "NGINX"))).toEqual(["nginx"]);
+    expect(await found((j) => matches(j.error, "nginx*"))).toEqual(["Nginx plus", "nginx"]);
+    expect(await found((j) => matches(j.error, "plus", { part: true }))).toEqual(["Nginx plus"]);
+    expect(await found((j) => matches(j.error, "50%*"))).toEqual(["50% off"]);
+    expect(await found((j) => matches(j.error, "a_b"))).toEqual(["a_b"]);
+    expect(await found((j) => matches(j.error, "a\\*"))).toEqual(["a\\b"]);
+    // Two columns read as one: a word is in one of them, and more than a word goes over both.
+    expect(await found((j) => bothMatch(j.error, j.lockedBy, "1.28"))).toHaveLength(7);
+    expect(await found((j) => bothMatch(j.error, j.lockedBy, "nginx 1.2"))).toEqual(["nginx"]);
+    expect(await found((j) => bothMatch(j.error, j.lockedBy, "nginx*1.28"))).toEqual(["Nginx plus", "nginx"]);
+    expect(await found((j) => bothMatch(j.error, j.lockedBy, "50% off"))).toEqual(["50% off"]);
+  });
+
+  it("finds what lies in one of many ranges, a character at a time", async () => {
+    // Lower case and capitals, and what a language would sort elsewhere.
+    for (const [first, last] of [["b", "c"], ["B", "C"], ["d", "z"], ["e", "f"], ["a", "a"]] as const) await db.Job.create({ type: TYPE, payload: {}, createdById: `${TYPE}${first}`, error: `${TYPE}${last}`, lockedBy: "range" });
+    const within = async (...ranges: [string, string][]) => (await db.Job.where({ type: TYPE, lockedBy: "range" }).where((j) => inRanges(j.createdById, j.error, ranges.map(([first, last]) => ({ first: TYPE + first, last: TYPE + last })))).select("createdById").all()).map((j) => j.createdById!.slice(TYPE.length)).sort();
+    expect(await within(["b", "c"])).toEqual(["b"]);
+    expect(await within(["A", "Z"], ["a", "a"], ["d", "g"])).toEqual(["B", "a", "e"]);
+    // One that goes on after the range isn't in it.
+    expect(await within(["d", "y"])).toEqual(["e"]);
+    expect(await within()).toEqual([]);
   });
 });
