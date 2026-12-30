@@ -5,7 +5,7 @@ import {
   type AssetField, type AssetList, type AssetRead, type AssetType, type CertificateReport, type ChangeKind, type FieldRead, type IntakeCounts, type IntakeResult, type Mode, type Policy, type ProposalKind, type ProposalReason,
   type RelationKind, type ServiceReport, type Who,
 } from "@flawtrail/core/inventory";
-import { registeredDomain } from "@flawtrail/core/inventory/domains";
+import { isCounted, registeredDomain } from "@flawtrail/core/inventory/domains";
 import type { Db, Row } from "../client";
 import { newId } from "../ids";
 import { and } from "@prisma/orm-postgres/orm-client";
@@ -912,7 +912,7 @@ class Chunk {
     const id = this.ids.get(`${pub.id} domain ${name}`);
     const above = registeredDomain(name);
     if (!id && !this.registered.has(above)) {
-      if (hostingOf(name) || INSIDE.test(name) || this.source.may.creates === "never" || (this.source.may.types.length && !this.source.may.types.includes("domain"))) return;
+      if (hostingOf(name) || isCounted(name, to.row.key) || INSIDE.test(name) || this.source.may.creates === "never" || (this.source.may.types.length && !this.source.may.types.includes("domain"))) return;
       this.propose("new", "incomplete", { what: above, suggested: { type: "domain", value: above, observedAt: w.exactAt }, current: { seenAs: name, on: to.row.key }, spaceId: pub.isNew ? undefined : pub.id, observedAt: w.observedAt, about: `${pub.key} domain ${above}` }, `Is ${above} a domain of this customer?`);
       // One question, however many addresses lead to it: only the first of them mentions it.
       const question = `question ${above}`;

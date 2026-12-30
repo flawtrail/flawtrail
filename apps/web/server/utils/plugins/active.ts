@@ -1,7 +1,6 @@
 import { hashOf, readPackage, type PluginPackage } from "@flawtrail/plugin-kit/package";
 import type { SettingValues } from "@flawtrail/plugin-kit";
 import { and, type CollectionRowOf, holds } from "@flawtrail/db";
-import { fromEnvironment, withEnvironment } from "./environment";
 
 // Installed plugins as the rest of the server uses them. The stored file is
 // checked against the hash someone approved every time it is read from the
@@ -20,8 +19,6 @@ export interface ActivePlugin {
   settings: SettingValues;
   /** Encrypted, by key. */
   secrets: Record<string, string>;
-  /** What stands in for a secret that nobody typed, from the server's environment. */
-  environment: Record<string, string>;
   /** The same of the settings that hold keys. */
   keys: Record<string, string>;
   package: OpenPlugin;
@@ -71,8 +68,7 @@ async function activate(row: Row): Promise<ActivePlugin | null> {
     await stopPlugin(row.id, fileProblem({ sha256: row.version.sha256, file }));
     return null;
   }
-  const env = fromEnvironment(pkg.manifest, row.version);
-  return { id: row.id, repository: row.version.repository, accountId: row.accountId, agentTools: row.agentTools, settings: withEnvironment(row.settings as SettingValues, env), secrets: row.secrets as Record<string, string>, environment: env.secrets, keys: row.keys as Record<string, string>, package: pkg };
+  return { id: row.id, repository: row.version.repository, accountId: row.accountId, agentTools: row.agentTools, settings: row.settings as SettingValues, secrets: row.secrets as Record<string, string>, keys: row.keys as Record<string, string>, package: pkg };
 }
 
 /** Plugins that are on. None while the master switch is off. */

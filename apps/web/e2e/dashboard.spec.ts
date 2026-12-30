@@ -1,6 +1,7 @@
 import type { APIRequestContext, Locator, Page, PlaywrightWorkerArgs } from "@playwright/test";
 import { layoutCookie, pluginWidget, WIDGET_IDS, type DashboardLayout, type WidgetId } from "@flawtrail/core";
 import { seedAdmin, storageFor } from "./env";
+import { expectUsable } from "./accessible";
 import { test, expect, expectNoHorizontalOverflow } from "./fixtures";
 import { apiAs } from "./helpers";
 import { installFile, pluginFile, remove, run } from "./plugin-helpers";
@@ -96,7 +97,7 @@ test.describe("arranging it", () => {
     await expect(grab).toBeFocused();
     await expect(page.getByRole("status").filter({ hasText: "Waiting for you: 2 of 2 in the wide column" })).toBeAttached();
     await page.keyboard.press("ArrowDown");
-    expect(await column(page, "side")).toEqual(["queue", "posture", "activity"]);
+    expect(await column(page, "side")).toEqual(["queue", "posture", "assetChanges", "activity"]);
     await expect(grab).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     expect(await column(page, "main")).toEqual(["queue", "engagements"]);
@@ -128,7 +129,7 @@ test.describe("arranging it", () => {
     const [px, py] = await middle(widget(page, "posture"));
     await page.mouse.move(px, py - 60, { steps: 6 });
     await page.mouse.up();
-    expect(await column(page, "side")).toEqual(["activity", "posture"]);
+    expect(await column(page, "side")).toEqual(["activity", "posture", "assetChanges"]);
   });
 
   test("Cancel forgets it, and the standard view comes back with one press", async ({ page }) => {
@@ -150,6 +151,35 @@ test.describe("arranging it", () => {
     await edit(page);
     for (const id of ids(standard).flat()) await press(page, id, "remove");
     await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
+  });
+
+  test("what changed in the asset inventory is there from the start, and its other widgets lead to its lists", async ({ page }) => {
+    await page.goto("/");
+    const changed = page.getByRole("region", { name: "Recently changed assets" });
+    const first = changed.getByRole("listitem").first().getByRole("link");
+    const { assetChanges } = (await home(api)).widgets as { assetChanges: { asset: { id: string; key: string } }[] };
+    await expect(first).toContainText(assetChanges[0]!.asset.key);
+    await expect(first).toHaveAttribute("href", `/inventory/${assetChanges[0]!.asset.id}?tab=history`);
+    // One asset is one line, however much happened to it.
+    expect(new Set(assetChanges.map((c) => c.asset.id)).size).toBe(assetChanges.length);
+
+    await edit(page);
+    await page.getByRole("button", { name: "Add widgets" }).click();
+    const group = page.getByRole("dialog", { name: "Add widgets" }).getByRole("region", { name: "Asset inventory" });
+    await expect(group.getByRole("button", { name: /^Recently changed assets.*Added$/ })).toBeDisabled();
+    // Answering suggestions is not for them.
+    await expect(group.getByRole("button", { name: /^Suggestions to review/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await add(page, "New assets", "Internet exposed", "Certificates expiring");
+    await done(page);
+    expect((await column(page, "side")).slice(-3)).toEqual(["newAssets", "exposed", "certificates"]);
+    for (const name of ["New assets", "Internet exposed", "Certificates expiring"]) await expect(page.getByRole("region", { name }).getByRole("link").first()).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectUsable(page, "the widgets of the asset inventory");
+    await page.getByRole("region", { name: "Internet exposed" }).getByRole("listitem").filter({ hasText: "Aster AS" }).getByRole("link").click();
+    await expect(page).toHaveURL(/\/inventory\?.*exposure=exposed/);
+    await expect(page.getByRole("heading", { level: 1, name: "Aster AS" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Exposure\s+is\s+Internet exposed/ })).toBeVisible();
   });
 
   test("a widget whose content is slow is filled in after Done", async ({ page }) => {
@@ -196,11 +226,12 @@ test("nobody gets a widget that isn't for them, by asking or by keeping it", asy
   test.skip(isMobile, "The server answers a phone the same.");
   const TEAM = ["queue", "agents", "inbox", "retests", "engagements", "weeks", "workload", "away"];
   const NUMBERS = ["posture", "due", "months", "fixes", "worst", "risks"];
+  const ASSETS = ["assetChanges", "newAssets", "exposed", "certificates", "assetReview"];
   const never: [string, APIRequestContext, string[]][] = [
-    ["owner", await apiAs(playwright, baseURL!, "owner"), [...TEAM, ...NUMBERS]],
-    ["consultant", await apiAs(playwright, baseURL!, "consultant"), ["inbox", "workload", "away", ...NUMBERS]],
-    ["customer", await signedIn(playwright, baseURL!, "kari.vik@fjellnett.example"), TEAM],
-    ["viewer", await signedIn(playwright, baseURL!, "ole.strand@nordlys.example"), TEAM],
+    ["owner", await apiAs(playwright, baseURL!, "owner"), [...TEAM, ...NUMBERS, ...ASSETS]],
+    ["consultant", await apiAs(playwright, baseURL!, "consultant"), ["inbox", "workload", "away", ...NUMBERS, ...ASSETS]],
+    ["customer", await signedIn(playwright, baseURL!, "kari.vik@fjellnett.example"), [...TEAM, ...ASSETS]],
+    ["viewer", await signedIn(playwright, baseURL!, "ole.strand@nordlys.example"), [...TEAM, ...ASSETS]],
   ];
   for (const [who, api, not] of never) {
     const { widgets } = (await (await api.get(ALL)).json()) as Home;
@@ -296,7 +327,7 @@ test.describe("widgets of plugins", () => {
         await expect(broken.getByRole("button", { name: "Try again" })).toBeVisible();
         await card.getByRole("button", { name: "Count again" }).click();
         await expect(card.getByText("counted again")).toBeVisible();
-        expect(await column(page, "side")).toEqual(["posture", "activity", news, pluginWidget(id, "quiet"), pluginWidget(id, "broken")]);
+        expect(await column(page, "side")).toEqual(["posture", "assetChanges", "activity", news, pluginWidget(id, "quiet"), pluginWidget(id, "broken")]);
         await expectNoHorizontalOverflow(page);
 
         // What it showed is there at once after another page.

@@ -4,7 +4,8 @@
     "findings": "Funn",
     "planning": "Planlegging",
     "more": "Mer",
-    "plugins": "Fra plugins"
+    "plugins": "Fra plugins",
+    "inventory": "Eiendelsoversikt"
   },
   "widgets": {
     "queue": {
@@ -98,6 +99,26 @@
     "note": {
       "label": "Notat",
       "about": "Private notater. Bare du kan lese dem."
+    },
+    "assetChanges": {
+      "label": "Sist endrede eiendeler",
+      "about": "Den siste endringen på hver eiendel, og hvem eller hva den kom fra."
+    },
+    "newAssets": {
+      "label": "Nye eiendeler",
+      "about": "Funnet de siste 14 dagene, og hvor de kan nås fra."
+    },
+    "exposed": {
+      "label": "Åpne for internett",
+      "about": "Hvor mange adresser og verter som er åpne, og hvilke av dem som er nye."
+    },
+    "certificates": {
+      "label": "Sertifikater som utløper",
+      "about": "Utløpt, eller utløper innen 30 dager, og hvor de er i bruk."
+    },
+    "assetReview": {
+      "label": "Forslag til gjennomgang",
+      "about": "Det som venter på svar i eiendelsoversikten, etter kilde."
     }
   },
   "activity": {
@@ -303,5 +324,38 @@
     "title": "Sikkerhetsoppdatering: versjon {{version}}",
     "text": "Den retter sårbarheter i versjon {{version}}, som dere kjører. Oppdater så snart dere kan.",
     "how": "Slik oppdaterer dere"
+  },
+  "assetChanges": {
+    "more_one": "{{count}} endring til",
+    "more_other": "{{count}} endringer til"
+  },
+  "newAssets": {
+    "found_one": "{{count}} eiendel funnet de siste {{days}} dagene.",
+    "found_other": "{{count}} eiendeler funnet de siste {{days}} dagene.",
+    "empty_one": "Ingen nye eiendeler den siste dagen.",
+    "empty_other": "Ingen nye eiendeler de siste {{count}} dagene."
+  },
+  "exposed": {
+    "found_one": "{{count}} er ny de siste {{days}} dagene.",
+    "found_other": "{{count}} er nye de siste {{days}} dagene.",
+    "noneFound_one": "Ingen nye den siste dagen.",
+    "noneFound_other": "Ingen nye de siste {{count}} dagene.",
+    "new": "{{count}} nye",
+    "ownerless_one": "{{count}} åpen eiendel mangler eier",
+    "ownerless_other": "{{count}} åpne eiendeler mangler eier",
+    "empty": "Det er ingen adresser eller verter i oversikten ennå."
+  },
+  "certificates": {
+    "expired_one": "{{count}} er utløpt.",
+    "expired_other": "{{count}} er utløpt.",
+    "soon_one": "{{count}} utløper innen {{days}} dager.",
+    "soon_other": "{{count}} utløper innen {{days}} dager.",
+    "on_one": "{{asset}} og {{count}} til",
+    "on_other": "{{asset}} og {{count}} til",
+    "empty_one": "Ingen sertifikater er utløpt eller utløper innen {{count}} dag.",
+    "empty_other": "Ingen sertifikater er utløpt eller utløper innen {{count}} dager."
+  },
+  "assetReview": {
+    "empty": "Ingenting venter på svar."
   }
 }

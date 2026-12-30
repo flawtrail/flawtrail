@@ -524,7 +524,7 @@ const team = computed(() => engagement.value.team);
           <FindingRemediationPanel :finding="f" @changed="reload(true)" />
         </div>
         <FindingFacts :finding="f" :editable="access.canEdit" :team="team" :ai="ai" @patch="patch" @changed="reload(true)" />
-        <FindingAssets :finding-id="f.id" :assets="assets ?? null" @changed="() => { refreshAssets(); refreshActivity(); }" />
+        <FindingAssets :finding-id="f.id" :assets="assets ?? null" :ai="aiEnabled" @changed="() => { refreshAssets(); refreshActivity(); }" />
         <section v-if="access.canEdit && unfinished.length" class="border-t border-line py-4" aria-labelledby="finding-unfinished">
           <h2 id="finding-unfinished" class="mb-1.5 text-[0.8125rem] font-semibold text-ink">{{ $t("findings.unfinished.title") }}</h2>
           <UnfinishedList :items="unfinished" @go="goToUnfinished" />

@@ -1,5 +1,5 @@
 import { imageProblem, type Policy } from "@flawtrail/core/inventory";
-import { always, sniffMime, storeAsset as store, type Row } from "@flawtrail/db";
+import { always, everything, sniffMime, storeAsset as store, type Row, type Where } from "@flawtrail/db";
 import { addImage, inventoryPolicy, type By, type NewImage } from "@flawtrail/db/inventory";
 import type { H3Event } from "h3";
 import { z } from "zod";
@@ -15,7 +15,7 @@ export type Image = Row<"InventoryImage">;
 export type Shared = { findingId: string; evidenceId: string; at: string; byId: string };
 
 /** Pictures: those outside see the ones that were shared with them. */
-export const imagesFor = (user: SessionUser) => (user.outside ? { visibility: "shared" } : {});
+export const imagesFor = (user: SessionUser): Where<"InventoryImage"> => (i) => (user.outside ? i.visibility.eq("shared") : everything());
 
 export async function requireImage(event: H3Event, need?: keyof InventoryMay): Promise<{ user: SessionUser; image: Image; asset: Row<"InventoryAsset"> }> {
   const user = await requireInventory(event, need);
@@ -23,6 +23,12 @@ export async function requireImage(event: H3Event, need?: keyof InventoryMay): P
   if (!found) throw sayError(404, "missing.screenshot");
   const { asset, ...image } = found;
   return { user, image, asset };
+}
+
+/** Somebody takes a picture with them, which is more than looking at it. */
+export async function imageTaken(event: H3Event, user: SessionUser, asset: Pick<Row<"InventoryAsset">, "id" | "key">): Promise<void> {
+  askedForByPerson(event);
+  await recordActivity(event, { actor: user, action: "downloaded_asset_image", entityType: "inventory", entityId: asset.id, metadata: { name: asset.key } });
 }
 
 /** The file that somebody gets when they look at it, and whether that is the one before anything was blacked out. */

@@ -29,6 +29,7 @@ export * from "./ai-design";
 export * from "./ai-finding";
 export * from "./evidence-files";
 export * from "./ai-facts";
+export * from "./ai-inventory";
 export * from "./http-message";
 export * from "./markdown";
 export { FILE_EVIDENCE_MAX, FINDING_FILES_MAX, TEMPLATE_FILES_MAX, pictureFiles, placePictures, type FileEvidence, type FileFinding } from "./finding-file";

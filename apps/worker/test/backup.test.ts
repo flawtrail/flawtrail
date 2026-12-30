@@ -257,6 +257,8 @@ describe.skipIf(!testDb)("a backup", () => {
     expect(found).toMatchObject({ shelf: "weekly", finished: true });
     expect(found!.files.length).toBeGreaterThan(3);
     const stored = where === "bucket" ? [...s3.files] : await Promise.all((await readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map(async (f) => [f.name, await readFile(join(f.parentPath, f.name))] as const));
+    // How much all of it is, with the uploads.
+    expect(made).toMatchObject({ kept: 1, placeBytes: stored.reduce((sum, [, file]) => sum + file.length, 0) });
     for (const [name, file] of stored) {
       expect(file.subarray(0, 6).toString(), name).toBe("sealed");
       expect(file.includes(secret), name).toBe(false);
@@ -462,7 +464,7 @@ describe.skipIf(!testDb)("a backup", () => {
       expect(await makeBackup(settings())).toMatchObject({ files: 1, newFiles: 1 });
       const { path } = await upload();
       const made = await makeBackup(settings());
-      expect(made).toMatchObject({ files: 2, newFiles: 1, missing: 0 });
+      expect(made).toMatchObject({ files: 2, newFiles: 1, missing: 0, kept: 2 });
       expect(await inBackup()).toEqual([a.path, path].sort());
       const copy = (await inFolder(dir).list("uploads")).find((p) => p.endsWith(path))!;
       expect(await readFile(join(dir, copy))).toEqual(await readFile(join(uploads, path)));

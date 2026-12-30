@@ -17,6 +17,7 @@ const SHARED = {
 };
 
 const WITHOUT_STORY: Record<string, string> = {
+  HomeAsset: "One line of the inventory's widgets, and seen there.",
   MenuItems: "The inside of Menu, and seen there.",
   ColorPickerPanel: "The inside of ColorPicker, and seen there.",
   AboutDialog: "One for the whole app.",

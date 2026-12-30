@@ -1758,6 +1758,8 @@ model LightCopy {
   /// waiting | made | none (it wouldn't be clearly smaller, or can't be made)
   status String @default("waiting")
   tries Int @default(0)
+  /// Of the copy, once it is made.
+  size Int @default(0)
   createdAt CreatedAt
 
   @@index([status, createdAt], map: "LightCopy_status_createdAt_idx")
@@ -1925,6 +1927,9 @@ model Backup {
   newFiles Int @default(0)
   /// Uploads that should be in it, but couldn't be read.
   missing Int @default(0)
+  /// What all backups together took up right after this one, with their uploads, and how many there were. Null: nobody could tell.
+  placeBytes BigInt?
+  kept Int?
   error String?
   /// Who pressed the button; null for the nightly ones.
   startedById String?

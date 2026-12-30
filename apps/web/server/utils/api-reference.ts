@@ -2,7 +2,7 @@ import { FINDING_STATES, type TokenRight } from "@flawtrail/core";
 import { REQUEST_STATES } from "@flawtrail/plugin-kit";
 import { z } from "zod";
 import { RESOURCES } from "./oauth";
-import { agentAssetsQuery, agentFileQuery, agentInventoryReportShape, agentNetworksQuery, agentPictureAbout } from "./agent-inventory-schemas";
+import { agentAssetsQuery, agentExportQuery, agentFileQuery, agentInventoryReportShape, agentNetworksQuery, agentPictureAbout } from "./agent-inventory-schemas";
 import { MCP_TOOLS, agentCancelSchema, agentChangesQuery, agentCommentSchema, agentEvidenceBatchSchema, agentEvidencePatchSchema, agentEvidenceQuery, agentFindingSchema, agentFindingUpdateSchema, agentImportSchema, agentLeadChangeSchema, agentLeadQuery, agentLeadSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNewEngagementSchema, agentNewSectionSchema, agentNewThemeSchema, agentNoteSchema, agentReportSchema, agentReportUpdateSchema, agentSectionSchema, agentThemeCheckSchema, agentThemePreviewQuery, agentThemeQuery, agentThemeSchema, agentThemeReferenceQuery, agentUploadSchema } from "./agent-tools";
 
 // The agent API (/api/v1) described once, from the same zod schemas its routes
@@ -628,7 +628,20 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     params: queryOf(agentAssetsQuery),
     body: null,
     status: 200,
-    example: { customer: ASTER, assets: [ASSET_EXAMPLE], total: 1, page: 1, pages: 1 },
+    example: { customer: ASTER, assets: [{ ...ASSET_EXAMPLE, matches: [{ port: "443/tcp", service: "https", product: "nginx", version: "1.24.0" }] }], total: 1, page: 1, pages: 1 },
+  },
+  {
+    id: "export-assets",
+    method: "get",
+    path: "/api/v1/inventory/export",
+    summary: "Export assets",
+    description: "All assets that the same search finds, as one file: a table, JSON that can be imported again, or a list of targets for another tool. The header X-Left-Out says how many of them have nothing to put in such a list. Whoever made the key has to be allowed to download assets, and each export is in the audit log.",
+    needs: "inventory_read",
+    params: queryOf(agentExportQuery),
+    body: null,
+    status: 200,
+    example: "(the file)",
+    file: "text/csv",
   },
   {
     id: "report-assets",

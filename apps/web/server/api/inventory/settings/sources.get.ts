@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
       lastRunAt: s.lastRunAt?.toISOString() ?? null,
       /** The plugin behind it, when that one looks by itself. */
       looks: looking.get(s.key) ?? null,
+      plugin: s.key.startsWith(pluginSource("")) ? s.key.slice(pluginSource("").length) : null,
     })),
     customers,
     types: ASSET_TYPES,

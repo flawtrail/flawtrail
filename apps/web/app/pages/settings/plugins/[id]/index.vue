@@ -10,6 +10,7 @@ const { data, refresh } = mustLoad(await useFetch<PluginDetail>(() => `/api/plug
 const p = computed(() => data.value!);
 useHead(() => ({ title: `${p.value.name} · Plugins` }));
 const { load: loadUi } = usePlugins();
+const { can } = useMe();
 const { refresh: refreshCount } = usePluginUpdates();
 const reload = () => Promise.all([refresh(), refreshCount(), loadUi(true)]);
 const state = computed(() => pluginState(p.value));
@@ -137,6 +138,8 @@ async function remove() {
         <SettingsSection v-for="key in unusedKeys" :key="key" :title="$t('plugins.keys.unused')" :description="$t('plugins.keys.unusedHelp', { name: p.name })">
           <PluginKeys :plugin="p" :field="{ key, label: $t('plugins.keys.unused') }" unused @changed="reload" />
         </SettingsSection>
+
+        <PluginAccess v-if="p.enabled && can('inventory.manage') && p.about?.permissions.some((x) => x.key.endsWith(':inventory'))" :plugin="p" />
 
         <section v-for="s in p.screens" :key="s.id" class="sk-card mb-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 p-5 sm:p-6">
           <div class="min-w-0 max-w-2xl">

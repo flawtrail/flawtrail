@@ -17,7 +17,7 @@ type Target = z.output<typeof targetSchema>;
 type Assets = Where<"InventoryAsset">;
 
 /** The assets they mean, of those they can see. All of one customer: the policy and the history are kept for each. */
-async function targetsOf(user: SessionUser, t: Target): Promise<{ which: Assets; customerId: string | null }> {
+export async function targetsOf(user: SessionUser, t: Target): Promise<{ which: Assets; customerId: string | null }> {
   if ("customer" in t) {
     const customerId = await requireInventoryOf(user, t.customer);
     return { which: await assetsFor(user, customerId, t.filters), customerId };

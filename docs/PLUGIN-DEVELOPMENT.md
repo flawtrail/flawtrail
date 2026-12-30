@@ -252,13 +252,6 @@ Use `query` only for a system that takes its key nowhere else: an address ends u
 logs on their side than a header does. Flawtrail doesn't write it down, takes the key out
 of the answer if it is repeated there, and doesn't follow redirects.
 
-**From the environment.** With `"env": "SHODAN_API_KEY"`, a `secret` or `text` that nobody
-filled in takes its value from the server's environment. What somebody typed always goes
-first. This is only for Flawtrail's own plugins, from the signed list or shipped with it, and
-only for the names in `ENVIRONMENT_NAMES` (`packages/plugin-kit/src/manifest.ts`), so no plugin
-can ask for the server's other secrets. A plugin from a file, a folder or a repository gets
-nothing, also when it is a copy of an official one: type the key in its settings.
-
 ## The backend
 
 ```ts
@@ -751,7 +744,7 @@ export default definePlugin({
 ```
 
 - Installing a plugin with `write:inventory` makes it a source under **Settings → Asset
-  inventory → Sources**. An administrator chooses there whose assets it may look up, how often,
+  inventory → Sources**. An administrator chooses there, or on the plugin's own page, whose assets it may look up, how often,
   and what counts at once and what waits for a yes. **It starts with nobody's.**
 - `source()` is what they decided: `state`, `everyMinutes`, `customers`, and `fields`, the names
   of your own fields that somebody gave a place. When a person started the run, `customers` has only

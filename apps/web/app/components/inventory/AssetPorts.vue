@@ -22,6 +22,9 @@ const STATES: Record<string, { dot: string; text: string }> = { open: { dot: "bg
 const open = computed(() => props.asset.services.filter((s) => s.state === "open"));
 const by = computed(() => ["tcp", "udp", "sctp"].map((t) => ({ t, n: open.value.filter((s) => s.transport === t).length })).filter((x) => x.n));
 const software = (s: AssetService) => softwareOf(s) || (s.software ?? []).map((x) => softwareOf({ product: x.product ?? "", version: x.version ?? "" })).join(", ");
+const { customer } = useInventory();
+/** The other assets with this service, or this software. */
+const alike = (q: ListQuery) => listPath({ customer: customer.value ?? undefined, ...q });
 const from = (s: AssetService) => sourceLabel({ kind: s.sourceKind, name: s.source });
 </script>
 
@@ -47,8 +50,8 @@ const from = (s: AssetService) => sourceLabel({ kind: s.sourceKind, name: s.sour
               <td class="!pr-0"><button type="button" class="grid size-7 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink" :aria-expanded="isOpen(s)" :aria-label="$t('inventory.ports.show', { port: name(s) })" @click="flip(s)"><Icon name="chevron-right" :size="14" :class="['transition-transform', isOpen(s) && 'rotate-90']" /></button></td>
               <td class="!pl-1 font-mono text-[0.78125rem] font-medium text-ink">{{ name(s) }}</td>
               <td><span :class="['inline-flex items-center gap-2', STATES[s.state]?.text]"><span :class="['size-[7px] shrink-0 rounded-full', STATES[s.state]?.dot]" aria-hidden="true" /><span class="truncate">{{ $t(`inventory.ports.${s.state as "open"}`) }}</span></span></td>
-              <td class="max-w-0 truncate text-ink">{{ serviceName(s.name) }}</td>
-              <td class="max-w-0 truncate text-ink-2" :title="software(s)">{{ software(s) }}</td>
+              <td class="max-w-0 truncate text-ink"><NuxtLink v-if="s.name" :to="alike({ service: inFilter([serviceName(s.name)]) })" class="leading-6 hover:underline" :title="$t('inventory.asset.same', { what: $t('inventory.ports.service') })">{{ serviceName(s.name) }}</NuxtLink></td>
+              <td class="max-w-0 truncate text-ink-2" :title="software(s)"><NuxtLink v-if="softwareOf(s)" :to="alike({ software: inFilter([softwareOf(s)]) })" class="leading-6 hover:underline" :title="$t('inventory.asset.same', { what: $t('inventory.ports.software') })">{{ softwareOf(s) }}</NuxtLink><template v-else>{{ software(s) }}</template></td>
               <td class="max-w-0 truncate text-muted @max-[48rem]/page:hidden" :title="s.source">{{ from(s) }}</td>
               <td class="whitespace-nowrap text-muted" :title="fullDate(s.lastSeenAt)">{{ timeAgo(s.lastSeenAt) }}<OldMark v-if="s.stale" class="ml-1.5 align-[-0.15em]" /></td>
             </tr>

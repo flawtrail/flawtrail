@@ -1,4 +1,5 @@
 import { providerName } from "@flawtrail/core/inventory";
+import { toast } from "@flawtrail/ui";
 import type { InternalApi } from "nitropack/types";
 import type { InjectionKey } from "vue";
 import type { ListQuery } from "~/utils/inventory";
@@ -50,6 +51,24 @@ export function useInventory(): Inventory {
 export const useLastList = () => useState<{ customer: string | null; query: ListQuery; scroll: number; chosen: string[] } | null>("inventory-list", () => null);
 
 export const viewName = (v: Pick<SavedView, "id" | "name">): string => v.name || (v.id === "exposed" || v.id === "unassigned" || v.id === "changed" ? $t(`inventory.views.${v.id}`) : v.id);
+
+/** What somebody may do with a saved view, wherever it is shown. Those that come with Flawtrail stay as they are. */
+export function useSavedViews() {
+  const { side, refresh } = useInventory();
+  const route = useRoute();
+  async function remove(v: SavedView) {
+    try {
+      await api(`/api/inventory/views/${v.id}`, { method: "DELETE" });
+    } catch {
+      return; // Said already.
+    }
+    toast.success($t("inventory.views.deleted"), { description: v.name });
+    // Its filters stay: only its name is gone.
+    if (route.query.view === v.id) await navigateTo({ path: route.path, query: { ...route.query, view: undefined } }, { replace: true });
+    await refresh();
+  }
+  return { mayChange: (v: SavedView): boolean => !!v.name && (v.mine || side.value.may.manage), remove };
+}
 
 /** A saved view opens as the filters that it stands for, so that they can be seen and changed. */
 export function viewPath(v: Pick<SavedView, "id" | "query">, customer: string | null): string {

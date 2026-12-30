@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TokenRight } from "@flawtrail/core";
 import type { SourceRules } from "@flawtrail/core/inventory";
@@ -31,8 +32,8 @@ const { ACCOUNT, accountOf, requireApiToken } = utils as typeof import("../serve
 const { checkToken, issueToken, newTokenSchema } = utils as typeof import("../server/utils/agent-tokens");
 const { checkOwnKey, newOwnKeySchema, revokeKey } = utils as typeof import("../server/utils/own-keys");
 const { callerAgain } = utils as typeof import("../server/utils/connections");
-const { agentAssetById, agentInventoryRun, agentListInventories, agentNetworks, agentAssetPictures, agentPicturePlace, agentReadAsset, agentSearchAssets, addAssetPicture, inventoriesOpenTo, mayStillAdd, receiveAssets, receiveInventoryFile } = utils as typeof import("../server/utils/agent-inventory");
-const { agentAssetQuery, agentAssetsQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } = utils as typeof import("../server/utils/agent-inventory-schemas");
+const { agentAssetById, agentInventoryRun, agentListInventories, agentNetworks, agentAssetPictures, agentExportAssets, agentPicturePlace, agentReadAsset, agentSearchAssets, addAssetPicture, inventoriesOpenTo, mayStillAdd, receiveAssets, receiveInventoryFile } = utils as typeof import("../server/utils/agent-inventory");
+const { agentAssetQuery, agentAssetsQuery, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } = utils as typeof import("../server/utils/agent-inventory-schemas");
 const { agentMayUse } = utils as typeof import("../server/utils/agent-rights");
 const { MCP_TOOLS } = utils as typeof import("../server/utils/agent-tools");
 const { engagementBrief, listEngagementsFor } = utils as typeof import("../server/utils/agent");
@@ -189,7 +190,20 @@ describe.skipIf(!hasDb)("the asset inventory with an API key", () => {
       // The filters that people write work here too.
       expect((await search(key, { q: "port:443 service:https" })).assets).toMatchObject([{ id: known.id }]);
       expect((await search(key, { q: "-port:443" })).assets.map((a) => a.id)).not.toContain(known.id);
+      // And what they found on it, so that nobody has to open each one. Without such a search there is nothing to say.
+      expect((await search(key, { q: "port:443" })).assets).toMatchObject([{ matches: [{ port: "443/tcp", service: "https" }] }]);
+      expect((await search(key)).assets[0]).not.toHaveProperty("matches");
       expect(await agentAssetById(await key.as(), known.id)).toMatchObject({ id: known.id });
+    });
+
+    it("compares versions, and tells those that have one from those where nobody knows", async () => {
+      const key = await make(BOTH, [aster]);
+      await trust([aster]);
+      const nginx = (value: string, version?: string) => ip(value, { services: [{ port: 443, name: "https", product: "nginx", ...(version && { version }) }, { port: 22, name: "ssh", product: "OpenSSH", version: "9.6p1" }] });
+      await send(key, [nginx("10.42.16.24", "1.9.2"), nginx("10.42.16.25", "1.25.4"), nginx("10.42.16.26")]);
+      const found = async (q: string) => (await search(key, { q })).assets.map((a) => [a.value, a.matches]);
+      expect(await found("software:nginx<1.25.4")).toEqual([["10.42.16.24", [{ port: "443/tcp", service: "https", product: "nginx", version: "1.9.2" }]]]);
+      expect(await found("software:nginx<1.25.4?")).toEqual([["10.42.16.26", [{ port: "443/tcp", service: "https", product: "nginx", version: "" }]]]);
     });
 
     it("keeps the same address of two customers apart", async () => {
@@ -226,6 +240,33 @@ describe.skipIf(!hasDb)("the asset inventory with an API key", () => {
       await make(BOTH, [orbit]);
       const { may } = withRules(there(await db.InventorySource.where({ key: "agent:recon" }).first()));
       expect([...may.customers].sort()).toEqual([aster, orbit].sort());
+    });
+
+    it("gives a file of what it reads, when whoever made the key may export", async () => {
+      const key = await make(BOTH, [aster]);
+      await trust([aster]);
+      await send(key, [ip("10.42.16.24"), ip("10.42.16.25", { services: [] }), ip("2001:db8::24")]);
+      const said = vi.fn();
+      vi.stubGlobal("recordActivity", async (_: unknown, a: { actor: { id: string } }) => said({ ...a, actor: a.actor.id }));
+      vi.stubGlobal("setResponseHeaders", () => {});
+      const save = async (q: object, by = key) => {
+        const parts: string[] = [];
+        const res = new Writable({ write: (part, _, done) => (parts.push(String(part)), done()) });
+        await agentExportAssets({ node: { res } } as unknown as H3Event, await by.as("inventory_read"), agentExportQuery.parse(q));
+        return parts.join("");
+      };
+      const mayExport = (permissions: string[]) => db.Role.where({ id: "lead" }).updateFirst({ permissions });
+      const { permissions } = there(await db.Role.first({ id: "lead" }));
+      await expect(save({ format: "ports" })).rejects.toMatchObject(refused(403, "Aisha"));
+      expect(said).not.toHaveBeenCalled();
+
+      await mayExport([...permissions, "inventory.export"]);
+      expect(await save({ format: "ports" })).toBe("10.42.16.24:443\n[2001:db8::24]:443\n");
+      expect(said).toHaveBeenCalledExactlyOnceWith({ actor: "recon", action: "exported_assets", entityType: "inventory", entityId: null, metadata: { name: "Aster AS", format: "ports", count: 2, leftOut: expect.any(Number), filters: "state: active" } });
+      expect(await save({ format: "addresses", port: "443", q: "10.42" })).toBe("10.42.16.24\n");
+      await expect(save({ customer: "ORBIT", format: "csv" })).rejects.toMatchObject({ statusCode: 404 });
+      await expect(save({ format: "csv" }, await make(["inventory"], [aster]))).rejects.toMatchObject(refused(403));
+      vi.stubGlobal("recordActivity", async () => {});
     });
 
     it("is refused for a customer that an administrator took away, and when the source is paused", async () => {

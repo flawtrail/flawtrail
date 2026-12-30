@@ -23,14 +23,14 @@ const PER = 50;
 /** So many can be answered at once. */
 export const MOST = 5000;
 
-/** The questions that somebody may answer: about assets they see, and from findings and engagements that they can open. With `answered` also those that somebody answered. */
-export async function reviewable(user: SessionUser, customerId: string | null, answered = false): Promise<Where<"InventoryProposal">> {
+/** The questions that somebody may answer: about assets they see, and from findings and engagements that they can open. With `answered` also those that somebody answered. Without a customer: in every inventory that they are let in to. */
+export async function reviewable(user: SessionUser, customerId?: string | null, answered = false): Promise<Where<"InventoryProposal">> {
   const [engagements, findings] = await Promise.all([engagementScope(user), findingScope(user)]);
   // An asset that isn't there yet has no system, so only those who see all of them know about it.
   const news = seesAllAssets(user) ? everything : nothing;
   return (p) =>
     and(
-      p.customerId.eq(customerId), answered ? everything() : p.state.eq("open"),
+      customerId === undefined ? wall(user)(p) : p.customerId.eq(customerId), answered ? everything() : p.state.eq("open"),
       or(and(p.assetId.isNull(), news()), p.asset.some(inventoryScope(user))),
       or(p.findingId.isNull(), p.finding.some(findings)), or(p.engagementId.isNull(), p.engagement.some(engagements)),
     );
@@ -136,6 +136,8 @@ export async function listReview(user: SessionUser, customerId: string | null, f
     return [...out].map(([value, n]) => ({ value, count: n })).sort((a, b) => b.count - a.count);
   };
   return {
+    /** The asset that the list is narrowed to, also when nothing about it waits any more. */
+    asset: f.asset ? ((await db.InventoryAsset.where({ id: f.asset, customerId }).where(inventoryScope(user)).select("id", "key").first()) ?? null) : null,
     groups: await groupsOf(user, scope, list, is, names),
     total: await count(db.InventoryProposal.where(where)),
     all: facets.reduce((n, r) => n + r.n, 0),

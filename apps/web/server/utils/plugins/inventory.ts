@@ -80,11 +80,11 @@ export async function inventoryTargets(p: Asking, o: { customer?: string; asset?
   return { items: page.filter(goesOut).map((a) => ({ id: a.id, type: a.type as InventoryLookup, value: a.key, customer: a.customerId ?? OWN_INVENTORY })), next: rows.length > o.limit ? page.at(-1)!.id : null };
 }
 
-/** The plugins that may look this asset up: their buttons are on its page. */
-export async function lookupsFor(asset: Pick<Row<"InventoryAsset">, "id" | "type" | "key" | "customerId">): Promise<string[]> {
+/** The plugins that may look this asset up: their buttons are on its page. With `given: false` those that only miss somebody's yes for this customer. */
+export async function lookupsFor(asset: Pick<Row<"InventoryAsset">, "id" | "type" | "key" | "customerId">, { given = true } = {}): Promise<string[]> {
   if (!goesOut(asset) || !(await count(db.InventoryAsset.where({ id: asset.id }).where(lookedUp(INVENTORY_LOOKUPS))))) return [];
   const sources = await db.InventorySource.where({ kind: "plugin", state: "active" }).all();
-  return sources.filter((s) => reachesCustomer(withRules(s), asset.customerId)).map((s) => s.key.slice(pluginSource("").length));
+  return sources.filter((s) => reachesCustomer(withRules(s), asset.customerId) === given).map((s) => s.key.slice(pluginSource("").length));
 }
 
 // ── What a plugin says ──

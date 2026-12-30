@@ -1,5 +1,6 @@
-import { ENVIRONMENT_FIELD, EXPOSURES, isWho, providerName, serviceName, servicesLike, type AssetField } from "@flawtrail/core/inventory";
+import { ENVIRONMENT_FIELD, EXPOSURES, countriesCalled, isWho, providerName, serviceName, servicesLike, type AssetField } from "@flawtrail/core/inventory";
 import { and, asIs, contains, only, sql, type Sql, type Where } from "@flawtrail/db";
+import { loadedLanguages } from "@flawtrail/i18n";
 import type { SessionUser } from "../auth";
 import { OWNERS, listRules, ownersSeen, type Filters, type ListRules } from "../inventory";
 import { assetsFor, servicesFor } from "./where";
@@ -36,7 +37,7 @@ export async function facetOf(user: SessionUser, customerId: string | null, of: 
   if (typeof of === "object" && !field?.filterable) return { items: [], more: false };
   const rest = typeof of === "object" ? { ...f, fields: withoutField(f.fields, of.field) } : { ...f, [of]: undefined };
   const from = only("InventoryAsset", await assetsFor(user, customerId, rest, rules));
-  const services = only("InventoryService", servicesFor(rest, rules));
+  const services = only("InventoryService", await servicesFor(rest, rules));
   const values = await (field ? ofField(from, field, like, most) : counted(user, from, services, of as Facet, rules, like, most));
   return { items: values.slice(0, most), more: values.length > most };
 }
@@ -102,7 +103,8 @@ async function counted(user: SessionUser, from: Sql, services: Sql, of: Facet, s
       const column = asIs(COLUMN[of]);
       const rows = await db.rows(sql`SELECT ${column} AS value, count(*)::int AS n FROM ${from} WHERE ${column} <> '' GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT ${of === "hosting" || !like ? 1000 : 20_000}`, { value: "text", n: "int" });
       const named = rows.map((r) => ({ value: plain(r.value), label: of === "hosting" ? providerName(r.value) : r.value, count: r.n }));
-      return named.filter((v) => v.label.toLowerCase().includes(like.toLowerCase())).slice(0, most + 1);
+      const countries = of === "country" ? countriesCalled(like, loadedLanguages()) : [];
+      return named.filter((v) => v.label.toLowerCase().includes(like.toLowerCase()) || countries.includes(v.value)).slice(0, most + 1);
     }
   }
 }

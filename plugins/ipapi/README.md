@@ -55,10 +55,8 @@ An organisation can have one free account there. Read [its terms](https://ipapi.
 ## Set it up
 
 1. Optional: make a free account on [ipapi.is](https://ipapi.is) and fill in its **API key**.
-2. Under **Settings → Asset inventory → Sources**, open **ipapi** and choose the customers. It reaches nobody's addresses before you do. There you also choose how often it syncs and what has to be reviewed.
+2. On the same page, under **Assets**, choose whose addresses it may look up, and how often it syncs. It reaches nobody's addresses before you do. What has to be reviewed is under **Settings → Asset inventory → Sources**.
 3. Under **Settings → Plugins → ipapi**, open **Lookups**, see how many it will be, and start the first sync.
-
-Whoever runs the server can set `IPAPI_API_KEY` in Flawtrail's environment instead of filling the key in. The settings then say **From the environment**, without showing the value. What you fill in goes first.
 
 ### What it asks for
 

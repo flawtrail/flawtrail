@@ -73,10 +73,12 @@ export const startsWith = (column: Text, text: string, { anyCase = false } = {})
 /** A * in it stands for anything: "prod*". Without one it is the whole text, or with `part` any part of it. In capitals or not. */
 export const matches = (column: Text, text: string, { part = false } = {}): Condition => column.ilike(pattern(text, part));
 const pattern = (text: string, part: boolean) => (text.includes("*") ? typed(text).replaceAll("*", "%") : part ? `%${typed(text)}%` : typed(text));
-/** A part of two columns that are read as one: "nginx 1.28" of a product and its version. With a * it is the whole of them. */
-export const bothMatch = (first: Text, second: Text, text: string): Condition =>
-  // One word is in one of the two. PostgreSQL knows how many rows that will be, which it doesn't of two columns put together.
-  /[\s*]/.test(text) ? raw`(${first} || ' ' || ${second}) ILIKE ${pattern(text, !text.includes("*"))}::text`.returns("pg/bool@1") : or(contains(first, text), contains(second, text));
+/** Two columns that together are one of these, however many there are: a product and its version. */
+export const pairIn = (first: Text, second: Text, pairs: readonly Pair[]): Condition =>
+  // The first alone is asked for as well: PostgreSQL knows how many rows that will be, which it doesn't of the two together. Without
+  // IS TRUE it would make a join of the second part, expect next to nothing from it, and look the many it finds up one by one.
+  raw`(${first} = ANY(${listOf([...new Set(pairs.map((p) => p[0]))])}::text[]) AND ((${first}, ${second}) IN (SELECT * FROM unnest(${listOf(pairs.map((p) => p[0]))}::text[], ${listOf(pairs.map((p) => p[1]))}::text[]))) IS TRUE)`.returns("pg/bool@1");
+type Pair = readonly [string, string];
 
 /** From one text to another, both of them in it. Several of these don't overlap, and are in order. */
 export interface Range {
@@ -134,6 +136,10 @@ export const saysMatch = (json: Json, key: string, text: string): Condition => {
   const one = pattern(text, false);
   return raw`((${json} ->> ${key}::text) ILIKE ${one}::text OR (jsonb_typeof(${json} -> ${key}::text) = 'array' AND (${json} ->> ${key}::text) ILIKE ${`%"${one}"%`}::text)) IS TRUE`.returns("pg/bool@1");
 };
+
+/** The list under this key has one of these pairs in it: { "software": [{ "product": "PHP", "version": "8.4.1" }] }. */
+export const listsPair = (json: Json, key: string, [first, second]: Pair, pairs: readonly Pair[]): Condition =>
+  raw`EXISTS (SELECT 1 FROM jsonb_array_elements(${json} -> ${key}::text) one WHERE (COALESCE(one ->> ${first}::text, ''), COALESCE(one ->> ${second}::text, '')) IN (SELECT * FROM unnest(${listOf(pairs.map((p) => p[0]))}::text[], ${listOf(pairs.map((p) => p[1]))}::text[])))`.returns("pg/bool@1");
 
 // ── Numbers ──
 

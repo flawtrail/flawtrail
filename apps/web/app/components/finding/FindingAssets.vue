@@ -4,12 +4,14 @@ import type { PickerItem } from "~/utils/finding-types";
 
 // The assets in the inventory that a finding affects: all of one, or one service or page of it. People who don't see the
 // inventory don't get this at all.
-const props = defineProps<{ findingId: string; assets: FindingAssetList | null }>();
+const props = defineProps<{ findingId: string; assets: FindingAssetList | null; /** Whether the assistant may read this finding. */ ai?: boolean }>();
 const emit = defineEmits<{ changed: [] }>();
 const items = computed(() => props.assets?.items ?? []);
 type Linked = FindingAssetList["items"][number];
 const may = computed(() => !!props.assets?.may.link);
 const sending = ref(false);
+const affected = ref(false);
+const { can } = useMe();
 const url = (link = "") => `/api/findings/${props.findingId}/assets${link && `/${link}`}`;
 
 async function search(q: string): Promise<PickerItem[]> {
@@ -58,8 +60,10 @@ async function narrow(l: Linked, part: string) {
     <p v-else class="mb-2 text-sm text-muted">{{ $t("inventory.affected.none") }}</p>
     <div v-if="may" class="flex flex-wrap items-center gap-x-1 gap-y-2">
       <FindingSearchPicker :search="search" :placeholder="$t('inventory.affected.find')" :empty="$t('inventory.affected.empty')" @select="add"><Button size="sm" icon="plus">{{ $t("inventory.affected.add") }}</Button></FindingSearchPicker>
+      <Button size="sm" variant="ghost" icon="shield-alert" @click="affected = true">{{ $t("inventory.ask.open") }}</Button>
       <Button v-if="assets.may.update" size="sm" variant="ghost" icon="upload" @click="sending = true">{{ $t("inventory.gives.open") }}</Button>
     </div>
+    <LazyFindAffected v-if="affected" v-model:open="affected" :customer="assets.customer" :finding-id="findingId" :ai="!!ai" :shares="can('inventory.edit')" @linked="emit('changed')" />
     <LazyFindingInventoryDialog v-if="sending" :finding-id="findingId" @close="sending = false" @sent="emit('changed')" />
   </section>
 </template>

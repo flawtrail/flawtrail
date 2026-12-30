@@ -141,7 +141,7 @@ const flip = (key: string) => (letGo.value = letGo.value.includes(key) ? letGo.v
           <InventoryFieldInput v-else v-model="values[f.key]" :field="f" :customer="whose" :systems="known.systems" />
           <p v-if="factOf(f.key)?.source" class="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
             <span>{{ letGo.includes(f.key) ? $t("inventory.form.willLetGo") : factOf(f.key)!.held ? $t("inventory.asset.byHand") : $t("inventory.form.from", { source: factOf(f.key)!.source }) }}</span>
-            <button v-if="factOf(f.key)!.held" type="button" class="text-accent-text hover:underline" @click="flip(f.key)">{{ $t(letGo.includes(f.key) ? "inventory.form.keepMine" : "inventory.form.letGo") }}</button>
+            <button v-if="factOf(f.key)!.held && othersSay(factOf(f.key)!)" type="button" class="text-accent-text hover:underline" @click="flip(f.key)">{{ $t(letGo.includes(f.key) ? "inventory.form.keepMine" : "inventory.form.letGo") }}</button>
           </p>
         </div>
         <div v-if="!asset">
@@ -152,7 +152,7 @@ const flip = (key: string) => (letGo.value = letGo.value.includes(key) ? letGo.v
           <Select v-model="reach.level" :label="$t('inventory.list.exposure')" :options="levels" />
           <p v-if="heldReach && !reach.level" class="-mt-3 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
             <span>{{ $t(letGo.includes("exposure") ? "inventory.form.willLetGo" : "inventory.asset.byHand") }}</span>
-            <button type="button" class="text-accent-text hover:underline" @click="flip('exposure')">{{ $t(letGo.includes("exposure") ? "inventory.form.keepMine" : "inventory.form.letGo") }}</button>
+            <button v-if="asset?.exposures.some((e) => !e.held)" type="button" class="text-accent-text hover:underline" @click="flip('exposure')">{{ $t(letGo.includes("exposure") ? "inventory.form.keepMine" : "inventory.form.letGo") }}</button>
           </p>
           <TextField v-if="reach.level === 'exposed' || reach.level === 'restricted'" v-model="reach.via" :label="$t('inventory.form.via')" :help="$t('inventory.form.viaHelp')" placeholder="portal.example.com" input-class="font-mono" />
         </template>

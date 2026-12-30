@@ -31,24 +31,16 @@ const link = z.url({ protocol: /^https$/, error: "Use an address that starts wit
  */
 const host = z.string().regex(/^(?:\{[a-z][a-zA-Z0-9]{0,39}\}|(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9])$/, "Use a host like api.example.com, *.example.com, or {setting}.");
 
-/**
- * What a setting can take from the server's environment while it is empty. Whoever writes a plugin can only choose
- * among these, so no plugin asks for the server's own secrets, and only Flawtrail's own plugins are given one
- * (environment.ts in the web app).
- */
-export const ENVIRONMENT_NAMES = ["CENSYS_API_KEY", "CENSYS_ORG_ID", "SHODAN_API_KEY", "IPAPI_API_KEY"] as const;
-const env = z.enum(ENVIRONMENT_NAMES, "Flawtrail doesn't hand out this environment variable.").optional();
-
 const field = { key: id, label: line(80), help: z.string().max(300).optional(), placeholder: z.string().max(120).optional() };
 export const settingSchema = z.discriminatedUnion("type", [
-  z.strictObject({ ...field, type: z.literal("text"), required: z.boolean().default(false), default: z.string().max(500).optional(), env }),
+  z.strictObject({ ...field, type: z.literal("text"), required: z.boolean().default(false), default: z.string().max(500).optional() }),
   z.strictObject({ ...field, type: z.literal("textarea"), required: z.boolean().default(false), default: z.string().max(5000).optional() }),
   z.strictObject({ ...field, type: z.literal("url"), required: z.boolean().default(false), default: z.string().max(500).optional() }),
   z.strictObject({ ...field, type: z.literal("number"), required: z.boolean().default(false), default: z.number().optional(), min: z.number().optional(), max: z.number().optional() }),
   z.strictObject({ ...field, type: z.literal("boolean"), default: z.boolean().default(false) }),
   z.strictObject({ ...field, type: z.literal("select"), options: z.array(z.strictObject({ value: line(80), label: line(80) })).min(1).max(40), default: z.string().max(80) }),
   // Never handed to the plugin: Flawtrail adds it to requests to these hosts.
-  z.strictObject({ ...field, type: z.literal("secret"), required: z.boolean().default(false), hosts: z.array(host).max(10).optional(), env }),
+  z.strictObject({ ...field, type: z.literal("secret"), required: z.boolean().default(false), hosts: z.array(host).max(10).optional() }),
   // A whole address that is itself the secret (an incoming webhook).
   z.strictObject({ ...field, type: z.literal("secretUrl"), required: z.boolean().default(false), hosts: z.array(host).min(1).max(10) }),
   // Keys that Flawtrail makes and keeps. The plugin encrypts, decrypts and signs with them (flawtrail.keys) and never sees them.

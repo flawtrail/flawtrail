@@ -2,7 +2,7 @@ import {
   EXPOSED_HOW, EXPOSURES, canonical, isNothing, isWho, mappingSchema, readField, sameValue, whoKey, winner,
   type AssetField, type AssetReport, type AssetType, type ProposalKind, type ProposalReason, type ServiceReport, type Who,
 } from "@flawtrail/core/inventory";
-import { registeredDomain } from "@flawtrail/core/inventory/domains";
+import { isCounted, registeredDomain } from "@flawtrail/core/inventory/domains";
 import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db, Row } from "../client";
 import { newId } from "../ids";
@@ -141,7 +141,8 @@ export async function standings(db: Db, proposals: readonly Proposal[]): Promise
         s.over = !s.networks.length;
       } else {
         s.asset = here.find((x) => (p.spaceId ? x.spaceId === p.spaceId : r.network === undefined || spaces.some((y) => y.id === x.spaceId && (y.kind === "public" || y.name === r.network)))) ?? null;
-        s.over = p.reason === "incomplete" && !!s.asset;
+        const seen = p.current as { seenAs?: string; on?: string } | null;
+        s.over = p.reason === "incomplete" && (!!s.asset || isCounted(seen?.seenAs ?? "", seen?.on ?? ""));
       }
     } else if (!a || a.mergedIntoId) s.over = true;
     else if (p.reason === "unsupported") {

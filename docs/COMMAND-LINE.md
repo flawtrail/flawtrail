@@ -97,7 +97,7 @@ Look up what is known about an address, a network or a name, and send the hosts 
 
 ```sh
 flawtrail inventory search 10.42.16.0/24
-flawtrail inventory search "port:443 software:nginx -tag:PCI"
+flawtrail inventory search "port:443 software:nginx<1.25.4 -tag:PCI"
 flawtrail inventory show 10.42.16.24
 nmap -sV -oX - 10.42.16.0/24 | flawtrail inventory import - --customer ASTER --network Office
 ```

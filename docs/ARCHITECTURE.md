@@ -933,6 +933,13 @@ that isn't in what was sent. Links come from our own list
 (`security/catalog.ts`). The route stores nothing: what the tester ticks goes
 through `findings/[id]/index.patch.ts`, like a fact they set by hand.
 
+In the asset inventory (`core/src/ai-inventory.ts`, `server/utils/inventory/assistant.ts`) the
+model never sees an asset and never searches. It turns an advisory into software and
+versions (`ai/advisory.post.ts`), or a question into our own search language
+(`ai/inventory-search.post.ts`). A version that doesn't stand in the text is dropped, and a
+search goes through the parser that reads what people write. The browser then asks the
+inventory with it, with the rights of whoever sits there.
+
 Theme and component code (`server/utils/ai/code.ts`): the model answers with
 whole files and exact edits in tags, which works the same with every
 provider. They are applied to a copy and go through `checkThemeCode` or

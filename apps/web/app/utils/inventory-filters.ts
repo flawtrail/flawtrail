@@ -1,4 +1,4 @@
-import { EXPOSURES, SEARCH_WORDS, daysOf, providerName, readPorts, readSearch, writeFilter, type DayFilter, type SearchFilter } from "@flawtrail/core/inventory";
+import { EXPOSURES, SEARCH_WORDS, countryName, asksVersion, daysOf, providerName, readPorts, readSearch, readSoftware, writeFilter, type Bounds, type DayFilter, type SearchFilter } from "@flawtrail/core/inventory";
 import { SEVERITIES } from "@flawtrail/core";
 import type { ListTab } from "./inventory";
 
@@ -21,6 +21,8 @@ export interface ListFilter {
   options?: FilterOption[];
   /** One value at a time, and there is no "is not". */
   single?: true;
+  /** "Seen in the last 7 days", without "is". */
+  sentence?: true;
   /** What somebody wrote, when that can be a value itself: a range of ports, a part of a name. */
   free?: (text: string) => FilterOption | null;
   /** An example, for whoever hasn't used it before. */
@@ -31,6 +33,8 @@ export type OwnField = { key: string; label: string; type: string; filterable: b
 const DAYS = [1, 7, 30, 90, 365];
 const dayText = (n: number): string => $t("inventory.filter.day", { count: n });
 const part = (text: string): FilterOption | null => (text.length > 1 ? { value: plainValue(text), label: text } : null);
+/** A part of a name, or versions of it: nginx<1.25.4. */
+const versioned = (text: string): FilterOption | null => (!asksVersion(text) ? part(text) : readSoftware(text) ? { value: plainValue(text), label: softwareText(text) } : null);
 /** One that begins with ! itself: without this it would mean the others. */
 const plainValue = (v: string) => v.replace(/^!/, "%21");
 
@@ -40,7 +44,7 @@ export function listFilters(tab: ListTab, o: { fields: readonly OwnField[]; owne
   const base = (key: SearchFilter, from: ListFilter["from"], hint: string, more: Partial<ListFilter> = {}): ListFilter => ({ key, label: label(key), word: SEARCH_WORDS[key][0], from, hint, ...more });
   const none = (text: string): FilterOption => ({ value: "none", label: text });
   const days = (key: DayFilter | "stale"): ListFilter => ({
-    key, label: label(key), word: key === "stale" ? "-seen" : SEARCH_WORDS[key][0], from: "days", single: true, hint: "30d",
+    key, label: label(key), word: key === "stale" ? "-seen" : SEARCH_WORDS[key][0], from: "days", single: true, sentence: true, hint: "30d",
     options: DAYS.map((n) => ({ value: String(n), label: dayText(n) })),
     free: (text) => { const n = daysOf(text); return n && !DAYS.includes(n) ? { value: String(n), label: dayText(n) } : null; },
   });
@@ -56,8 +60,8 @@ export function listFilters(tab: ListTab, o: { fields: readonly OwnField[]; owne
       ? [
           base("port", "counted", "8000-8999", { options: [none($t("inventory.filter.noPorts"))], free: (text) => (readPorts(text) ? { value: text.toLowerCase(), label: text.toLowerCase() } : null) }),
           base("service", "counted", "SSH"),
-          base("software", "counted", "nginx 1.28", { free: part }),
-          base("os", "counted", eg.os, { options: [none($t("inventory.filter.notKnown"))], free: part }),
+          base("software", "counted", "nginx<1.28", { free: versioned }),
+          base("os", "counted", eg.os, { options: [none($t("inventory.filter.notKnown"))], free: versioned }),
         ]
       : []),
     base("hostname", "written", "web-*", { options: [none($t("inventory.filter.noHostname"))], free: part }),
@@ -66,6 +70,7 @@ export function listFilters(tab: ListTab, o: { fields: readonly OwnField[]; owne
     base("country", "counted", "NO"),
     base("asn", "counted", "AS16509"),
     base("finding", "fixed", "critical", { options: [{ value: "open", label: $t("inventory.filter.findings.open") }, { value: "any", label: $t("inventory.filter.findings.any") }, { value: "none", label: $t("inventory.filter.findings.none") }, ...SEVERITIES.map((s) => ({ value: s, label: $t("inventory.filter.findings.severity", { severity: $t(`terms.severity.${s}`) }) }))] }),
+    { ...base("screenshot", "fixed", "any"), single: true, sentence: true, options: [{ value: "any", label: $t("inventory.value.yes") }, { value: "none", label: $t("inventory.value.no") }] },
     days("seen"),
     days("stale"),
     days("first"),
@@ -89,16 +94,32 @@ export function choose(q: ListQuery, key: FilterKey, values: readonly string[]):
   return { fields: all.length ? JSON.stringify(Object.fromEntries(all)) : undefined };
 }
 
+// ── Versions ──
+
+const SAID = { "<": "before", "<=": "upTo", ">": "after", ">=": "from" } as const;
+/** "from 1.3.9 and before 1.25.4". Empty without any. */
+export const versionsText = (bounds: Bounds): string => formatList(bounds.map((b) => (b.sign === "=" ? b.version : $t(`inventory.ask.versions.${SAID[b.sign]}`, { version: b.version }))));
+/** nginx>=1.3.9<1.25.4 in words. What is no comparison stays as it is. */
+export function softwareText(value: string): string {
+  const s = readSoftware(value);
+  if (!s) return value;
+  const { product } = s;
+  if (!s.bounds.length) return $t("inventory.ask.versions.unknown", { product });
+  return s.unsure ? $t("inventory.ask.versions.maybe", { product, versions: versionsText(s.bounds) }) : `${product} ${versionsText(s.bounds)}`;
+}
+
 /** What a chosen value is called. `called` has the names of people, systems and sources. */
 export function valueText(f: ListFilter, value: string, called: Record<string, string>): string {
   const v = value.replace(/^!/, "").replace(/^%21/, "!");
-  if (called[v]) return called[v];
+  if (called[v] && called[v] !== v) return called[v];
   const known = f.options?.find((o) => o.value === v || o.value === v.toLowerCase());
   if (known) return known.label;
   if (f.from === "days") return daysOf(v) ? dayText(daysOf(v)!) : v;
   if (f.key === "hosting") return providerName(v);
+  if (f.key === "country") return countryName(v, appLocale());
   if (f.key === "asn" && /^\d+$/.test(v)) return `AS${v}`;
   if (v === "true" || v === "false") return $t(v === "true" ? "inventory.value.yes" : "inventory.value.no");
+  if (f.key === "software" || f.key === "os") return softwareText(v);
   return v.replace(/^name:/, "");
 }
 

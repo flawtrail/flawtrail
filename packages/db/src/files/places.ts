@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, open, readFile, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, rename, rm, rmdir, stat, statfs } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { AssetError } from "./error";
 import { bucket, s3Settings } from "./s3";
@@ -174,6 +174,13 @@ export function places(): Places {
   const s3 = s3Settings(process.env);
   const disk = folder(uploadsRoot());
   return s3 ? { main: bucket(s3), before: disk, folder: disk } : { main: disk, before: null, folder: disk };
+}
+
+/** How full the disk with the uploads is. Null when they are in a bucket, or when nobody can tell. */
+export async function disk(): Promise<{ free: number; total: number } | null> {
+  if (s3Settings(process.env)) return null;
+  const at = await statfs(uploadsRoot()).catch(() => null);
+  return at && at.blocks > 0 ? { free: at.bavail * at.bsize, total: at.blocks * at.bsize } : null;
 }
 
 /** From wherever it is. */

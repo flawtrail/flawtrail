@@ -212,6 +212,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("reviewing what sources suggest"
     expect(await state(shop.id)).toBe("outdated");
   });
 
+  it("doesn't ask about the domain of a hosting company, whose names are only counted", async () => {
+    await give(nmap, [
+      { type: "ip", value: "203.0.113.14", names: ["vps1040216.harbour.example", "static.14.113.0.203.quay.example", "203-0-113-14.pier.example", "cb00710e.dock.example"], observedAt: at(3) },
+      { type: "ip", value: "203.0.113.15", names: ["web-2026.aster.example"], observedAt: at(3) },
+    ]);
+    expect((await db.InventoryProposal.where({ reason: "incomplete" }).all()).map((p) => p.what)).toEqual(["aster.example"]);
+  });
+
   it("takes a new one for another that is here", async () => {
     await give(nmap, [{ type: "host", value: "Portal-01", observedAt: at(2) }]);
     await give(agent, [{ type: "host", value: "portal-one", os: "Debian 13", observedAt: at(3) }]);

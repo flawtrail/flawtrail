@@ -107,10 +107,14 @@ async function answer(m: Record<string, unknown>): Promise<unknown> {
       needsClick();
       await navigator.clipboard.writeText(String(m.text));
       return null;
-    case "download":
+    case "download": {
       needsClick();
-      saveFile(new Blob([String(m.text)], { type: "text/plain" }), text(m.fileName, 120) || "download.txt");
+      const file = text(m.fileName, 120).trim() || "download.txt";
+      const { engagementId, findingId } = props.place ?? {};
+      await api(`/api/plugins/${props.plugin.id}/views/${props.view.id}/file`, { method: "POST", body: { engagementId, findingId, file }, quiet: true });
+      saveFile(new Blob([String(m.text)], { type: "text/plain" }), file);
       return null;
+    }
     default:
       throw new Error("Flawtrail doesn't know this request.");
   }

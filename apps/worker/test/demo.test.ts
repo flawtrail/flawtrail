@@ -130,7 +130,7 @@ describe.skipIf(!testDb)("its database", () => {
     const files = async () => (await readdir(uploads, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => f.name).sort();
     // The screenshots in its asset inventory.
     const own = await files();
-    expect(own).toHaveLength(5);
+    expect(own).toHaveLength(26);
     const picture = await storeAsset(Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001", "hex"), { kind: "image", userId: lead.id });
     await keepLight(db, picture.path, Buffer.alloc(10));
     expect(await files()).toHaveLength(own.length + 2);

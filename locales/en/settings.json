@@ -252,5 +252,83 @@
     "isOff": "{{name}} is deactivated",
     "cantDesign": "It can't edit report themes now, because whoever created the key can't manage them any more. Create a new key.",
     "cantInventory": "It can't open the asset inventory now, because whoever created the key can't do that any more. Create a new key."
+  },
+  "storage": {
+    "title": "Storage",
+    "used": "used by Flawtrail",
+    "disk": "Disk",
+    "free": "{{size}} free",
+    "ofDisk": "of {{size}}",
+    "almostFull": "Almost full",
+    "failed": "Couldn't load what takes up space",
+    "parts": {
+      "evidence": "Evidence",
+      "inventory": "Asset inventory",
+      "backups": "Backups",
+      "reports": "Reports",
+      "work": "Findings and engagements",
+      "extras": "Themes and plugins"
+    },
+    "about": {
+      "evidence": "{{pictures}} and {{files}}",
+      "work": "Texts, comments, audit log and search",
+      "extras": "{{themes}} and {{plugins}}",
+      "noBackups": "None yet",
+      "backupsLater": "Counted from the next backup on"
+    },
+    "count": {
+      "screenshots_one": "{{count}} screenshot",
+      "screenshots_other": "{{count}} screenshots",
+      "files_one": "{{count}} other file",
+      "files_other": "{{count}} other files",
+      "backups_one": "{{count}} kept",
+      "backups_other": "{{count}} kept",
+      "reports_one": "{{count}} delivered version",
+      "reports_other": "{{count}} delivered versions",
+      "themes_one": "{{count}} theme",
+      "themes_other": "{{count}} themes",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugins",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "weeks_one": "{{count}} week",
+      "weeks_other": "{{count}} weeks"
+    },
+    "inside": {
+      "pictures": "Screenshots",
+      "copies": "Smaller copies for fast viewing",
+      "files": "Other files",
+      "assets": "Assets, services and domains",
+      "originals": "Originals of blacked-out screenshots",
+      "history": "History",
+      "historyOf": "History, {{n}} changes",
+      "sources": "Data from sources",
+      "texts": "Findings, reports and comments",
+      "audit": "Audit log",
+      "locked": "Locked engagements",
+      "other": "Jobs, emails and sign-ins"
+    },
+    "tips": {
+      "title": "Free up space",
+      "inventoryGo": "Inventory settings",
+      "backups": {
+        "title": "Keep fewer backups",
+        "about": "{{count}} are kept and take up {{size}}: daily ones for {{days}} and weekly ones for {{weeks}}.",
+        "go": "Backup settings"
+      },
+      "originals": {
+        "title": "Delete old originals of blacked-out screenshots",
+        "about_one": "{{count}} is older than 90 days and takes up {{size}}. The blacked-out picture stays.",
+        "about_other": "{{count}} are older than 90 days and take up {{size}}. The blacked-out pictures stay."
+      },
+      "history": {
+        "title": "Keep a shorter history of assets",
+        "about": "{{n}} changes take up {{size}}."
+      },
+      "sources": {
+        "title": "Keep less of what sources sent",
+        "about": "{{n}} answers take up {{size}}. The details read from them stay."
+      }
+    }
   }
 }

@@ -227,7 +227,6 @@ function secretOf(s: CallScope, key: string, kind?: "secret" | "secretUrl"): str
   const setting = s.plugin.package.manifest.settings.find((x) => x.key === key);
   if (!setting || !isSecret(setting) || (kind && setting.type !== kind)) throw new Refusal("invalid", `The plugin has no secret "${key}".`);
   const stored = s.plugin.secrets[key];
-  if (!stored && s.plugin.environment[key]) return s.plugin.environment[key];
   if (!stored) throw new Refusal("invalid", `${setting.label} isn't set. An administrator can set it in Settings → Plugins.`);
   try {
     return decryptSecret(stored);
@@ -798,7 +797,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     return rows.map((r) => ({ key: r.key, value: r.value, finding: r.findingId, engagement: r.engagementId }));
   }),
 
-  "secrets.has": call(z.tuple([z.string().max(40)]), async (s, [key]) => !!(s.plugin.secrets[key] || s.plugin.environment[key])),
+  "secrets.has": call(z.tuple([z.string().max(40)]), async (s, [key]) => !!s.plugin.secrets[key]),
   "secrets.matches": call(z.tuple([z.string().max(40), z.string().max(MAX_RESPONSE)]), async (s, [key, given]) => {
     // Of the same length, whatever was given.
     const digest = (text: string) => createHash("sha256").update(text).digest();

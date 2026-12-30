@@ -3,8 +3,10 @@ import type { Policy } from "@flawtrail/core/inventory";
 import { db, type Db, type Row } from "../client";
 import { removeUnneededFile, storeAsset } from "../storage";
 import { sql } from "../sql";
-import { logChange, type By } from "./edit";
+import { newId } from "../ids";
+import { logChange, writeChanges, type By } from "./edit";
 import { inventoryPolicy } from "./policy";
+import { oldOriginal } from "./settings";
 
 // Screenshots of assets. A new one never takes the place of an older one. Of a picture with something blacked out there are
 // two files: the original, for few, and the copy that everybody else sees. No file is ever shared with a finding: it gets
@@ -57,12 +59,36 @@ export async function removeImageFiles(ids: readonly (string | null | undefined)
 
 const AT_ONCE = 200;
 
+/** Deletes the picture from before something was blacked out, for good. The other one stays. Without `by`: the settings say so. False when somebody changed it meanwhile. */
+export async function dropOriginal(image: { id: string; fileId: string; redactedId: string }, asset: Pick<Row<"InventoryAsset">, "id" | "customerId">, by?: By): Promise<boolean> {
+  const { id, fileId, redactedId } = image;
+  const done = await db.transaction(async (tx) => {
+    if (!(await tx.InventoryImage.where({ id, fileId, redactedId }).updateAndCount({ fileId: redactedId, redactedId: null }))) return false;
+    const at = new Date().toISOString();
+    await writeChanges(tx, [{ id: newId(), assetId: asset.id, customerId: asset.customerId, kind: "image", what: "originalDeleted", before: null, after: null, ...by, observedAt: at, at }]);
+    return true;
+  });
+  if (done) await removeImageFiles([fileId]);
+  return done;
+}
+
+async function dropOldOriginals(customerId: string | null, days: number): Promise<number> {
+  const old = await db.rows(
+    sql`SELECT i.id, i."fileId" AS file, i."redactedId" AS copy, a.id AS asset FROM "InventoryImage" i JOIN "InventoryAsset" a ON a.id = i."assetId" WHERE a."customerId" IS NOT DISTINCT FROM ${customerId} AND ${oldOriginal(days)}`,
+    { id: "text", file: "text", copy: "text", asset: "text" },
+  );
+  let gone = 0;
+  for (const i of old) if (await dropOriginal({ id: i.id, fileId: i.file, redactedId: i.copy }, { id: i.asset, customerId })) gone++;
+  return gone;
+}
+
 /**
  * Once a day: the pictures that are older than the settings keep them, and the files that no picture has any more, because
  * the asset or the customer was deleted or an upload stopped half way.
  */
-export async function tidyInventoryImages(): Promise<{ images: number; files: number }> {
+export async function tidyInventoryImages(): Promise<{ images: number; originals: number; files: number }> {
   let images = 0;
+  let originals = 0;
   const customers = await db.rows(sql`SELECT DISTINCT a."customerId" AS id FROM "InventoryImage" i JOIN "InventoryAsset" a ON a.id = i."assetId"`, { id: "text?" });
   const policies = new Map<string, Policy>();
   for (const { id } of customers) {
@@ -71,6 +97,7 @@ export async function tidyInventoryImages(): Promise<{ images: number; files: nu
     if (policy.images.months) images += await db.run(sql`
       DELETE FROM "InventoryImage" i USING "InventoryAsset" a
       WHERE a.id = i."assetId" AND a."customerId" IS NOT DISTINCT FROM ${id} AND i."createdAt" < (now() AT TIME ZONE 'UTC') - make_interval(months => ${policy.images.months}::int)`);
+    if (policy.images.originalDays) originals += await dropOldOriginals(id, policy.images.originalDays);
   }
   let files = 0;
   // An upload is stored before its record is there.
@@ -79,7 +106,7 @@ export async function tidyInventoryImages(): Promise<{ images: number; files: nu
     const left = await db.Asset.where((a) => and(a.kind.eq("inventory"), a.createdAt.lt(before), a.screenshots.none(), a.blackedOut.none())).select("id").limit(AT_ONCE).all();
     const gone = await removeImageFiles(left.map((a) => a.id));
     files += gone;
-    if (left.length < AT_ONCE || !gone) return { images, files };
+    if (left.length < AT_ONCE || !gone) return { images, originals, files };
   }
 }
 

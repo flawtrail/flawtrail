@@ -13,7 +13,7 @@
   "permissions": ["read:inventory", "write:inventory"],
   "hosts": ["api.ipapi.is"],
   "settings": [
-    { "key": "apiKey", "label": "API key", "type": "secret", "env": "IPAPI_API_KEY", "help": "Free from ipapi.is, for 1,000 lookups a day. Without one it answers about 25 a day, and doesn't give the country." },
+    { "key": "apiKey", "label": "API key", "type": "secret", "help": "Free from ipapi.is, for 1,000 lookups a day. Without one it answers about 25 a day, and doesn't give the country." },
     { "key": "perDay", "label": "Lookups a day at most", "type": "number", "default": 500, "min": 1, "max": 100000, "help": "The day starts at midnight UTC. Without an API key it is never more than 25." },
     { "key": "freshDays", "label": "Look an address up again after (days)", "type": "number", "default": 28, "min": 1, "max": 30, "help": "ipapi.is wants answers to be renewed within 30 days." }
   ],

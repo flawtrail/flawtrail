@@ -95,6 +95,8 @@ export interface PolicyImpact {
   history: { changes: number; assets: number; since: string | null };
   records: number;
   images: number;
+  /** Pictures from before something was blacked out. */
+  originals: number;
   /** Assets that go to the archive. */
   archive: number;
 }
@@ -103,7 +105,7 @@ export async function policyImpact(db: Db, c: PolicyChange): Promise<PolicyImpac
   const now = await kept(db);
   const { data, changed } = planned(now, c);
   const [before, after] = [await policies(db, now), await policies(db, c.customerId ? { ...now, customers: new Map(now.customers).set(c.customerId, data) } : { ...now, org: data })];
-  const out: PolicyImpact = { history: { changes: 0, assets: 0, since: null }, records: 0, images: 0, archive: 0 };
+  const out: PolicyImpact = { history: { changes: 0, assets: 0, since: null }, records: 0, images: 0, originals: 0, archive: 0 };
   // Those that would have the same rules are counted together: there can be hundreds of customers.
   const groups = (rule: (p: Policy) => object | null) => {
     const by = new Map<string, { rule: object; ids: string[] }>();
@@ -132,9 +134,12 @@ export async function policyImpact(db: Db, c: PolicyChange): Promise<PolicyImpac
   if (changed.includes("records"))
     for (const { rule, ids } of groups((p) => (p.records.months ? { months: p.records.months } : null)))
       out.records += (await db.rows(sql`SELECT count(*)::int AS n FROM "InventoryRecord" r WHERE ${oldRecord((rule as { months: number }).months)} AND r."assetId" IN (SELECT id FROM "InventoryAsset" WHERE ${among(ids)})`, { n: "int" }))[0]!.n;
-  if (changed.includes("images"))
+  if (changed.includes("images")) {
     for (const { rule, ids } of groups((p) => (p.images.months ? { months: p.images.months } : null)))
       out.images += (await db.rows(sql`SELECT count(*)::int AS n FROM "InventoryImage" i WHERE i."createdAt" < ${ago((rule as { months: number }).months)} AND i."assetId" IN (SELECT id FROM "InventoryAsset" WHERE ${among(ids)})`, { n: "int" }))[0]!.n;
+    for (const { rule, ids } of groups((p) => (p.images.originalDays ? { days: p.images.originalDays } : null)))
+      out.originals += (await db.rows(sql`SELECT count(*)::int AS n FROM "InventoryImage" i WHERE ${oldOriginal((rule as { days: number }).days)} AND i."assetId" IN (SELECT id FROM "InventoryAsset" WHERE ${among(ids)})`, { n: "int" }))[0]!.n;
+  }
   for (const type of ASSET_TYPES)
     if (changed.includes(`types.${type}`))
       for (const { rule, ids } of groups((p) => (typePolicy(p, type).archiveDays ? { days: typePolicy(p, type).archiveDays } : null)))
@@ -146,6 +151,8 @@ export async function policyImpact(db: Db, c: PolicyChange): Promise<PolicyImpac
 export const ago = (months: number) => sql`((now() AT TIME ZONE 'UTC') - make_interval(months => ${months}::int))`;
 /** What a source sent, as `r`. One that it goes on sending is as new as the last time. */
 export const oldRecord = (months: number) => sql`r."receivedAt" < ${ago(months)} AND NOT EXISTS (SELECT 1 FROM "InventoryObservation" o WHERE o."recordId" = r.id AND o."lastAt" >= ${ago(months)})`;
+/** A picture, as `i`, that something was blacked out in so many days ago. */
+export const oldOriginal = (days: number) => sql`EXISTS (SELECT 1 FROM "Asset" f WHERE f.id = i."redactedId" AND f."createdAt" < (now() AT TIME ZONE 'UTC') - make_interval(days => ${days}::int))`;
 /** Assets that went unseen for too long. Not one that somebody typed in and no source knows: nothing ever looks for that. */
 export const unseen = (type: AssetType, days: number) => sql`type = ${type} AND state = 'active' AND "mergedIntoId" IS NULL AND "lastSeenAt" < (now() AT TIME ZONE 'UTC') - make_interval(days => ${days}::int)
   AND ("createdById" IS NULL OR "firstSeenAt" <> "lastSeenAt" OR EXISTS (SELECT 1 FROM "InventoryObservation" o WHERE o."assetId" = "InventoryAsset".id)

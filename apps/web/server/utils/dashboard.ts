@@ -1,6 +1,7 @@
 import { ACTIVITY, OPEN_ENGAGEMENTS, OWNER_VISIBLE_ACTIONS, SEVERITIES, WRITING_ROLES, findingRef, isActivityAction, isTesterRole, joinAway, type OwnWidgetId, type Severity } from "@flawtrail/core";
 import { parseSla, allOf, always, and, count, everything, nothing, or, type Where } from "@flawtrail/db";
 import type { Waiting } from "./home";
+import { changedAssets, expiringCertificates, exposedAssets, newAssets, waitingReviews } from "./inventory/widgets";
 
 // What the widgets of the home page show. Only those on somebody's page are
 // asked for. Which ones they may have is decided in packages/core/src/dashboard.ts;
@@ -185,6 +186,12 @@ const load = {
       .all();
     return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
   },
+
+  assetChanges: changedAssets,
+  newAssets,
+  exposed: exposedAssets,
+  certificates: expiringCertificates,
+  assetReview: waitingReviews,
 
   // What happened lately where this person works: their engagements in full;
   // for owners, the remediation story of findings on their systems.

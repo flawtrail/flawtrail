@@ -48,7 +48,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the filters of a list", () => {
     const from = async (key: string, name: string) => sourceFor(db, "import", key, name, { ...usualRules("import"), exposure: "auto" });
     const give = async (assets: AssetReport[], more: Partial<Delivery> = {}) => takeIn(db, { source: await from("import:nmap", "Nmap"), customerId: aster, assets, ...more });
     await give([
-      { type: "ip", value: WEB, hostname: "web-01", environment: "Production", system: "PORTAL", owner: { group: "Platform" }, tags: ["PCI", "Edge"], os: "Debian 13", services: [{ port: 443, name: "https", software: [{ product: "nginx", version: "1.28.0" }] }, { port: 8443, name: "https", software: [{ product: "Jetty" }] }] },
+      { type: "ip", value: WEB, hostname: "web-01", environment: "Production", system: "PORTAL", owner: { group: "Platform" }, tags: ["PCI", "Edge"], os: "Debian 13", services: [{ port: 443, name: "https", software: [{ product: "nginx", version: "1.28.0" }, { product: "PHP", version: "8.3.1" }] }, { port: 8443, name: "https", software: [{ product: "Jetty" }] }] },
       { type: "ip", value: API, hostname: "api-01", environment: "Test", owner: { person: "Kari Nordmann" }, tags: ["Edge"], os: "Ubuntu 24.04", services: [{ port: 8443, name: "https", software: [{ product: "nginx", version: "1.26.3" }] }, { port: 53, transport: "udp", name: "domain" }] },
       { type: "ip", value: DB, hostname: "db-01", tags: ["PCI"], services: [{ port: 5432, name: "postgresql", software: [{ product: "PostgreSQL", version: "18.1" }] }] },
       { type: "ip", value: MAIL, hostname: "mail.aster.example" },
@@ -101,6 +101,26 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the filters of a list", () => {
     await db.InventoryService.where({ assetId: ids[DB]! }).updateAndCount({ state: "closed" });
     await finds({ software: "PostgreSQL" }, "software:PostgreSQL", []);
     await db.InventoryService.where({ assetId: ids[DB]! }).updateAndCount({ state: "open" });
+  });
+
+  it("compare versions as versions, and say apart where nobody knows", async () => {
+    await finds({ software: "nginx<1.28" }, "software:nginx<1.28", [API]);
+    await finds({ software: "nginx<=1.28" }, "software:nginx<=1.28", [WEB, API]);
+    // 1.9 comes before 1.26, and several ranges are one or the other.
+    await finds({ software: "nginx>=1.9<1.27,PostgreSQL>=18" }, "software:nginx>=1.9<1.27,PostgreSQL>=18", [API, DB]);
+    await finds({ software: "!nginx<1.28" }, "-software:nginx<1.28", [WEB, DB, MAIL, AWS, GHOST]);
+    await finds({ software: "nginx<1.28.1", port: "8443" }, "software:nginx<1.28.1 port:8443", [API]);
+    // Which Jetty it is, no scanner has said.
+    await finds({ software: "Jetty<12" }, "software:Jetty<12", []);
+    for (const software of ["Jetty<12?", "Jetty?"]) await finds({ software }, `software:${software}`, [WEB]);
+    await finds({ software: "nginx?" }, "software:nginx?", []);
+    // What was found beside the server of a service counts too, with a version and without.
+    for (const software of ["PHP", "PHP<8.4"]) await finds({ software, port: "443" }, `port:443 software:${software}`, [WEB]);
+    await finds({ software: "PHP", port: "8443" }, "port:8443 software:PHP", []);
+    await finds({ os: "Ubuntu<24.10" }, "os:Ubuntu<24.10", [API]);
+    await finds({ os: "Debian>=13" }, "os:Debian>=13", [WEB]);
+    for (const software of ["nginx<", "nginx<new", "<2"]) await finds({ software }, `software:${software}`, []);
+    expect(await values("port", { software: "nginx<1.28" })).toEqual([["8443/tcp", 1]]);
   });
 
   it("find who hosts it, where, and what it runs on", async () => {

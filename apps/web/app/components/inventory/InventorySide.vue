@@ -4,7 +4,14 @@ import { Icon, Menu, type MenuEntry } from "@flawtrail/ui";
 // Beside the list: whose inventory it is, its networks, its addresses on the internet by who hosts them, its domains,
 // and the views that were saved.
 
-const { side, customer, views, chosen } = useInventory();
+const { side, customer, views, chosen, refresh } = useInventory();
+const { mayChange, remove } = useSavedViews();
+const edited = shallowRef<SavedView>();
+const editing = ref(false);
+function edit(v: SavedView) {
+  edited.value = v;
+  editing.value = true;
+}
 const o = computed(() => side.value.overview!);
 const whose = computed(() => side.value.customers.find((c) => c.id === customer.value));
 const customers = computed<MenuEntry[]>(() =>
@@ -86,7 +93,16 @@ const domains = computed(() => (allDomains.value || o.value.domains.length <= FE
 
     <section aria-labelledby="inv-views" class="mt-4 border-t border-line pt-4">
       <h2 id="inv-views" class="flex items-center gap-2.5 px-4 pb-1.5 font-semibold text-ink"><Icon name="bookmark" :size="15" class="text-muted" />{{ $t("inventory.side.views") }}</h2>
-      <InventorySideRow v-for="v in views" :key="v.id" :to="viewPath(v, customer)" :active="chosen.view === v.id" :label="viewName(v)" :count="v.count" zero />
+      <template v-for="v in views" :key="v.id">
+        <InventorySideRow :to="viewPath(v, customer)" :active="chosen.view === v.id" :label="viewName(v)" :count="v.count" zero>
+          <template v-if="mayChange(v)" #more>
+            <Menu :items="[{ label: $t('app.common.edit'), icon: 'pencil-line', onSelect: () => edit(v) }, { label: $t('inventory.views.delete'), icon: 'trash-2', danger: true, onSelect: () => remove(v) }]" placement="bottom-end" width="min-w-40">
+              <button type="button" class="grid size-7 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink max-md:size-10" :aria-label="$t('inventory.views.more', { name: v.name })" :title="$t('inventory.views.more', { name: v.name })"><Icon name="ellipsis" :size="15" /></button>
+            </Menu>
+          </template>
+        </InventorySideRow>
+      </template>
     </section>
+    <SaveViewDialog v-model:open="editing" :customer="customer ?? 'own'" :view="edited" :shares="side.may.edit" @saved="refresh" />
   </div>
 </template>

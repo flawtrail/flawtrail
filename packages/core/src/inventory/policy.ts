@@ -10,7 +10,7 @@ export const MODES = ["auto", "review", "never"] as const;
 export type Mode = (typeof MODES)[number];
 
 const months = z.number().int().min(0).max(240);
-const COLUMNS = ["hostname", "exposure", "owner", "tags", "lastSeen", "environment", "system", "provider", "region", "asn", "country", "os", "ports", "firstSeen"] as const;
+const COLUMNS = ["hostname", "exposure", "owner", "tags", "lastSeen", "environment", "system", "provider", "region", "asn", "country", "os", "ports", "screenshot", "firstSeen"] as const;
 export const LIST_COLUMNS = COLUMNS;
 /** A column that comes with Flawtrail, or field:<key>. */
 const column = z.string().max(60).refine((c) => (COLUMNS as readonly string[]).includes(c) || /^field:[a-z][a-z0-9_]{0,40}$/.test(c));
@@ -70,6 +70,8 @@ export const policySchema = z.object({
       formats: z.array(z.enum(["png", "jpeg", "webp", "gif"])).min(1).default(["png", "jpeg", "webp"]),
       maxMb: z.number().int().min(1).max(25).default(10),
       months: months.default(0),
+      /** How many days the picture from before something was blacked out is kept after that. 0: as long as the other one. */
+      originalDays: z.number().int().min(0).max(3650).default(0),
       /** Agents, scans and plugins may add them. */
       fromSources: z.boolean().default(true),
       /** Copies may go to findings, engagements and reports, each time with somebody's yes. */

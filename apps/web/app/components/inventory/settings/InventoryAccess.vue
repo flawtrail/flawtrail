@@ -9,7 +9,7 @@ type Role = Access["roles"][number];
 const props = defineProps<{ access: Access | null }>();
 const { roles: pending } = useInventorySettings();
 
-const short = (key: string) => key.slice("inventory.".length) as "view" | "view_all" | "edit" | "review" | "originals" | "manage";
+const short = (key: string) => key.slice("inventory.".length) as "view" | "view_all" | "export" | "edit" | "review" | "originals" | "manage";
 const has = (r: Role): string[] => pending.value[r.id] ?? r.has;
 const ticked = (r: Role, p: string) => has(r).includes(p);
 /** Nobody gives, or takes, what they don't have themselves. */

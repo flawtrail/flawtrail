@@ -131,6 +131,37 @@ describe.skipIf(!hasDb)("the settings of the inventory", () => {
     expect(await values("contact", "owner")).toEqual([["name:Kari Nordmann", 1], ["name:Ola Nordmann", 1]]);
   });
 
+  it("let somebody rename, share and delete a view of their own, and a shared one only when they set up the inventory", async () => {
+    const make = async (as: string, body: object) => (await ask("views/index.post", { as, body: { customer: aster, query: { kind: "hosts", exposure: "exposed" }, ...body } })).id as string;
+    const names = async (as: string) => (await ask("views/index.get", { as, query: { customer: aster } })).items.map((v: { name: string }) => v.name).filter(Boolean).sort();
+    const rename = (as: string, id: string, body: object) => ask("views/[id].patch", { as, id, body });
+    const own = await make("rita", { name: "Exposed" });
+    // Nobody else knows of it.
+    for (const as of ["kim", "contact"]) await expect(rename(as, own, { name: "Mine", shared: false })).rejects.toMatchObject(refused(404));
+    await rename("rita", own, { name: "Exposed hosts", shared: false });
+    expect(await names("rita")).toEqual(["Exposed hosts"]);
+    expect(told).not.toHaveBeenCalled();
+    // Sharing takes the right to edit, as when it is made.
+    await expect(rename("rita", own, { name: "Exposed hosts", shared: true })).rejects.toMatchObject(refused(403));
+
+    const ours = await make("some", { name: "On the internet" });
+    await rename("some", ours, { name: "On the internet", shared: true });
+    expect(told).toHaveBeenLastCalledWith(expect.objectContaining({ action: "shared_inventory_view", metadata: { name: "On the internet" } }));
+    expect(await names("rita")).toEqual(["Exposed hosts", "On the internet"]);
+    await expect(rename("rita", ours, { name: "Other", shared: true })).rejects.toMatchObject(refused(403));
+    await expect(ask("views/[id].delete", { as: "rita", id: ours })).rejects.toMatchObject(refused(403));
+    // Whoever sets up the inventory can change what it is called, but not take it for themselves.
+    await expect(rename("kim", ours, { name: "Reachable", shared: false })).rejects.toMatchObject(refused(403));
+    await rename("kim", ours, { name: "Reachable", shared: true });
+    expect(told).toHaveBeenLastCalledWith(expect.objectContaining({ action: "changed_inventory_view", metadata: { name: "Reachable" } }));
+    await ask("views/[id].delete", { as: "kim", id: ours });
+    expect(told).toHaveBeenLastCalledWith(expect.objectContaining({ action: "deleted_inventory_view", metadata: { name: "Reachable" } }));
+    expect(await names("rita")).toEqual(["Exposed hosts"]);
+    // Somebody who sees another customer's inventory only doesn't reach it at all.
+    const theirs = (await ask("views/index.post", { as: "kim", body: { customer: orbit, name: "Orbit's", query: { kind: "hosts" }, shared: true } })).id;
+    await expect(rename("some", theirs, { name: "Mine", shared: true })).rejects.toMatchObject(refused(404));
+  });
+
   it("decide which fields one can filter by, and in which order they stand on the page", async () => {
     await give([{ type: "ip", value: "10.42.16.24", fields: { managed: true, data_classes: ["Internal", "Public"] } }, { type: "ip", value: "10.42.16.25", fields: { managed: false, data_classes: ["Public"] } }]);
     expect(await keys("rita", filter({ data_classes: "Internal" }))).toEqual(["10.42.16.24"]);

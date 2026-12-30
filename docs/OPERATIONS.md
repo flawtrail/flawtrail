@@ -477,6 +477,20 @@ backup. It does **not** protect:
 - **How many files there are, how large, and the SHA-256 of each.** That hash is
   its name, so someone who has a file already can tell that you have it too.
 
+### What takes up space
+
+**Settings → Status** begins with how much Flawtrail keeps and what that is: evidence, the asset inventory, backups, reports,
+findings and engagements, and themes and plugins. Press a part to see what is in it. Below the bar is how full the disk with the
+uploads is. With a bucket there is no such line.
+
+- Files count with their size as they were uploaded, and once, also when the same file was added several times.
+- The database counts with its indexes, as PostgreSQL says it. After you delete a lot, a table stays as large for
+  a while, and uses that room for what comes next.
+- Backups count with everything that lies in their folder or bucket. The worker measures it after each backup.
+
+When something large could be smaller, **Free up space** says what, how much it takes up and which setting that is: fewer backups, a
+shorter history of assets, less of what sources sent, or no originals of screenshots that were blacked out long ago. Nothing is deleted from that page.
+
 ### In an S3 bucket
 
 You only need this if you would rather have uploads in a bucket than in the folder.

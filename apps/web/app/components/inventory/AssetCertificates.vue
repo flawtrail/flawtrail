@@ -2,6 +2,8 @@
 import { EmptyState } from "@flawtrail/ui";
 // The certificates that were seen there, each once, with the services that show it.
 const props = defineProps<{ asset: AssetDetail }>();
+/** Ports where one would expect a certificate, when no source sent any. */
+const without = computed(() => props.asset.services.filter((s) => s.state === "open" && (s.tls || /https|tls|ssl/.test(s.name) || [443, 465, 636, 993, 995, 8443].includes(s.port))).map((s) => `${s.port}/${s.transport}`));
 const day = (d: string | null) => (d ? formatDate(d, { day: "numeric", month: "short", year: "numeric" }) : "");
 const certificates = computed(() => {
   const by = new Map<string, AssetDetail["certificates"][number] & { on: string[] }>();
@@ -16,7 +18,7 @@ const certificates = computed(() => {
 </script>
 
 <template>
-  <EmptyState v-if="!certificates.length" icon="badge-check" :title="$t('inventory.tls.none')" :description="$t('inventory.tls.noneHelp')" />
+  <EmptyState v-if="!certificates.length" icon="badge-check" :title="$t('inventory.tls.none')" :description="without.length ? $t('inventory.tls.noneSeen', { ports: formatList(without.slice(0, 5)), count: without.length }) : $t('inventory.tls.noneHelp')" />
   <ul v-else class="sk-card divide-y divide-line">
     <li v-for="c in certificates" :key="c.sha256" class="px-5 py-4 text-sm">
       <p class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><span class="font-medium text-ink [overflow-wrap:anywhere]">{{ certificateName(c) }}</span><span v-if="c.notAfter" :class="isPast(c.notAfter) ? 'text-danger' : 'text-muted'">{{ $t(isPast(c.notAfter) ? "inventory.ports.expired" : "inventory.ports.expires", { date: day(c.notAfter) }) }}</span></p>

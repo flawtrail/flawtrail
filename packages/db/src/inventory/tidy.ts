@@ -36,11 +36,12 @@ export interface Tidied {
   changes: number;
   records: number;
   images: number;
+  originals: number;
   archived: number;
   exposures: number;
 }
 export async function tidyInventory(db: Db, job: FollowJob = {}, now = new Date()): Promise<Tidied> {
-  const out: Tidied = { changes: 0, records: 0, images: 0, archived: 0, exposures: 0 };
+  const out: Tidied = { changes: 0, records: 0, images: 0, originals: 0, archived: 0, exposures: 0 };
   if (job.leads) await settleAgain(db, job.leads);
   for (const [customerId, policy] of await allPolicies(db)) {
     // First what adds to the history, then the history.
@@ -50,7 +51,7 @@ export async function tidyInventory(db: Db, job: FollowJob = {}, now = new Date(
     out.records += await dropRecords(db, customerId, policy);
     out.changes += await shorten(db, customerId, policy);
   }
-  out.images = (await tidyInventoryImages()).images;
+  ({ images: out.images, originals: out.originals } = await tidyInventoryImages());
   await db.Job.where((j) => and(j.type.in([TIDY_JOB, BULK_JOB]), j.id.neq(TIDY_JOB), j.status.in(["done", "failed"]), j.finishedAt.lt(new Date(now.getTime() - 3 * DAY_MS)))).deleteAndCount();
   return out;
 }

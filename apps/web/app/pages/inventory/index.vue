@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { InventorySearch } from "@flawtrail/core";
 import { onKeyStroke } from "@vueuse/core";
 import { Button, Dialog, EmptyState, LoadingText, Menu, Select, Tabs, Tag, toast, type MenuEntry } from "@flawtrail/ui";
 
@@ -79,6 +80,7 @@ const all = computed(() => {
     { value: "asn", label: $t("inventory.facts.asn") },
     { value: "country", label: $t("inventory.facts.country") },
     ...(listed.value === "hosts" ? [{ value: "os", label: $t("inventory.facts.os") }, { value: "ports", label: $t("inventory.list.ports") }] : []),
+    { value: "screenshot", label: $t("inventory.list.screenshot") },
     ...(about.value?.fields ?? []).map((f) => ({ value: `field:${f.key}`, label: f.label })),
     { value: "owner", label: $t("inventory.facts.owner"), sort: "owner" },
     { value: "tags", label: $t("inventory.facts.tags") },
@@ -96,6 +98,7 @@ const shownColumns = computed<string[]>({
 const columns = computed(() => all.value.filter((c) => shownColumns.value.includes(c.value)));
 
 // ── What is selected ──
+const selects = computed(() => may.value.edit || may.value.export);
 const back = useLastList();
 const cameBack = back.value && sameList(back.value.query, q.value) ? back.value : null;
 const chosen = ref<string[]>(cameBack?.chosen ?? []);
@@ -147,6 +150,18 @@ const addMenu = computed<MenuEntry[]>(() => [
   { label: $t("inventory.list.addAsset"), icon: "plus", onSelect: () => (adding.value = true) },
   { label: $t("inventory.list.import"), icon: "file-input", onSelect: () => navigateTo(`/inventory/import?customer=${customer.value}`) },
 ]);
+// ── Finding them another way ──
+const { me, can } = useMe();
+/** Whether the assistant is there for this person. */
+const asks = computed(() => !!me.value?.ai?.enabled && can("ai.use"));
+const affected = ref(false);
+/** What the assistant wrote stands in the filters, like what somebody writes. It is a new search, in the same place. */
+function searchFor({ list, search }: InventorySearch) {
+  const to = tabs.value.some((t) => t.value === list) ? list : (listed.value ?? "hosts");
+  const there = listFilters(to, { fields: about.value?.fields ?? [], owner: !about.value?.without.owner, environment: !about.value?.without.environment, inside: may.value.inside });
+  void change({ ...Object.fromEntries(FILTERS.map((k) => [k, undefined])), tab: to === usual.value ? undefined : to, sort: undefined, dir: undefined, ...filtersIn({}, search, there) });
+}
+
 // ── Views ──
 const viewQuery = computed(() => ({ ...at.value, ...Object.fromEntries(FILTERS.flatMap((k) => (q.value[k] ? [[k, q.value[k]]] : []))), kind: listed.value ? KIND_OF[listed.value] : undefined, sort: q.value.sort, dir: q.value.dir }));
 async function savedView(id: string) {
@@ -154,12 +169,10 @@ async function savedView(id: string) {
   const v = views.value.find((x) => x.id === id);
   if (v) await navigateTo(viewPath(v, customer.value));
 }
-const mayDelete = computed(() => !!view.value?.name && (view.value.mine || may.value.manage));
-async function deleteView() {
-  await api(`/api/inventory/views/${view.value!.id}`, { method: "DELETE" });
-  toast.success($t("inventory.views.deleted"));
-  await Promise.all([inventory.refresh(), change({ view: undefined })]);
-}
+const { mayChange, remove: removeView } = useSavedViews();
+const editing = ref(false);
+/** What it would be called by its filters: Servers in France and Canada. */
+const suggested = computed(() => viewNameFor(q.value, { tab: tab.value, place: name.value, filters: kinds.value, called: list.data.value?.called ?? {} }));
 
 // ── Changing them ──
 const putting = ref(false);
@@ -213,7 +226,10 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
             <h1 :class="['min-w-0 leading-tight text-ink [overflow-wrap:anywhere]', isNet ? 'font-mono text-[1.375rem] font-semibold tracking-[-0.02em] sm:text-[1.625rem]' : 'font-display text-[1.5rem] font-extrabold tracking-[-0.035em] sm:text-[1.75rem]']">{{ title }}</h1>
             <Tag v-if="about?.space && isNet" class="px-2 py-0.5 !text-xs">{{ about.space.kind === "public" ? $t("inventory.list.ownRange") : about.named?.name || about.space.name || $t("inventory.list.internalNetwork") }}</Tag>
             <Tag v-for="t in about?.named?.tags ?? []" :key="t" class="px-2 py-0.5 !text-xs">{{ t }}</Tag>
-            <Button v-if="mayDelete" size="xs" variant="ghost" icon="trash-2" @click="deleteView">{{ $t("inventory.views.delete") }}</Button>
+            <template v-if="view && mayChange(view)">
+              <Button size="xs" variant="ghost" icon="pencil-line" @click="editing = true">{{ $t("app.common.edit") }}</Button>
+              <Button size="xs" variant="ghost" icon="trash-2" @click="removeView(view)">{{ $t("inventory.views.delete") }}</Button>
+            </template>
           </div>
           <p class="mt-1 text-sm text-muted tabular-nums">{{ line }}</p>
         </div>
@@ -237,22 +253,27 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
         <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.list.tabs.label')" class="mb-4" list-class="px-0!" />
 
         <template v-if="listed">
-          <InventoryFilters ref="filterBar" v-model:shown="shownColumns" :tab="listed" :query="q" :filters="kinds" :within="filters" :called="list.data.value?.called ?? {}" :columns="all" @change="change" />
+          <InventoryFilters ref="filterBar" v-model:shown="shownColumns" :tab="listed" :query="q" :filters="kinds" :within="filters" :called="list.data.value?.called ?? {}" :columns="all" @change="change">
+            <template v-if="asks" #ask><AskSearch @found="searchFor" /></template>
+            <Button v-if="listed === 'hosts'" size="xs" variant="ghost" icon="shield-alert" class="max-sm:min-h-9" @click="affected = true">{{ $t("inventory.ask.open") }}</Button>
+            <ExportMenu v-if="may.export && total" quiet :target="{ customer: customer ?? 'own', filters }" :tab="listed" />
+          </InventoryFilters>
           <LoadFailed v-if="list.error.value" :title="$t('inventory.list.failed')" :again="list.refresh" />
           <LoadingText v-else-if="list.pending.value && !list.data.value">{{ $t("app.filter.loading") }}</LoadingText>
           <InventoryNoMatch v-else-if="!items.length && filtered" :query="q" :filters="kinds" :within="filters" @change="change" />
           <EmptyState v-else-if="!items.length" icon="search" :title="$t('inventory.list.nothing')" :description="$t(may.add ? 'inventory.list.nothingHelp' : 'inventory.list.nothingYet')" />
           <template v-else>
-            <div v-if="chosen.length && may.edit" class="sticky top-2 z-[2] mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-line-strong bg-raised px-3 py-2 text-sm shadow-float" role="status">
+            <div v-if="chosen.length && selects" class="sticky top-2 z-[2] mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-line-strong bg-raised px-3 py-2 text-sm shadow-float" role="status">
               <span class="font-medium text-ink tabular-nums">{{ whole ? $t("inventory.list.allChosen", { count: formatNumber(total) }) : $t("inventory.list.chosen", { count: chosen.length }) }}</span>
               <button v-if="!whole && chosen.length < total && chosen.length >= items.length" type="button" class="text-accent-text hover:underline" @click="whole = true">{{ $t("inventory.list.chooseAll", { count: formatNumber(total) }) }}</button>
               <div class="ml-auto flex items-center gap-2 max-sm:-ml-0.5">
-                <Button size="xs" icon="tags" @click="tagging = true">{{ $t("inventory.list.tabs.tags") }}</Button>
-                <Button size="xs" :icon="putAway ? 'archive' : 'archive-restore'" :loading="putting && !asking" @click="whole ? (asking = true) : setState()">{{ $t(putAway ? "inventory.form.archive" : "inventory.form.restore") }}</Button>
+                <ExportMenu v-if="may.export" :target="target" :tab="listed" />
+                <Button v-if="may.edit" size="xs" icon="tags" @click="tagging = true">{{ $t("inventory.list.tabs.tags") }}</Button>
+                <Button v-if="may.edit" size="xs" :icon="putAway ? 'archive' : 'archive-restore'" :loading="putting && !asking" @click="whole ? (asking = true) : setState()">{{ $t(putAway ? "inventory.form.archive" : "inventory.form.restore") }}</Button>
                 <Button size="xs" variant="ghost" @click="chosen = []">{{ $t("inventory.list.unselect") }}</Button>
               </div>
             </div>
-            <InventoryRows v-model:chosen="chosen" :tab="listed" :items="items" :columns="columns" :sort="sort" :dir="dir" :selects="may.edit" :class="list.pending.value && 'opacity-60 transition-opacity'" @sort="setSort" @open="remember" />
+            <InventoryRows v-model:chosen="chosen" :tab="listed" :items="items" :columns="columns" :sort="sort" :dir="dir" :selects="selects" :class="list.pending.value && 'opacity-60 transition-opacity'" @sort="setSort" @open="remember" />
             <footer class="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm text-muted">
               <p class="tabular-nums">{{ $t("inventory.list.range", { from: formatNumber((page - 1) * Number(ask.per) + 1), to: formatNumber(Math.min(total, page * Number(ask.per))), total: $t(`inventory.list.${listed}`, { count: total }) }) }}</p>
               <div class="flex items-center gap-2">
@@ -276,7 +297,9 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
           <Button variant="primary" :loading="putting" @click="setState">{{ $t(putAway ? "inventory.form.archive" : "inventory.form.restore") }}</Button>
         </template>
       </Dialog>
-      <SaveViewDialog v-model:open="saving" :customer="customer" :query="viewQuery" :shares="may.edit" @saved="savedView" />
+      <LazyFindAffected v-if="affected" v-model:open="affected" :customer="customer" :ai="asks" :shares="may.edit" @saved="inventory.refresh()" />
+      <SaveViewDialog v-model:open="saving" :customer="customer" :query="viewQuery" :suggested="suggested" :shares="may.edit" @saved="savedView" />
+      <SaveViewDialog v-if="view" v-model:open="editing" :customer="customer" :view="view" :shares="may.edit" @saved="inventory.refresh()" />
     </template>
   </PageBody>
 </template>

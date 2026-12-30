@@ -38,6 +38,8 @@ export interface AssetRow {
   inheritedTags: string[];
   system: { id: string; key: string; name: string } | null;
   ports: number;
+  /** The screenshot that stands for it, as this person may see it, and how many there are. */
+  image: { id: string; copy: string; count: number } | null;
   /** A domain: where it leads now. */
   leadsTo: { value: string; provider: string }[];
   firstSeenAt: string | null;
@@ -74,8 +76,8 @@ function orderOf(sort: (typeof SORTS)[number], seen: ListRules): { by: string; d
   };
 }
 
-export async function listAssets(user: SessionUser, customerId: string | null, q: z.output<typeof listSchema>) {
-  const seen = await listRules(user, customerId);
+export async function listAssets(user: SessionUser, customerId: string | null, q: z.output<typeof listSchema>, given?: ListRules) {
+  const seen = given ?? (await listRules(user, customerId));
   const where = await assetsFor(user, customerId, q, seen);
   const order = orderOf(q.sort, seen);
   const dir = asIs(`${q.dir ?? order.dir} NULLS LAST`);
@@ -101,7 +103,7 @@ export async function countAssets(user: SessionUser, customerId: string | null, 
 /** Rows for a list, in the order of these ids, which were found with inventoryScope. */
 async function rowsOf(user: SessionUser, customerId: string | null, ids: string[], { fields }: ListRules): Promise<AssetRow[]> {
   if (!ids.length) return [];
-  const [policy, assets, ports, leads, exposures, sources] = await Promise.all([
+  const [policy, assets, ports, leads, exposures, images, sources] = await Promise.all([
     inventoryPolicy(db, customerId),
     db.InventoryAsset.where((a) => a.id.in(ids))
       .select("id", "type", "key", "name", "hostname", "exposure", "exposedVia", "environment", "provider", "region", "asn", "asnName", "country", "os", "tags", "inheritedTags", "firstSeenAt", "lastSeenAt", "state", "fields", "winners")
@@ -116,8 +118,15 @@ async function rowsOf(user: SessionUser, customerId: string | null, ids: string[
       { id: "text", value: "text", provider: "text" },
     ),
     db.InventoryExposure.where((e) => e.assetId.in(ids)).orderBy((e) => e.observedAt.desc()).select("assetId", "level", "how", "via", "sourceId", "observedAt").all(),
+    // The main one, or the newest.
+    db.rows(
+      sql`SELECT DISTINCT ON ("assetId") "assetId" AS "assetId", id, COALESCE("redactedId", '') AS copy, count(*) OVER (PARTITION BY "assetId")::int AS n FROM "InventoryImage"
+        WHERE "assetId" = ANY(${ids}::text[]) AND (${!user.outside} OR visibility = 'shared') ORDER BY "assetId", "primary" DESC, COALESCE("capturedAt", "createdAt") DESC, id`,
+      { assetId: "text", id: "text", copy: "text", n: "int" },
+    ),
     sourceNames(user),
   ]);
+  const pictures = new Map(images.map((i) => [i.assetId, { id: i.id, copy: i.copy, count: i.n }]));
   const byId = new Map(assets.map((a) => [a.id, a]));
   const open = new Map(ports.map((p) => [p.id, p.n]));
   return ids.flatMap((id) => {
@@ -141,6 +150,7 @@ async function rowsOf(user: SessionUser, customerId: string | null, ids: string[
       owners: who.filter((c) => c.field === first?.field).length,
       ownerFrom: sources.get(first?.sourceId ?? "")?.name ?? "",
       ports: open.get(id) ?? 0,
+      image: pictures.get(id) ?? null,
       leadsTo: leads.filter((l) => l.id === id).map((l) => ({ value: l.value, provider: l.provider && providerName(l.provider) })),
       firstSeenAt: a.firstSeenAt?.toISOString() ?? null,
       lastSeenAt: a.lastSeenAt?.toISOString() ?? null,

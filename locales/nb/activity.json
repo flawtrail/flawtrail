@@ -65,6 +65,7 @@
     "deleted_finding": "slettet funnet {{what}}",
     "added_evidence": "la til bevis i {{what}}",
     "removed_evidence": "fjernet bevis fra {{what}}",
+    "downloaded_evidence": "lastet ned bevis fra {{what}}",
     "marked_picture": "redigerte et bilde i {{what}}",
     "restored_finding_version": "gjenopprettet en tidligere versjon av {{what}}",
     "reported_finding": "meldte {{what}} til innboksen",
@@ -209,6 +210,9 @@
     "deleted_asset_image": "slettet et skjermbilde på eiendelen {{what}}",
     "opened_asset_original": "åpnet et originalt skjermbilde av eiendelen {{what}}",
     "imported_assets": "importerte eiendeler fra {{what}}",
+    "exported_asset": "lastet ned eiendelen {{what}}",
+    "exported_assets": "lastet ned eiendeler fra {{what}}",
+    "downloaded_asset_image": "lastet ned et skjermbilde av eiendelen {{what}}",
     "reviewed_assets": "vurderte forslag for {{what}}",
     "linked_asset": "koblet en eiendel til funnet {{what}}",
     "unlinked_asset": "fjernet en eiendel fra funnet {{what}}",
@@ -222,7 +226,8 @@
     "changed_asset_link": "endret hvilken del av en eiendel funnet berører {{what}}",
     "changed_asset_note": "endret et notat om eiendelen {{what}}",
     "shared_inventory_view": "delte visningen {{what}} i eiendelsoversikten",
-    "deleted_inventory_view": "slettet den delte visningen {{what}} i eiendelsoversikten"
+    "deleted_inventory_view": "slettet den delte visningen {{what}} i eiendelsoversikten",
+    "changed_inventory_view": "endret den delte visningen {{what}} i eiendelsoversikten"
   },
   "groups": {
     "auth": "Innlogging",

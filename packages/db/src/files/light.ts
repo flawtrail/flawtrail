@@ -95,7 +95,7 @@ export async function keepLight(db: Db, path: string, copy: Buffer | null): Prom
       }
       const made = !!copy && copy.length <= original.size * SMALLER;
       if (made) await places().main.write(at, seal(at, copy));
-      await tx.LightCopy.where({ path }).updateAndCount({ status: made ? "made" : "none" });
+      await tx.LightCopy.where({ path }).updateAndCount({ status: made ? "made" : "none", size: made ? copy.length : 0 });
       return made;
     },
     { timeout: 60_000 },

@@ -1,17 +1,23 @@
 import {
-  ENVIRONMENT_FIELD, EXPOSURES, PROVIDERS, daysOf, domainKey, isAssetType, isDayFilter, isWho, likeText, parseIp, parseNetwork, providerName, readPorts, readSearch, servicesCalled,
+  ENVIRONMENT_FIELD, EXPOSURES, PROVIDERS, asksVersion, countriesCalled, daysOf, domainKey, isAssetType, isDayFilter, isWho, likeText, parseIp, parseNetwork, providerName, readPorts, readSearch, servicesCalled, softwareIs,
   type AssetField, type AssetType, type SearchFilter,
 } from "@flawtrail/core/inventory";
 import { SEVERITIES } from "@flawtrail/core";
-import { and, anyOf, bothMatch, contains, everything, hasSome, holds, isEmpty, joined, lacks, matches, not, nothing, only, or, saysMatch, sql, startsWith, type On, type Where } from "@flawtrail/db";
+import { loadedLanguages } from "@flawtrail/i18n";
+import { and, anyOf, contains, everything, hasSome, holds, isEmpty, joined, lacks, matches, not, nothing, only, or, saysMatch, sql, startsWith, type On, type Where } from "@flawtrail/db";
+import type { ServiceData } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
 import { LIST_KINDS, OWNERS, isChange, isHosted, listRules, ownersSeen, within, type Filters, type ListRules } from "../inventory";
+import { imagesFor } from "./images";
+import { softwareCalled, systemsCalled } from "./software";
 
 // Which assets a list, a count or a change to many is about. The filters come from the page's address and from what
 // somebody wrote in the search box, and both mean the same: port=443 is port:443.
 
 type Assets = Where<"InventoryAsset">;
 /** Those that take several values. One that begins with ! is one that it mustn't have. */
+/** What a country can be called when somebody writes it. */
+const COUNTRY_LANGUAGES = loadedLanguages();
 type ListFilter = Exclude<SearchFilter, "state" | "seen" | "first" | "changed" | "expires">;
 interface Asked {
   lists: Partial<Record<ListFilter, readonly string[]>>;
@@ -49,7 +55,7 @@ export async function assetsFor(user: SessionUser, customerId: string | null, f:
 
 const saidIn = (f: Filters, seen: ListRules) => readSearch(f.q ?? "", [...seen.fields.values()].filter((d) => d.filterable).map((d) => d.key));
 const asked = (f: Filters): Asked => ({
-  lists: Object.fromEntries((["port", "service", "software", "os", "exposure", "tag", "owner", "environment", "system", "hosting", "regions", "country", "asn", "hostname", "finding", "source"] as const).flatMap((k) => (f[k]?.length ? [[k, f[k]]] : []))),
+  lists: Object.fromEntries((["port", "service", "software", "os", "exposure", "tag", "owner", "environment", "system", "hosting", "regions", "country", "asn", "hostname", "finding", "screenshot", "source"] as const).flatMap((k) => (f[k]?.length ? [[k, f[k]]] : []))),
   days: Object.fromEntries((["seen", "first", "changed", "expires", "stale"] as const).flatMap((k) => (f[k] ? [[k, f[k]]] : []))),
   fields: fieldsIn(f.fields),
 });
@@ -95,23 +101,53 @@ function parted(values: readonly string[] = []): { yes: string[]; no: string[] }
 }
 
 const SERVING = ["port", "service", "software"] as const;
-const SERVES: Record<(typeof SERVING)[number], (value: string) => Where<"InventoryService">> = {
+type Serves = Record<(typeof SERVING)[number], (value: string) => Where<"InventoryService">>;
+const servesFor = async (lists: Asked["lists"], seen: ListRules): Promise<Serves> => ({
   port: (v) => {
     const p = readPorts(v);
     return p ? (s) => and(p.from === p.to ? s.port.eq(p.from) : and(s.port.gte(p.from), s.port.lte(p.to)), p.transport ? s.transport.eq(p.transport) : everything()) : nothing;
   },
   service: (v) => (s) => (v.includes("*") ? matches(s.name, v) : s.name.in(servicesCalled(v))),
-  software: (v) => (s) => bothMatch(s.product, s.version, v),
-};
+  software: await softwareCalled(lists.software, seen),
+});
 /** Port, service and software that go together are one service: nginx on 8443, not nginx somewhere and something on 8443. */
-const servicesIn = (lists: Asked["lists"]): Where<"InventoryService">[] =>
+const servicesIn = (lists: Asked["lists"], serves: Serves): Where<"InventoryService">[] =>
   SERVING.flatMap((key) => {
     const { yes } = parted(lists[key]);
     const some = yes.filter((v) => v !== "any" && v !== "none");
-    return [...(some.length ? [anyOf(...some.map(SERVES[key]))] : []), ...(yes.includes("any") ? [everything] : [])];
+    return [...(some.length ? [anyOf(...some.map(serves[key]))] : []), ...(yes.includes("any") ? [everything] : [])];
   });
 /** The open services that these filters are about, for counting what is on them. */
-export const servicesFor = (f: Filters, seen: ListRules): Where<"InventoryService"> => (s) => and(s.state.eq("open"), ...servicesIn({ ...written(saidIn(f, seen)).lists, ...asked(f).lists }).map((r) => r(s)));
+export async function servicesFor(f: Filters, seen: ListRules): Promise<Where<"InventoryService">> {
+  const lists = { ...written(saidIn(f, seen)).lists, ...asked(f).lists };
+  const rules = servicesIn(lists, await servesFor(lists, seen));
+  return (s) => and(s.state.eq("open"), ...rules.map((r) => r(s)));
+}
+
+/** One product on one port of an asset. */
+export interface FoundSoftware {
+  id: string;
+  port: number;
+  transport: string;
+  name: string;
+  product: string;
+  version: string;
+}
+/** What a search about ports, services or software found on each of these assets, so that nobody has to open them to see it. */
+export async function foundOn(ids: string[], f: Filters, seen: ListRules): Promise<Map<string, FoundSoftware[]>> {
+  const lists = { ...written(saidIn(f, seen)).lists, ...asked(f).lists };
+  const out = new Map<string, FoundSoftware[]>();
+  if (!ids.length || !SERVING.some((key) => parted(lists[key]).yes.some((v) => v !== "none"))) return out;
+  const software = parted(lists.software).yes.filter((v) => v !== "any" && v !== "none");
+  const rows = await db.InventoryService.where((s) => s.assetId.in(ids)).where(await servicesFor(f, seen)).orderBy([(s) => s.port.asc(), (s) => s.transport.asc()]).select("id", "assetId", "port", "transport", "name", "product", "version", "data").all();
+  for (const { assetId, data, product, version, ...service } of rows) {
+    const beside = ((data as ServiceData).software ?? []).map((s) => ({ product: s.product ?? "", version: s.version ?? "" }));
+    const all = [{ product, version }, ...beside];
+    const those = software.length ? all.filter((s, i) => software.some((v) => softwareIs(v, s)) && all.findIndex((x) => x.product === s.product && x.version === s.version) === i) : all.slice(0, 1);
+    out.set(assetId, [...(out.get(assetId) ?? []), ...those.map((s) => ({ ...service, ...s }))]);
+  }
+  return out;
+}
 
 async function rulesFor(user: SessionUser, customerId: string | null, { lists, days, fields }: Asked, seen: ListRules): Promise<Assets[]> {
   const out: Assets[] = [];
@@ -122,21 +158,24 @@ async function rulesFor(user: SessionUser, customerId: string | null, { lists, d
     for (const v of no) out.push(except(rule(v)));
   };
 
+  const serves = await servesFor(lists, seen);
   const chosen = SERVING.map((key) => parted(lists[key]).yes).filter((yes) => yes.length);
   if (chosen.length) {
-    const [service, fits] = [servicesIn(lists), [] as Assets[]];
+    const [service, fits] = [servicesIn(lists, serves), [] as Assets[]];
     if (chosen.every((yes) => yes.includes("none"))) fits.push((a) => a.services.none((s) => s.state.eq("open")));
     if (chosen.every((yes) => yes.some((v) => v !== "none"))) fits.push((a) => a.services.some((s) => and(s.state.eq("open"), ...service.map((r) => r(s)))));
     out.push(anyOf(...fits));
   }
   for (const key of SERVING)
-    for (const v of parted(lists[key]).no) out.push(v === "none" ? (a) => a.services.some((s) => s.state.eq("open")) : (a) => a.services.none((s) => and(s.state.eq("open"), v === "any" ? everything() : SERVES[key](v)(s))));
+    for (const v of parted(lists[key]).no) out.push(v === "none" ? (a) => a.services.some((s) => s.state.eq("open")) : (a) => a.services.none((s) => and(s.state.eq("open"), v === "any" ? everything() : serves[key](v)(s))));
 
   add(lists.exposure, (v) => ((EXPOSURES as readonly string[]).includes(v.toLowerCase()) ? (a) => a.exposure.eq(v.toLowerCase()) : nothing));
-  add(lists.os, (v) => (a) => (v === "none" ? a.os.eq("") : matches(a.os, v, { part: true })));
+  const systems = await systemsCalled(customerId, lists.os ?? []);
+  add(lists.os, (v) => (a) => (v === "none" ? a.os.eq("") : asksVersion(v) ? a.os.in(systems(v)) : matches(a.os, v, { part: true })));
   add(lists.hosting, (v) => (a) => (v === "none" ? a.provider.eq("") : or(matches(a.provider, v), a.provider.in(Object.keys(PROVIDERS).filter((key) => providerName(key).toLowerCase().includes(v.toLowerCase()))))));
   add(lists.regions, (v) => (a) => (v === "none" ? a.region.eq("") : matches(a.region, v)));
-  add(lists.country, (v) => (a) => (v === "none" ? a.country.eq("") : matches(a.country, v)));
+  add(lists.country, (v) => (a) => (v === "none" ? a.country.eq("") : or(matches(a.country, v), a.country.in(countriesCalled(v, COUNTRY_LANGUAGES)))));
+  add(lists.screenshot, (v) => (/^(?:any|yes|true)$/i.test(v) ? (a) => a.images.some(imagesFor(user)) : /^(?:none|no|false)$/i.test(v) ? (a) => a.images.none(imagesFor(user)) : nothing));
   add(lists.asn, (v) => (a) => (/^(?:as)?\d{1,10}$/i.test(v) ? a.asn.eq(Number(v.replace(/^as/i, ""))) : matches(a.asnName, v, { part: true })));
   add(lists.hostname, (v) => (a) => {
     if (v === "none") return a.hostname.eq("");

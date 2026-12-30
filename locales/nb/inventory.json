@@ -62,7 +62,6 @@
   "views": {
     "exposed": "Åpne for internett",
     "unassigned": "Uten eier",
-    "changed": "Nylig endret",
     "save": "Lagre visning",
     "saveTitle": "Lagre denne visningen",
     "saveHelp": "Tar vare på det som er valgt nå: nettverket, filtrene og rekkefølgen.",
@@ -72,7 +71,31 @@
     "sharedHelp": "Ellers er det bare du som ser den.",
     "saved": "Visningen er lagret",
     "delete": "Slett visning",
-    "deleted": "Visningen er slettet"
+    "deleted": "Visningen er slettet",
+    "more": "Rediger eller slett {{name}}",
+    "editTitle": "Rediger visning",
+    "suggest": {
+      "hosts": "Servere",
+      "domains": "Domener",
+      "applications": "Applikasjoner",
+      "exposedHosts": "Servere åpne for internett",
+      "exposedDomains": "Domener åpne for internett",
+      "exposedApplications": "Applikasjoner åpne for internett",
+      "in": "{{what}} i {{where}}",
+      "at": "{{what}} hos {{where}}",
+      "under": "{{what}} under {{where}}",
+      "with": "{{what}} med {{things}}",
+      "port_one": "port {{ports}}",
+      "port_other": "portene {{ports}}",
+      "findings": "funn med alvorlighetsgrad {{severity}}",
+      "tagged": "tagget {{tags}}",
+      "owner": "eid av {{who}}",
+      "not": "ikke {{what}}",
+      "more": "{{count}} til",
+      "screenshots": "skjermbilder",
+      "noScreenshots": "uten skjermbilder"
+    },
+    "changed": "Nylig endret"
   },
   "list": {
     "known_one": "{{count}} kjent IP av {{room}} adresser",
@@ -146,7 +169,8 @@
     "more": "Detaljer",
     "networks_one": "{{count}} nettverk",
     "networks_other": "{{count}} nettverk",
-    "nothingYet": "Eiendeler kommer hit når noen importerer en skanning, eller når en agent eller plugin rapporterer dem."
+    "nothingYet": "Eiendeler kommer hit når noen importerer en skanning, eller når en agent eller plugin rapporterer dem.",
+    "screenshot": "Skjermbilde"
   },
   "filter": {
     "port": "Åpen port",
@@ -190,7 +214,8 @@
       "stale": "Ikke sett på",
       "first": "Ny siste",
       "changed": "Endret siste",
-      "expires": "Sertifikat utløper innen"
+      "expires": "Sertifikat utløper innen",
+      "screenshot": "Har skjermbilder"
     },
     "notKnown": "Ukjent",
     "noSystem": "Uten system",
@@ -319,7 +344,9 @@
     "edit": "Rediger",
     "copy": "Kopier adressen",
     "under": "Under",
-    "exposureUnknown": "Ukjent eksponering"
+    "exposureUnknown": "Ukjent eksponering",
+    "same": "Se alle eiendeler med samme {{what}}",
+    "sameOf": "Alle eiendeler til {{name}}"
   },
   "ports": {
     "port": "Port",
@@ -350,7 +377,9 @@
     "total_other": "{{count}} åpne porter",
     "ofKind": "{{count}} {{transport}}",
     "none": "Ingen kjente porter",
-    "noneHelp": "Importer en portskanning, eller la en agent rapportere tjenestene den finner."
+    "noneHelp": "Importer en portskanning, eller la en agent rapportere tjenestene den finner.",
+    "bannerAll": "Vis hele banneret",
+    "bannerLess": "Vis mindre"
   },
   "names": {
     "name": "Navn",
@@ -385,7 +414,9 @@
     "until": "Gyldig til",
     "used": "Sett på",
     "none": "Ingen kjente sertifikater",
-    "noneHelp": "De følger med skanninger som ser på TLS."
+    "noneHelp": "De følger med skanninger som ser på TLS.",
+    "noneSeen_one": "Port {{ports}} er åpen, men ingen kilde har sendt et sertifikat for den. Enten så ikke kilden etter TLS der, eller så svarte tjenesten uten.",
+    "noneSeen_other": "Portene {{ports}} er åpne, men ingen kilde har sendt et sertifikat for dem. Enten så ikke kilden etter TLS der, eller så svarte tjenestene uten."
   },
   "findings": {
     "none": "Ingen koblede funn",
@@ -557,7 +588,9 @@
     "drop": "Lim inn et skjermbilde, eller slipp en fil her.",
     "choose": "Velg en fil",
     "caption": "Bildetekst",
-    "captionPlaceholder": "Kundeportal, innlogging"
+    "captionPlaceholder": "Kundeportal, innlogging",
+    "of_one": "Skjermbilde av {{name}}",
+    "of_other": "{{count}} skjermbilder av {{name}}"
   },
   "form": {
     "required": "{{field}} (må fylles ut)",
@@ -606,9 +639,8 @@
     "networkHelp": "Flere interne nettverk kan ha samme adresse eller navn."
   },
   "plugins": {
-    "fromEnvironment": "Fra servermiljøet ({{name}})",
-    "often": "Hvor ofte den synkroniserer",
-    "oftenHelp": "Den første synkroniseringen starter på utvidelsens egen side. Der står det hvor mye den kommer til å slå opp.",
+    "often": "Slå opp av seg selv",
+    "oftenHelp": "Det skjer i bakgrunnen, innenfor grensene i pluginens egne innstillinger. Den første synkroniseringen må startes av en person, under Lookups, der det står hvor mange oppslag det blir.",
     "never": "Bare når noen starter den",
     "minutes_one": "Hvert minutt",
     "minutes_other": "Hvert {{count}}. minutt",
@@ -616,7 +648,17 @@
     "hours_other": "Hver {{count}}. time",
     "days_one": "Hver dag",
     "days_other": "Hver {{count}}. dag",
-    "page": "Åpne siden til utvidelsen"
+    "page": "Åpne siden til utvidelsen",
+    "assets": "Eiendeler",
+    "assetsHelp": "Hvem sine eiendeler {{name}} kan slå opp eller legge til på, og hvor ofte den gjør det av seg selv.",
+    "whose": "Hvem sine eiendeler",
+    "nobody": "{{name}} gjør ingenting før du velger noen her.",
+    "rules": "Hva den kan endre, og hvor feltene dens havner",
+    "allowTitle": "La {{name}} slå opp disse eiendelene?",
+    "allowHelp": "{{name}} kan ikke slå opp eiendelene til {{customer}} ennå. Det den slår opp, sendes til den tjenesten, så en administrator bestemmer. Bare offentlige adresser blir sendt.",
+    "only": "Bare {{customer}}",
+    "allow": "Tillat og slå opp",
+    "discard": "Forkast endringene"
   },
   "affected": {
     "title": "Berørte eiendeler",
@@ -801,7 +843,11 @@
       "keep": "behold eller avvis",
       "details": "detaljer"
     },
-    "without": "Uten den"
+    "without": "Uten den",
+    "assetDone": "Alt om {{name}} er besvart",
+    "thisAsset": "denne eiendelen",
+    "otherWaiting_one": "{{count}} forslag om noe annet venter.",
+    "otherWaiting_other": "{{count}} forslag om andre eiendeler venter."
   },
   "gives": {
     "open": "Oppdater eiendelsoversikten",
@@ -1297,7 +1343,9 @@
       "archive_one": "{{count}} eiendel går til arkivet. Du kan gjenopprette den.",
       "archive_other": "{{count}} eiendeler går til arkivet. Du kan gjenopprette dem.",
       "forGood": "Det som slettes, kan ikke hentes tilbake.",
-      "save": "Lagre og slett"
+      "save": "Lagre og slett",
+      "originals_one": "Originalen til {{count}} sladdet skjermbilde",
+      "originals_other": "Originalene til {{count}} sladdede skjermbilder"
     },
     "scans": {
       "title": "Skanninger som importeres for funn",
@@ -1524,7 +1572,10 @@
       "checked": "Be om en sjekk før et urørt bilde deles",
       "checkedHelp": "Et bilde uten noe sladdet krever haken «Jeg har sjekket det, ingenting i det må skjules».",
       "originals": "Hvem som kan se et bilde før det ble sladdet, avhenger av rollen.",
-      "whoSees": "Se rollene"
+      "whoSees": "Se rollene",
+      "originalDays": "Originaler av sladdede skjermbilder",
+      "originalDaysHelp": "Regnes fra noe ble sladdet. Det sladdede bildet blir.",
+      "originalStays": "Så lenge som skjermbildet"
     },
     "history": {
       "title": "Historikk",
@@ -1567,6 +1618,7 @@
       "can": {
         "view": "Se eiendeler i systemene sine",
         "view_all": "Se alle eiendeler",
+        "export": "Eksportere",
         "edit": "Legge til og endre",
         "review": "Gjennomgå",
         "originals": "Se originaler",
@@ -1575,6 +1627,7 @@
       "about": {
         "view": "Bare eiendeler som hører til et system de kan åpne. En eiendel uten system vises ikke for dem.",
         "view_all": "Hele oversikten for alle kunder de jobber for, også det som ikke hører til noe system.",
+        "export": "Laste ned eiendelene de ser som filer. Hver nedlasting står i revisjonsloggen.",
         "edit": "Eiendeler, tagger, notater og skjermbilder, og import av skanninger. Ikke for folk hos en kunde.",
         "review": "Godta eller avvise det kildene foreslår, og slå sammen duplikater. Ikke for folk hos en kunde.",
         "originals": "Skjermbilder før noe ble sladdet, og det kildene sendte. Ikke for folk hos en kunde.",
@@ -1741,5 +1794,130 @@
     "restoreAll_one": "Gjenopprette {{count}} eiendel?",
     "restoreAll_other": "Gjenopprette {{count}} eiendeler?",
     "restoreHelp": "De kommer tilbake i listene og tallene."
+  },
+  "export": {
+    "export": "Eksporter",
+    "lists": "Mållister",
+    "formats": {
+      "csv": "Regneark (CSV)",
+      "services": "Åpne porter (CSV)",
+      "json": "JSON",
+      "addresses": "IP-adresser",
+      "ports": "Adresser med porter",
+      "web": "Nettadresser",
+      "names": "Vertsnavn"
+    },
+    "about": {
+      "csv": "Én rad for hver eiendel",
+      "services": "Én rad for hver åpne port",
+      "json": "Alle detaljer. Kan importeres igjen",
+      "addresses": "For Nmap og Masscan (-iL)",
+      "ports": "Åpne TCP-porter, for httpx og Nuclei",
+      "web": "For Nuclei og andre nettskannere",
+      "names": "For DNS-verktøy, eller for å skanne etter navn"
+    },
+    "left_one": "{{count}} eiendel er ikke med i filen",
+    "left_other": "{{count}} eiendeler er ikke med i filen",
+    "leftWhy": {
+      "services": "Ingen åpen port er kjent på dem.",
+      "addresses": "De er ikke IP-adresser.",
+      "ports": "Bare IP-adresser med en åpen TCP-port kan være med.",
+      "web": "Det er ikke kjent noe nettsted på dem.",
+      "names": "De har ikke noe vertsnavn."
+    },
+    "failed": "Eksporten mislyktes",
+    "view": "Vis som JSON",
+    "saveJson": "Last ned som JSON",
+    "saveCsv": "Last ned som CSV",
+    "jsonOf": "{{name}} som JSON",
+    "noJson": "JSON kunne ikke lastes inn"
+  },
+  "ask": {
+    "versions": {
+      "before": "før {{version}}",
+      "upTo": "til og med {{version}}",
+      "after": "etter {{version}}",
+      "from": "fra {{version}}",
+      "maybe": "{{product}}, kanskje {{versions}}",
+      "unknown": "{{product}}, ukjent versjon",
+      "beforeLabel": "Før versjon",
+      "use": "Bruk"
+    },
+    "open": "Finn berørte",
+    "title": "Finn berørte eiendeler",
+    "help": "Hvilke verter som kjører programvare med en kjent sårbarhet.",
+    "advisory": "Sikkerhetsvarsel eller beskrivelse",
+    "advisoryPlaceholder": "nginx 1.3.9 til 1.25.3: en feil i HTTP/3-modulen. Rettet i 1.25.4.",
+    "tooLong": "Dette er for langt. Lim inn bare den delen som sier hva som er berørt.",
+    "read": "Les med AI",
+    "readFinding": "Les funnet med AI",
+    "sent": "Bare denne teksten sendes til virksomhetens AI-leverandør. Ingenting fra eiendelsoversikten sendes.",
+    "sentFinding": "Tittelen, beskrivelsen, konsekvensen og anbefalingen sendes til virksomhetens AI-leverandør. Ingenting fra eiendelsoversikten sendes.",
+    "readFrom": "AI-en leste dette i teksten du limte inn. Kontroller det mot sikkerhetsvarselet.",
+    "readFromFinding": "AI-en leste dette i funnet. Kontroller det mot sikkerhetsvarselet.",
+    "checkBy": "Versjonen viser ikke dette, så kontroller det manuelt:",
+    "lost": "Forbindelsen ble brutt før svaret kom. Prøv igjen.",
+    "noProduct": "AI-en fant ingen programvare i teksten. Skriv inn programvare og versjoner selv.",
+    "kind": {
+      "label": "Type",
+      "software": "Programvare",
+      "os": "Operativsystem"
+    },
+    "product": "Programvare {{number}}",
+    "name": "Navn",
+    "nameHelp": "Slik en skanner skriver det. Skill flere navn med komma.",
+    "versionsLabel": "Berørte versjoner",
+    "versionsHelp": "For eksempel 1.3.9 - 1.25.3 eller < 1.25.4. La stå tomt for alle versjoner.",
+    "versionsAre": "Betyr: {{versions}}",
+    "versionsWrong": "Disse versjonene kan ikke leses. Skriv dem som 1.3.9 - 1.25.3 eller < 1.25.4.",
+    "noVersions": "Teksten nevner ingen versjoner. Skriv dem inn, eller la stå tomt for alle versjoner.",
+    "addProduct": "Legg til programvare",
+    "removeProduct": "Fjern {{name}}",
+    "ports": "Bare på disse portene eller tjenestene",
+    "portsHelp": "La stå tomt for å lete på alle.",
+    "portsNamed": "Teksten nevner {{ports}}. La stå tomt, så blir ingen vert oversett.",
+    "find": "Finn verter",
+    "tooMany": "Dette er for mange versjoner til ett søk. Bruk høyst {{count}}.",
+    "found": {
+      "sure": "Berørt ut fra versjonen",
+      "sureHelp": "Versjonen som ble funnet, er blant de berørte. En distribusjon kan ha rettet feilen uten nytt versjonsnummer.",
+      "check": "Ukjent versjon, kontroller disse",
+      "checkHelp": "Programvaren er der, men ingen kilde sier nøyaktig hvilken versjon.",
+      "all": "Berørte versjoner er ikke oppgitt, sjekk disse",
+      "allHelp": "Ingenting sier hvilke versjoner som er berørt, så dette er alle verter med programvaren.",
+      "exposed_one": "{{count}} er åpen for internett",
+      "exposed_other": "{{count}} er åpne for internett",
+      "unknown_one": "{{count}} har ukjent eksponering",
+      "unknown_other": "{{count}} har ukjent eksponering",
+      "nobody_one": "{{count}} mangler eier",
+      "nobody_other": "{{count}} mangler eier",
+      "owners": "Eiere: {{owners}}",
+      "more": "andre",
+      "noName": "Ukjent",
+      "others_one": "Ingen vert har en berørt versjon. {{count}} vert har programvaren i en annen versjon.",
+      "others_other": "Ingen vert har en berørt versjon. {{count}} verter har programvaren i en annen versjon.",
+      "nothing": "Ingen vert her har programvare med dette navnet. En skanner kan kalle den noe annet, så prøv en del av navnet.",
+      "inside": "Ingen er kjent som åpne for internett"
+    },
+    "openList": "Åpne som liste",
+    "selectAll": "Velg alle",
+    "selectFirst_one": "Velg den som vises",
+    "selectFirst_other": "Velg de {{count}} som vises",
+    "showMore_one": "Vis {{count}} til",
+    "showMore_other": "Vis {{count}} til",
+    "first_one": "Den første vises. Åpne som liste for å se alle.",
+    "first_other": "De {{count}} første vises. Åpne som liste for å se alle.",
+    "link_one": "Knytt til {{count}} eiendel",
+    "link_other": "Knytt til {{count}} eiendeler",
+    "linked_one": "{{count}} eiendel knyttet til funnet",
+    "linked_other": "{{count}} eiendeler knyttet til funnet",
+    "plain": "Spør med egne ord",
+    "plainPlaceholder": "Webservere i Frankrike uten eier",
+    "plainHelp": "AI-en skriver et søk. Du ser det som filtre og kan endre dem.",
+    "plainSent": "Bare spørsmålet ditt sendes til virksomhetens AI-leverandør. Ingenting fra eiendelsoversikten sendes.",
+    "missing": "Ikke med i søket:",
+    "write": "Søk",
+    "linkNone": "Knytt til eiendeler",
+    "inLog": "et søk etter eiendeler"
   }
 }

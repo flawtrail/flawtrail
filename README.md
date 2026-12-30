@@ -341,7 +341,8 @@ evidence. API keys are stored as hashes.
 The optional AI assistant drafts impact and recommendation text, an executive
 summary from the findings, and improves, shortens, explains or translates a
 selection. Every proposal is shown as a diff first and nothing changes until
-you accept it. Administrators decide whether nearby text may be sent and
+you accept it. It can also read an advisory and find the affected hosts in the
+[asset inventory](docs/INVENTORY.md#which-assets-does-a-new-vulnerability-affect), of which nothing is sent. Administrators decide whether nearby text may be sent and
 which classifications never leave the organisation; single engagements can
 be excluded. With Anthropic it uses `claude-opus-5-5` unless you pick another
 model. If the model declines a request, Anthropic's server-side fallback runs

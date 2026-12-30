@@ -589,7 +589,7 @@ const DESCRIPTIONS: Record<McpToolName, { title: string; description: string; ne
     needs: "inventory_read",
     reads: true,
     description:
-      "What is already known about addresses, networks, domains, hosts and applications: who owns them, what they are used for, open ports and from where they can be reached. Look a target up here before you scan it. It says what was seen, never what you may test: that is only in the scope of the engagement.",
+      "What is already known about addresses, networks, domains, hosts and applications: who owns them, what they are used for, open ports and from where they can be reached. Look a target up here before you scan it. For a new vulnerability, search for the affected versions: each asset then has the software that fits in matches. It says what was seen, never what you may test: that is only in the scope of the engagement.",
   },
   get_asset: {
     title: "Read an asset",

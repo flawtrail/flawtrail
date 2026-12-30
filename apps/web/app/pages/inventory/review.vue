@@ -46,7 +46,8 @@ watch([page, pages, pending], () => !pending.value && total.value && page.value 
 const kinds = computed(() => (data.value?.kinds ?? []).map((k) => ({ value: k.value, label: $t(`inventory.review.kinds.${k.value}`), count: k.count })));
 const reasons = computed(() => (data.value?.reasons ?? []).map((r) => ({ value: r.value, label: $t(`inventory.review.reasons.${r.value}`), count: r.count })));
 const sources = computed(() => (data.value?.sources ?? []).map((s) => ({ value: s.value, label: s.name, count: s.count })));
-const about = computed(() => (filter.value.asset ? groups.value.find((g) => g.asset?.id === filter.value.asset)?.asset : null));
+/** The list is about one asset, and nothing else narrows it. */
+const onlyAsset = computed(() => !!filter.value.asset && Object.keys(filter.value).length === 1);
 
 // ── Which one the keys are about, and the ones that are ticked ──
 const current = ref<string | null>(null);
@@ -191,7 +192,7 @@ const singleKeys = useSingleKeys();
 <template>
   <PageBody width="xl">
     <BackLink :to="listPath({ customer })" :label="$t('inventory.review.back', { name: whose })" />
-    <PageHeader :title="$t('inventory.review.title')" :description="data?.all ? $t('inventory.review.waiting', { count: data.all }) : undefined" />
+    <PageHeader :title="$t('inventory.review.title')" :description="data?.all && !(filter.asset && !total) ? $t('inventory.review.waiting', { count: data.all }) : undefined" />
 
     <LoadFailed v-if="error && !data" :title="$t('inventory.review.title')" :again="refresh" />
     <EmptyState v-else-if="!data?.all" icon="circle-check" :title="$t('inventory.review.none')" :description="$t('inventory.review.noneHelp')" />
@@ -202,13 +203,14 @@ const singleKeys = useSingleKeys();
         <FilterChip v-if="reasons.length > 1 || reason.length" v-model="reason" :label="$t('inventory.review.why')" :options="reasons" />
         <FilterChip v-if="sources.length > 1 || source.length" v-model="source" :label="$t('inventory.review.source')" :options="sources" />
         <span v-if="filter.asset" class="inline-flex min-h-7 items-center gap-2 rounded-md bg-accent-soft px-2.5 text-xs font-medium text-accent-text max-sm:min-h-9">
-          <span v-if="about" class="font-mono">{{ $t("inventory.review.onlyAsset", { name: about.key }) }}</span>
+          <span v-if="data.asset" class="font-mono">{{ $t("inventory.review.onlyAsset", { name: data.asset.key }) }}</span>
           <button type="button" class="hover:underline" @click="change({ asset: undefined })">{{ $t("inventory.review.allAssets") }}</button>
         </span>
         <Button v-if="narrowed" size="xs" variant="ghost" class="max-sm:min-h-9" @click="change({ kind: undefined, reason: undefined, source: undefined, asset: undefined, q: undefined })">{{ $t("inventory.list.clear") }}</Button>
       </div>
 
-      <EmptyState v-if="!questions.length && !pending" compact icon="search" :title="$t('inventory.review.noMatch')" />
+      <EmptyState v-if="!questions.length && !pending && onlyAsset" compact icon="circle-check" :title="$t('inventory.review.assetDone', { name: data.asset?.key ?? $t('inventory.review.thisAsset') })" :description="$t('inventory.review.otherWaiting', { count: data.all })"><Button @click="change({ asset: undefined })">{{ $t("inventory.review.allAssets") }}</Button></EmptyState>
+      <EmptyState v-else-if="!questions.length && !pending" compact icon="search" :title="$t('inventory.review.noMatch')" />
       <template v-else>
         <div class="sticky top-0 z-10 mb-3 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-bg py-2">
           <Checkbox v-model="allHere" :some="ticked.size > 0" class="pl-[1.0625rem]" :label="ticked.size ? undefined : $t('inventory.review.selectPage')" :aria-label="$t('inventory.review.selectPage')" />

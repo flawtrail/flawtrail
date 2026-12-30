@@ -13,7 +13,7 @@
   "permissions": ["read:inventory", "write:inventory"],
   "hosts": ["api.shodan.io"],
   "settings": [
-    { "key": "apiKey", "label": "API key", "type": "secret", "required": true, "env": "SHODAN_API_KEY", "help": "From your account on shodan.io. Stored encrypted, and never shown again." },
+    { "key": "apiKey", "label": "API key", "type": "secret", "required": true, "help": "From your account on shodan.io. Stored encrypted, and never shown again." },
     { "key": "perDay", "label": "Lookups a day at most", "type": "number", "default": 1000, "min": 1, "max": 100000, "help": "They use no query credits, and Shodan answers one a second. The day starts at midnight UTC." },
     { "key": "freshDays", "label": "Look an address up again after (days)", "type": "number", "default": 7, "min": 1, "max": 365, "help": "An address isn't looked up again before its last answer is this old." }
   ],

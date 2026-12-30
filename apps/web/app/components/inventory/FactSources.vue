@@ -2,14 +2,18 @@
 import { Button, Icon, Popover, toast } from "@flawtrail/ui";
 
 // Who says so, and behind it what every source says about the same field: which one counts and why, and another one to use.
-const props = defineProps<{ fact: AssetFact; name: string; asset: Pick<AssetDetail, "id" | "revision" | "may"> }>();
+const props = defineProps<{ fact: AssetFact; name: string; asset: Pick<AssetDetail, "id" | "type" | "revision" | "may"> }>();
 const emit = defineEmits<{ changed: [] }>();
 const open = ref(false);
 const busy = ref("");
 type Said = AssetFact["said"][number];
 const who = computed(() => (props.fact.held ? $t("inventory.asset.byHand") : props.fact.source));
 const hidden = (s: Said) => props.fact.key === "system" && s.value === "";
-const shown = (s: Said) => ({ type: props.fact.type, unit: props.fact.unit, value: props.fact.key === "asn" ? `AS${String(s.value)}` : s.value });
+const shown = (s: Said) => ({ key: props.fact.key, type: props.fact.type, unit: props.fact.unit, value: props.fact.key === "asn" ? `AS${String(s.value)}` : s.value });
+/** The other assets of whoever or whatever this is. Other values are links where they stand. */
+const { customer } = useInventory();
+const same = computed(() => (props.fact.who ?? []).slice(0, 4).map((w) => ({ name: w.name, to: samePath(customer.value, props.asset.type, props.fact, ownerKey(w)) }))
+  .concat(props.fact.key === "system" && props.fact.value ? [props.fact.value as { id: string; name: string }].map((s) => ({ name: s.name, to: samePath(customer.value, props.asset.type, props.fact, s.id) })) : []).filter((x) => x.to));
 const canUse = (s: Said) => props.asset.may.edit && !s.counts && !hidden(s);
 
 async function save(what: string, url: string, method: "POST" | "PATCH", body: object, done: string) {
@@ -49,7 +53,8 @@ const letGo = () => save("let-go", `/api/inventory/assets/${props.asset.id}`, "P
           <p v-if="s.counts" class="mt-1 flex items-center gap-1.5 text-xs font-medium text-ink-2"><Icon name="check" :size="13" class="text-success" />{{ $t(`inventory.said.counts.${s.counts}`) }}</p>
         </li>
       </ul>
-      <div v-if="fact.held && asset.may.edit" class="border-t border-line px-4 py-2.5">
+      <div v-if="same.length" class="flex flex-col items-start gap-1 border-t border-line px-4 py-2.5 text-sm"><NuxtLink v-for="x in same" :key="x.to!" :to="x.to!" class="sk-link min-h-6">{{ $t("inventory.asset.sameOf", { name: x.name }) }}</NuxtLink></div>
+      <div v-if="fact.held && asset.may.edit && othersSay(fact)" class="border-t border-line px-4 py-2.5">
         <Button size="xs" variant="ghost" class="-ml-2" :loading="busy === 'let-go'" :disabled="!!busy" @click="letGo">{{ $t("inventory.form.letGo") }}</Button>
       </div>
     </template>

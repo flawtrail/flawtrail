@@ -3,7 +3,7 @@ import { NuxtLink } from "#components";
 import { Field, Select } from "@flawtrail/ui";
 
 // How often a plugin looks by itself. What a sync costs, and starting the first one, is on the plugin's own page.
-const props = defineProps<{ plugin: string }>();
+defineProps<{ /** For a link to its page, from elsewhere. */ plugin?: string }>();
 const minutes = defineModel<number>({ required: true });
 const { can } = useMe();
 const HOUR = 60;
@@ -16,6 +16,6 @@ const chosen = computed({ get: () => String(minutes.value), set: (v) => (minutes
 <template>
   <Field :label="$t('inventory.plugins.often')" :help="$t('inventory.plugins.oftenHelp')">
     <Select v-model="chosen" :aria-label="$t('inventory.plugins.often')" :options="options" class="max-w-64" />
-    <NuxtLink v-if="can('plugins.manage')" :to="`/settings/plugins/${props.plugin}`" class="sk-link self-start text-sm">{{ $t("inventory.plugins.page") }}</NuxtLink>
+    <NuxtLink v-if="plugin && can('plugins.manage')" :to="`/settings/plugins/${plugin}`" class="sk-link self-start text-sm">{{ $t("inventory.plugins.page") }}</NuxtLink>
   </Field>
 </template>

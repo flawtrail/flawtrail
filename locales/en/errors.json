@@ -263,7 +263,19 @@
     "notYourNote": "Somebody else wrote this note.",
     "notYourView": "Somebody else saved this view.",
     "viewForYourself": "You can only save a view for yourself.",
-    "linkNotYours": "Only people who can edit this finding can say which assets it affects."
+    "linkNotYours": "Only people who can edit this finding can say which assets it affects.",
+    "nothingToExport": {
+      "services": "None of these assets have an open port.",
+      "addresses": "None of these assets are IP addresses.",
+      "ports": "None of these assets are IP addresses with an open TCP port.",
+      "web": "No website is known on any of these assets.",
+      "names": "None of these assets have a host name."
+    },
+    "ask": {
+      "unusable": "The AI's answer couldn't be used. Try again.",
+      "slow": "The AI took too long. Try again.",
+      "notYours": "Only the engagement's testers can use the assistant here."
+    }
   },
   "inventoryFile": {
     "empty": "That file is empty.",

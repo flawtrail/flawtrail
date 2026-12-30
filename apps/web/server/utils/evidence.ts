@@ -84,6 +84,17 @@ export async function mayReadEvidence(asset: { id: string; createdById: string |
   return !uses.length && !reports && !inReports.length && asset.createdById === user.id;
 }
 
+/** Somebody takes the file of a piece of evidence with them. Looking at a picture isn't that. */
+export async function evidenceTaken(event: H3Event, user: SessionUser, asset: Pick<Row<"Asset">, "id" | "originalName">): Promise<void> {
+  askedForByPerson(event);
+  const uses = await db.Evidence.where({ assetId: asset.id }).orderBy((e) => e.createdAt.asc()).include("finding").all();
+  // The finding they have it from: the same file can be on one that they may not know of.
+  let at: InActivity | null = null;
+  for (const u of uses) if (!at && (await findingAccessFor(user, u.finding))) at = u.finding;
+  const what = asset.originalName.slice(0, 200);
+  await recordActivity(event, { actor: user, action: "downloaded_evidence", ...(at ? { ...aboutFinding(at), metadata: { number: at.number, title: at.title, what } } : { entityType: "asset", entityId: asset.id, metadata: { name: what } }) });
+}
+
 /** What a file is called for people. One that isn't a picture or a PDF keeps an ending that fits it, because its name is all that says what it is. */
 export async function renameEvidence(id: string, name: string): Promise<void> {
   const { mime } = there(await db.Asset.where({ id }).select("mime").first());

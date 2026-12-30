@@ -13,8 +13,8 @@
   "permissions": ["read:inventory", "write:inventory"],
   "hosts": ["api.platform.censys.io"],
   "settings": [
-    { "key": "apiKey", "label": "API key", "type": "secret", "required": true, "env": "CENSYS_API_KEY", "help": "A personal access token from platform.censys.io. Stored encrypted, and never shown again." },
-    { "key": "organisation", "label": "Organisation ID", "type": "text", "env": "CENSYS_ORG_ID", "help": "From your organisation's settings in Censys. Leave it empty for a free account." },
+    { "key": "apiKey", "label": "API key", "type": "secret", "required": true, "help": "A personal access token from platform.censys.io. Stored encrypted, and never shown again." },
+    { "key": "organisation", "label": "Organisation ID", "type": "text", "help": "From your organisation's settings in Censys. Leave it empty for a free account." },
     { "key": "perDay", "label": "Lookups a day at most", "type": "number", "default": 25, "min": 1, "max": 100000, "help": "Each one uses a credit. A free account has 100 credits a month. The day starts at midnight UTC." },
     { "key": "freshDays", "label": "Look an address up again after (days)", "type": "number", "default": 30, "min": 1, "max": 365, "help": "An address isn't looked up again before its last answer is this old." }
   ],

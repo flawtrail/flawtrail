@@ -65,6 +65,7 @@
     "deleted_finding": "deleted finding {{what}}",
     "added_evidence": "added evidence to {{what}}",
     "removed_evidence": "removed evidence from {{what}}",
+    "downloaded_evidence": "downloaded evidence from {{what}}",
     "marked_picture": "edited an image in {{what}}",
     "restored_finding_version": "restored an earlier version of {{what}}",
     "reported_finding": "reported {{what}} to the inbox",
@@ -209,6 +210,9 @@
     "deleted_asset_image": "deleted a screenshot of asset {{what}}",
     "opened_asset_original": "opened an original screenshot of asset {{what}}",
     "imported_assets": "imported assets from {{what}}",
+    "exported_asset": "downloaded asset {{what}}",
+    "exported_assets": "downloaded assets of {{what}}",
+    "downloaded_asset_image": "downloaded a screenshot of asset {{what}}",
     "reviewed_assets": "reviewed suggestions for {{what}}",
     "linked_asset": "linked an asset to the finding {{what}}",
     "unlinked_asset": "removed an asset from the finding {{what}}",
@@ -222,7 +226,8 @@
     "changed_asset_link": "changed which part of an asset the finding affects {{what}}",
     "changed_asset_note": "changed a note about asset {{what}}",
     "shared_inventory_view": "shared the inventory view {{what}}",
-    "deleted_inventory_view": "deleted the shared inventory view {{what}}"
+    "deleted_inventory_view": "deleted the shared inventory view {{what}}",
+    "changed_inventory_view": "changed the shared inventory view {{what}}"
   },
   "groups": {
     "auth": "Sign-in",

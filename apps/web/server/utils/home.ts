@@ -2,6 +2,7 @@ import { OPEN_ENGAGEMENTS, layoutCookie, pluginWidget, type DashboardReader } fr
 import { demoOn, and, count, everything, type Order, type Where } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import type { SessionUser } from "./auth";
+import { inventoriesOf } from "./inventory/widgets";
 import { activePlugins } from "./plugins/active";
 import { onTeam } from "./plugins/place";
 import { countRequests, listRequests } from "./plugins/requests";
@@ -89,7 +90,10 @@ export async function waitingFor(user: SessionUser) {
   /** Tests people ask for, the longest wait first. */
   const asks = async (take = 8) => ((await counts()).asks ? askList(user, await db.TestRequest.where(forTeam).orderBy((t) => t.sentAt.asc()).limit(take).with(askSelect).all()) : []);
 
-  return { requests, asks, user, viewAll, tester, reviewer, remediator, myEngagements, seen, counts, count: size, findings, queue, engagements };
+  /** The asset inventories they see something in. */
+  const inventories = once(() => inventoriesOf(user));
+
+  return { requests, asks, user, viewAll, tester, reviewer, remediator, myEngagements, seen, counts, count: size, findings, queue, engagements, inventories };
 }
 export type Waiting = Awaited<ReturnType<typeof waitingFor>>;
 

@@ -3,10 +3,10 @@ import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db } from "../client";
 import { addImage, approve, assetFields, byHand, deliver, liveOf, setRedacted, sourceFor, takeIn, targetOf, USUALLY_TAKEN, type NewImage, type Source } from "../inventory";
 import { addInventoryDefaults } from "../inventory/policy";
-import { addAll, there } from "../query";
+import { addAll, startsWith, there } from "../query";
 import { sql } from "../sql";
 import { storeAsset } from "../storage";
-import { ACCOUNT, ACCOUNT_HIDDEN, SIGN_IN, SIGN_IN_BEFORE, STATUS } from "./captures";
+import { ACCOUNT, ACCOUNT_HIDDEN, PAGES, SIGN_IN, SIGN_IN_BEFORE, STATUS } from "./captures";
 
 // An example of an asset inventory: Aster AS with a large internal network, addresses spread over several cloud
 // providers and a few domains; Orbit AS, whose network uses the same addresses; and Havsund Ferries, that has everything
@@ -155,7 +155,7 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
     { type: "domain", value: "aster.example", observedAt: at(40), dns: [{ type: "A", value: "203.0.113.14", ttl: 300 }, { type: "MX", value: "10 mail.aster.example", ttl: 3600 }, { type: "NS", value: "ns1.nordname.example" }, { type: "NS", value: "ns2.nordname.example" }, { type: "TXT", value: "v=spf1 mx -all", ttl: 3600 }] },
     domain("portal.aster.example", "203.0.113.14", { certificates: [wildcard] }), domain("accounts.aster.example", "192.0.2.201", { certificates: [wildcard] }), domain("api.aster.example", "198.51.100.77"), domain("eu.api.aster.example", "203.0.113.77"),
     domain("status.aster.example", "203.0.113.180"), domain("files.aster.example", "192.0.2.33"), domain("staging.portal.aster.example", "192.0.2.118"), domain("shop.aster.example", "203.0.113.40"),
-    domain("reports.aster.example", "192.0.2.140"), domain("vpn.aster.example", "198.51.100.3"), domain("mail.aster.example", "198.51.100.4"),
+    domain("reports.aster.example", "192.0.2.140", { certificates: [{ ...wildcard, sha256: "7c".repeat(32), subject: "CN=reports.aster.example", names: ["reports.aster.example"], notBefore: new Date(now - 93 * DAY).toISOString(), notAfter: new Date(now - 3 * DAY).toISOString() }] }), domain("vpn.aster.example", "198.51.100.3"), domain("mail.aster.example", "198.51.100.4"),
     { type: "domain", value: "old.aster.example", observedAt: at(60 * 24 * 45), dns: [{ type: "CNAME", value: "aster-old.pages.example" }] },
     domain("aster-shop.example", "203.0.113.41"), domain("www.aster-shop.example", "203.0.113.41"),
     { type: "domain", value: "asterpay.example", observedAt: at(300), dns: [{ type: "NS", value: "ns1.parked.example" }] },
@@ -178,28 +178,79 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
     aws("203.0.113.61", "tickets.havsund.example"), aws("192.0.2.77", "api.havsund.example"), aws("198.51.100.120", "", "eu-west-1"), cloud("203.0.113.44", "www.havsund.example", "cloudflare", "", 13335, "Cloudflare, Inc.", "US"),
     domain("havsund.example", "203.0.113.44"), domain("www.havsund.example", "203.0.113.44"), domain("tickets.havsund.example", "203.0.113.61"), domain("api.havsund.example", "192.0.2.77"), domain("crew.havsund.example", "198.51.100.120"),
   ], { externalId: "nmap-havsund-1", fileName: "havsund.xml" });
-  await addCaptures(db, { aster, adminId: o.adminId, agent, person });
+  await addCaptures(db, { aster, havsund, adminId: o.adminId, agent, person });
   await addWork(db, { aster, adminId: o.adminId, serviceNow, person });
 
-  // As if it had come in when it was seen, and not all at once.
-  await db.run(sql`UPDATE "InventoryChange" SET at = "observedAt" WHERE "customerId" = ANY(${[aster, orbit, havsund]}::text[])`);
+  await spread(db, [aster, orbit, havsund]);
   return { assets };
 }
 
-/** What it looked like: the sign-in page in the spring and now, a page with an email blacked out, and one behind another port. */
-async function addCaptures(db: Db, { aster, adminId, agent, person }: { aster: string; adminId: string; agent: Source; person: Source }) {
-  const asset = there(await db.InventoryAsset.where({ customerId: aster, key: "10.42.16.24" }).select("id", "customerId").first());
-  const on = async (port: number) => there(await db.InventoryService.where({ assetId: asset.id, port, transport: "tcp" }).select("id").first()).id;
-  const [portal, status] = [await on(443), await on(8443)];
+/** Days since these were found. All the others came in the course of the last half year. */
+const FOUND: Record<string, number> = { "files.aster.example": 232, "status.aster.example": 200, "staging.portal.aster.example": 3, "192.0.2.118": 3, "203.0.113.250": 1, "asterpay.example": 9, "198.51.100.180": 20, "10.42.58.65": 2, "10.42.16.31": 4, "crew.havsund.example": 5, "198.51.100.120": 5 };
+
+/** As if it had come in when it was seen, and not all at once. */
+async function spread(db: Db, customers: string[]) {
+  const theirs = sql`"customerId" = ANY(${customers}::text[])`;
+  await db.run(sql`UPDATE "InventoryChange" SET at = "observedAt" WHERE ${theirs}`);
+  await db.run(sql`UPDATE "InventoryAsset" SET "firstSeenAt" = LEAST("firstSeenAt", (now() AT TIME ZONE 'UTC') - make_interval(days => COALESCE((${JSON.stringify(FOUND)}::jsonb ->> key)::int, 45 + abs(hashtext(key)) % 180))) WHERE ${theirs}`);
+  // That it was found, and from where it could be reached then.
+  await db.run(sql`UPDATE "InventoryChange" c SET at = a."firstSeenAt", "observedAt" = a."firstSeenAt" FROM "InventoryAsset" a
+    WHERE a.id = c."assetId" AND a."customerId" = ANY(${customers}::text[]) AND (c.kind = 'created' OR (c.kind = 'exposure' AND c.before ->> 'level' = 'unknown'))`);
+}
+
+/**
+ * What it looked like. The sign-in page of the portal is there from the spring and from now, and so are the status page and
+ * the file exchange; in two of them something is blacked out.
+ */
+async function addCaptures(db: Db, { aster, havsund, adminId, agent, person }: { aster: string; havsund: string; adminId: string; agent: Source; person: Source }) {
   const [mine, agents] = [{ byId: adminId, sourceId: person.id }, { byId: null, sourceId: agent.id }];
-  const add = (picture: string, by: typeof mine | typeof agents, minutes: number, more: Omit<NewImage, "file" | "capturedAt">) =>
-    addImage(asset, { file: Buffer.from(picture, "base64"), capturedAt: new Date(Date.now() - minutes * MINUTE), ...more }, by, by.byId);
-  await add(SIGN_IN_BEFORE, agents, SPRING, { name: "sign-in-spring.webp", caption: "Customer portal", url: "https://portal.aster.example/", serviceId: portal });
-  await add(STATUS, mine, 90, { name: "status.webp", caption: "Service status", url: "https://status.aster.internal:8443/", serviceId: status });
-  const account = await add(ACCOUNT, mine, 40, { name: "account.webp", caption: "Account", url: "https://accounts.aster.example/account", serviceId: portal });
-  const hidden = await storeAsset(Buffer.from(ACCOUNT_HIDDEN, "base64"), { kind: "inventory", originalName: "account.webp", userId: adminId });
-  await setRedacted({ id: account.id, redactedId: null }, asset, hidden.id, mine);
-  await add(SIGN_IN, agents, 2, { name: "sign-in.webp", caption: "Customer portal", url: "https://portal.aster.example/", serviceId: portal });
+  const [started, now] = [new Date(), Date.now()];
+  const printer = await db.InventoryAsset.where((a) => and(a.customerId.eq(aster), startsWith(a.hostname, "print-"))).orderBy((a) => a.ipKey.asc()).select("key").first();
+  type Page = { of: string; picture: string; caption: string; url: string; minutes: number; port?: number; /** A person took it, and no agent. */ byHand?: true; hidden?: string };
+  const page = (of: string, picture: string, caption: string, url: string, minutes: number, more: Partial<Page> = {}): Page => ({ of, picture, caption, url, minutes, port: 443, ...more });
+  const [hour, day] = [60, 24 * 60];
+  const pages: Page[] = [
+    page("10.42.16.24", SIGN_IN_BEFORE, "Customer portal", "https://portal.aster.example/", SPRING),
+    page("10.42.16.24", STATUS, "Service status", "https://status.aster.internal:8443/", 90, { port: 8443, byHand: true }),
+    page("10.42.16.24", ACCOUNT, "Account", "https://accounts.aster.example/account", 40, { byHand: true, hidden: ACCOUNT_HIDDEN }),
+    page("10.42.16.24", SIGN_IN, "Customer portal", "https://portal.aster.example/", 2),
+    page("10.42.16.25", SIGN_IN, "Customer portal", "https://portal.aster.example/", 2 * day),
+    page("10.42.17.38", SIGN_IN, "Customer portal", "https://accounts.aster.example/", 2 * day),
+    page("10.42.32.56", PAGES.failed, "Error 502", "https://api-02.aster.internal/", 5 * hour),
+    page("10.42.18.80", PAGES.build, "Pipelines", "https://build-01.aster.internal/pipelines", 7 * hour),
+    page("10.42.48.12", PAGES.nas, "Stowage S4", "https://files-01.aster.internal/", 12 * day),
+    page("10.42.65.18", PAGES.shop, "Aster shop", "https://shop.aster.example/", 2 * day),
+    page("10.42.33.47", PAGES.database, "Open a database", "https://db-03.aster.internal/larder/", 6 * day, { byHand: true }),
+    page("10.42.17.92", PAGES.queue, "Queues", "https://queue-01.aster.internal/queues", 12 * day),
+    page("10.42.64.21", PAGES.wiki, "Aster wiki", "https://staff-01.aster.internal/wiki/wireless-network", 33 * day),
+    ...(printer ? [page(printer.key, PAGES.printer, "Quillon 400", `http://${printer.key}/`, 33 * day)] : []),
+    page("198.51.100.3", PAGES.vpn, "Tunnelgate", "https://vpn.aster.example/", 9 * day),
+    page("198.51.100.4", PAGES.mail, "Kveld Mail", "https://mail.aster.example/", 9 * day),
+    page("portal.aster.example", SIGN_IN, "Customer portal", "https://portal.aster.example/", 2 * day),
+    page("api.aster.example", PAGES.api, "Orders, Aster API", "https://api.aster.example/docs/orders", 16 * day),
+    page("status.aster.example", PAGES.statusBefore, "Aster status", "https://status.aster.example/", 96 * day),
+    page("status.aster.example", PAGES.status, "Aster status", "https://status.aster.example/", 2 * day),
+    page("files.aster.example", PAGES.filesBefore, "Index of /exchange", "https://files.aster.example/exchange/", SPRING, { byHand: true }),
+    page("files.aster.example", PAGES.files, "You can’t open this folder", "https://files.aster.example/exchange/", 16 * day),
+    page("staging.portal.aster.example", PAGES.debug, "Error page in debug mode", "https://staging.portal.aster.example/orders", 3 * hour, { byHand: true, hidden: PAGES.debugHidden }),
+    page("shop.aster.example", PAGES.shop, "Aster shop", "https://shop.aster.example/", 2 * day),
+    page("reports.aster.example", PAGES.reports, "Sales, last 12 weeks", "https://reports.aster.example/sales", 23 * day),
+    page("old.aster.example", PAGES.gone, "There is no site here", "https://old.aster.example/", 44 * day),
+    page("asterpay.example", PAGES.parked, "asterpay.example", "http://asterpay.example/", 9 * day),
+    page("tickets.havsund.example", PAGES.ferry, "Havsund Ferries", "https://tickets.havsund.example/", 16 * day),
+  ];
+  const assets = await db.InventoryAsset.where((a) => and(a.customerId.in([aster, havsund]), a.key.in(pages.map((p) => p.of)))).select("id", "customerId", "key").all();
+  const services = await db.InventoryService.where((s) => and(s.assetId.in(assets.map((a) => a.id)), s.transport.eq("tcp"))).select("id", "assetId", "port").all();
+  for (const p of pages) {
+    const asset = there(assets.find((a) => a.key === p.of));
+    const by = p.byHand ? mine : agents;
+    const name = `${p.caption.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.webp`;
+    const capturedAt = new Date(now - p.minutes * MINUTE);
+    const { id } = await addImage(asset, { file: Buffer.from(p.picture, "base64"), name, caption: p.caption, url: p.url, capturedAt, serviceId: services.find((s) => s.assetId === asset.id && s.port === p.port)?.id }, by, by.byId);
+    if (p.hidden) await setRedacted({ id, redactedId: null }, asset, (await storeAsset(Buffer.from(p.hidden, "base64"), { kind: "inventory", originalName: name, userId: adminId })).id, mine);
+    // It is in the history at that moment, and not now.
+    await db.InventoryChange.where((c) => and(c.assetId.eq(asset.id), c.kind.eq("image"), c.observedAt.gte(started))).updateAndCount({ observedAt: capturedAt });
+  }
 }
 
 /** What people did with it: findings that are linked, details that an engagement took over, and what waits for an answer. */

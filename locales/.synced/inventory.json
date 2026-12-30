@@ -62,7 +62,6 @@
   "views": {
     "exposed": "Internet exposed",
     "unassigned": "Unassigned",
-    "changed": "Recently changed",
     "save": "Save view",
     "saveTitle": "Save this view",
     "saveHelp": "Keeps what is chosen now: the network, the filters and the order.",
@@ -72,7 +71,31 @@
     "sharedHelp": "Otherwise only you see it.",
     "saved": "View saved",
     "delete": "Delete view",
-    "deleted": "View deleted"
+    "deleted": "View deleted",
+    "more": "Edit or delete {{name}}",
+    "editTitle": "Edit view",
+    "suggest": {
+      "hosts": "Servers",
+      "domains": "Domains",
+      "applications": "Applications",
+      "exposedHosts": "Internet exposed servers",
+      "exposedDomains": "Internet exposed domains",
+      "exposedApplications": "Internet exposed applications",
+      "in": "{{what}} in {{where}}",
+      "at": "{{what}} at {{where}}",
+      "under": "{{what}} under {{where}}",
+      "with": "{{what}} with {{things}}",
+      "port_one": "port {{ports}}",
+      "port_other": "ports {{ports}}",
+      "findings": "{{severity}} findings",
+      "tagged": "tagged {{tags}}",
+      "owner": "owned by {{who}}",
+      "not": "not {{what}}",
+      "more": "{{count}} more",
+      "screenshots": "screenshots",
+      "noScreenshots": "without screenshots"
+    },
+    "changed": "Recently changed"
   },
   "list": {
     "known_one": "{{count}} known IP across {{room}} addresses",
@@ -146,7 +169,8 @@
     "more": "Details",
     "networks_one": "{{count}} network",
     "networks_other": "{{count}} networks",
-    "nothingYet": "Assets show up here when somebody imports a scan, or when an agent or a plugin reports them."
+    "nothingYet": "Assets show up here when somebody imports a scan, or when an agent or a plugin reports them.",
+    "screenshot": "Screenshot"
   },
   "filter": {
     "port": "Open port",
@@ -190,7 +214,8 @@
       "stale": "Not seen for",
       "first": "New in the last",
       "changed": "Changed in the last",
-      "expires": "Certificate expires within"
+      "expires": "Certificate expires within",
+      "screenshot": "Has screenshots"
     },
     "notKnown": "Not known",
     "noSystem": "No system",
@@ -319,7 +344,9 @@
     "edit": "Edit",
     "copy": "Copy its address",
     "under": "Under",
-    "exposureUnknown": "Exposure unknown"
+    "exposureUnknown": "Exposure unknown",
+    "same": "See all assets with the same {{what}}",
+    "sameOf": "All assets of {{name}}"
   },
   "ports": {
     "port": "Port",
@@ -350,7 +377,9 @@
     "total_other": "{{count}} open ports",
     "ofKind": "{{count}} {{transport}}",
     "none": "No ports known",
-    "noneHelp": "Import a port scan, or let an agent report the services it finds."
+    "noneHelp": "Import a port scan, or let an agent report the services it finds.",
+    "bannerAll": "Show the whole banner",
+    "bannerLess": "Show less"
   },
   "names": {
     "name": "Name",
@@ -385,7 +414,9 @@
     "until": "Valid until",
     "used": "Seen on",
     "none": "No certificates known",
-    "noneHelp": "They come with scans that look at TLS."
+    "noneHelp": "They come with scans that look at TLS.",
+    "noneSeen_one": "Port {{ports}} is open, but no source sent a certificate for it. Either the source didn't look at TLS there, or the service answered without it.",
+    "noneSeen_other": "Ports {{ports}} are open, but no source sent a certificate for them. Either the source didn't look at TLS there, or the services answered without it."
   },
   "findings": {
     "none": "No findings linked",
@@ -557,7 +588,9 @@
     "drop": "Paste a screenshot, or drop a file here.",
     "choose": "Choose a file",
     "caption": "Caption",
-    "captionPlaceholder": "Customer portal, sign-in"
+    "captionPlaceholder": "Customer portal, sign-in",
+    "of_one": "Screenshot of {{name}}",
+    "of_other": "{{count}} screenshots of {{name}}"
   },
   "form": {
     "required": "{{field}} (required)",
@@ -606,9 +639,8 @@
     "networkHelp": "Several internal networks can have the same address or name in them."
   },
   "plugins": {
-    "fromEnvironment": "From the environment ({{name}})",
-    "often": "How often it syncs",
-    "oftenHelp": "The first sync starts on the plugin's own page, where it says how much it will look up.",
+    "often": "Look up by itself",
+    "oftenHelp": "It goes on in the background, within the limits of the plugin's own settings. The first sync has to be started by a person, under Lookups, where it says how many lookups it will be.",
     "never": "Only when somebody starts it",
     "minutes_one": "Every minute",
     "minutes_other": "Every {{count}} minutes",
@@ -616,7 +648,17 @@
     "hours_other": "Every {{count}} hours",
     "days_one": "Every day",
     "days_other": "Every {{count}} days",
-    "page": "Open the plugin's page"
+    "page": "Open the plugin's page",
+    "assets": "Assets",
+    "assetsHelp": "Whose assets {{name}} may look up or add to, and how often it does that by itself.",
+    "whose": "Whose assets",
+    "nobody": "{{name}} does nothing until you choose somebody here.",
+    "rules": "What it may change, and which of its fields go where",
+    "allowTitle": "Let {{name}} look up these assets?",
+    "allowHelp": "{{name}} may not look up the assets of {{customer}} yet. What it looks up is sent to that service, so an administrator decides. Only public addresses are ever sent.",
+    "only": "Only {{customer}}",
+    "allow": "Allow and look up",
+    "discard": "Discard changes"
   },
   "affected": {
     "title": "Affected assets",
@@ -801,7 +843,11 @@
       "keep": "keep or dismiss",
       "details": "details"
     },
-    "without": "Without it"
+    "without": "Without it",
+    "assetDone": "Everything about {{name}} is answered",
+    "thisAsset": "this asset",
+    "otherWaiting_one": "{{count}} suggestion about something else is waiting.",
+    "otherWaiting_other": "{{count}} suggestions about other assets are waiting."
   },
   "gives": {
     "open": "Update inventory",
@@ -1297,7 +1343,9 @@
       "archive_one": "{{count}} asset goes to the archive. You can restore it.",
       "archive_other": "{{count}} assets go to the archive. You can restore them.",
       "forGood": "What is deleted can't be brought back.",
-      "save": "Save and delete"
+      "save": "Save and delete",
+      "originals_one": "The original of {{count}} blacked-out screenshot",
+      "originals_other": "The originals of {{count}} blacked-out screenshots"
     },
     "scans": {
       "title": "Scans imported for findings",
@@ -1524,7 +1572,10 @@
       "checked": "Ask for a check before an untouched picture is shared",
       "checkedHelp": "A picture without anything blacked out needs the tick “I checked it, nothing in it has to be hidden”.",
       "originals": "Who may see a picture before it was blacked out depends on their role.",
-      "whoSees": "See the roles"
+      "whoSees": "See the roles",
+      "originalDays": "Originals of blacked-out screenshots",
+      "originalDaysHelp": "Counted from when something was blacked out. The blacked-out picture stays.",
+      "originalStays": "As long as the screenshot"
     },
     "history": {
       "title": "History",
@@ -1567,6 +1618,7 @@
       "can": {
         "view": "See assets of their systems",
         "view_all": "See all assets",
+        "export": "Export",
         "edit": "Add and change",
         "review": "Review",
         "originals": "See originals",
@@ -1575,6 +1627,7 @@
       "about": {
         "view": "Only assets that belong to a system they can open. An asset without a system isn't shown to them.",
         "view_all": "The whole inventory of every customer they work for, also what belongs to no system.",
+        "export": "Download the assets they see as files. Each download is in the audit log.",
         "edit": "Assets, tags, notes and screenshots, and importing scans. Not for people at a customer.",
         "review": "Accept or refuse what sources suggest, and merge duplicates. Not for people at a customer.",
         "originals": "Screenshots before anything was blacked out, and what sources sent. Not for people at a customer.",
@@ -1741,5 +1794,130 @@
     "restoreAll_one": "Restore {{count}} asset?",
     "restoreAll_other": "Restore {{count}} assets?",
     "restoreHelp": "They are back in the lists and the counts."
+  },
+  "export": {
+    "export": "Export",
+    "lists": "Target lists",
+    "formats": {
+      "csv": "Spreadsheet (CSV)",
+      "services": "Open ports (CSV)",
+      "json": "JSON",
+      "addresses": "IP addresses",
+      "ports": "Addresses with ports",
+      "web": "Web addresses",
+      "names": "Host names"
+    },
+    "about": {
+      "csv": "One row for each asset",
+      "services": "One row for each open port",
+      "json": "All details. Can be imported again",
+      "addresses": "For Nmap and Masscan (-iL)",
+      "ports": "Open TCP ports, for httpx and Nuclei",
+      "web": "For Nuclei and other web scanners",
+      "names": "For DNS tools, or to scan by name"
+    },
+    "left_one": "{{count}} asset isn't in the file",
+    "left_other": "{{count}} assets aren't in the file",
+    "leftWhy": {
+      "services": "No open port is known on them.",
+      "addresses": "They aren't IP addresses.",
+      "ports": "Only IP addresses with an open TCP port can be.",
+      "web": "No website is known on them.",
+      "names": "They have no host name."
+    },
+    "failed": "The export failed",
+    "view": "View as JSON",
+    "saveJson": "Download as JSON",
+    "saveCsv": "Download as CSV",
+    "jsonOf": "{{name}} as JSON",
+    "noJson": "The JSON couldn't be loaded"
+  },
+  "ask": {
+    "versions": {
+      "before": "before {{version}}",
+      "upTo": "up to {{version}}",
+      "after": "after {{version}}",
+      "from": "from {{version}}",
+      "maybe": "{{product}}, maybe {{versions}}",
+      "unknown": "{{product}}, version not known",
+      "beforeLabel": "Before version",
+      "use": "Use"
+    },
+    "open": "Find affected",
+    "title": "Find affected assets",
+    "help": "Which hosts run software with a known vulnerability.",
+    "advisory": "Advisory or description",
+    "advisoryPlaceholder": "nginx 1.3.9 to 1.25.3: a flaw in the HTTP/3 module. Fixed in 1.25.4.",
+    "tooLong": "That is too long. Paste only the part that says what is affected.",
+    "read": "Read with AI",
+    "readFinding": "Read this finding with AI",
+    "sent": "Only this text is sent to your organisation's AI provider. Nothing from the inventory is.",
+    "sentFinding": "The title, description, impact and recommendation are sent to your organisation's AI provider. Nothing from the inventory is.",
+    "readFrom": "The AI read this from the text you pasted. Check it against the advisory.",
+    "readFromFinding": "The AI read this from the finding. Check it against the advisory.",
+    "checkBy": "A version doesn't show this, so check it by hand:",
+    "lost": "The connection was lost before there was an answer. Try again.",
+    "noProduct": "The AI found no software in that text. Write the software and versions yourself.",
+    "kind": {
+      "label": "Type",
+      "software": "Software",
+      "os": "Operating system"
+    },
+    "product": "Software {{number}}",
+    "name": "Name",
+    "nameHelp": "As a scanner writes it. Separate several names with commas.",
+    "versionsLabel": "Affected versions",
+    "versionsHelp": "Such as 1.3.9 - 1.25.3, or < 1.25.4. Leave empty for all versions.",
+    "versionsAre": "Means: {{versions}}",
+    "versionsWrong": "These versions can't be read. Write them as 1.3.9 - 1.25.3, or < 1.25.4.",
+    "noVersions": "The text names no versions. Write them, or leave this empty for all versions.",
+    "addProduct": "Add software",
+    "removeProduct": "Remove {{name}}",
+    "ports": "Only on these ports or services",
+    "portsHelp": "Leave empty to look on all of them.",
+    "portsNamed": "The text names {{ports}}. Leave this empty so that no host is missed.",
+    "find": "Find hosts",
+    "tooMany": "That is too many versions for one search. Use at most {{count}}.",
+    "found": {
+      "sure": "Affected by version",
+      "sureHelp": "The version that was found is one of the affected ones. A distribution can have fixed it without a new version number.",
+      "check": "Version not known, check these",
+      "checkHelp": "The software is there, but no source says exactly which version.",
+      "all": "Affected versions not given, check these",
+      "allHelp": "Nothing says which versions are affected, so these are all hosts with the software.",
+      "exposed_one": "{{count}} is internet exposed",
+      "exposed_other": "{{count}} are internet exposed",
+      "unknown_one": "{{count}} has unknown exposure",
+      "unknown_other": "{{count}} have unknown exposure",
+      "nobody_one": "{{count}} has no owner",
+      "nobody_other": "{{count}} have no owner",
+      "owners": "Owners: {{owners}}",
+      "more": "others",
+      "noName": "Unknown",
+      "others_one": "No host has an affected version. {{count}} host has this software in another version.",
+      "others_other": "No host has an affected version. {{count}} hosts have this software in another version.",
+      "nothing": "No host here has software with this name. A scanner can call it something else, so try a part of the name.",
+      "inside": "None are known to be internet exposed"
+    },
+    "openList": "Open as a list",
+    "selectAll": "Select all",
+    "selectFirst_one": "Select the {{count}} shown",
+    "selectFirst_other": "Select the {{count}} shown",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "first_one": "The first {{count}} is shown. Open as a list to see all.",
+    "first_other": "The first {{count}} are shown. Open as a list to see all.",
+    "link_one": "Link {{count}} asset",
+    "link_other": "Link {{count}} assets",
+    "linked_one": "{{count}} asset linked",
+    "linked_other": "{{count}} assets linked",
+    "plain": "Ask in plain words",
+    "plainPlaceholder": "Web servers in France without an owner",
+    "plainHelp": "The AI writes a search. You see it as filters, and can change them.",
+    "plainSent": "Only your question is sent to your organisation's AI provider. Nothing from the inventory is.",
+    "missing": "Not in the search:",
+    "write": "Search",
+    "linkNone": "Link assets",
+    "inLog": "a search for assets"
   }
 }

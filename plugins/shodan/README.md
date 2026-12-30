@@ -49,12 +49,8 @@ Shodan can see that your account is interested in those addresses. It wants the 
 ## Set it up
 
 1. Copy the **API key** from [your Shodan account](https://account.shodan.io) and fill it in.
-2. Under **Settings → Asset inventory → Sources**, open **Shodan** and choose the customers. It reaches nobody's addresses before you do. There you also choose how often it syncs and what has to be reviewed.
+2. On the same page, under **Assets**, choose whose addresses it may look up, and how often it syncs. It reaches nobody's addresses before you do. What has to be reviewed is under **Settings → Asset inventory → Sources**.
 3. Under **Settings → Plugins → Shodan**, open **Lookups**, see how many it will be, and start the first sync.
-
-### Keys from the server
-
-Whoever runs the server can set `SHODAN_API_KEY` in Flawtrail's environment instead. The settings then say **From the environment**, without showing the value. What you fill in here goes first.
 
 ### What it asks for
 

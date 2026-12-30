@@ -6,7 +6,6 @@ import { iconSource } from "@flawtrail/plugin-kit/icon";
 import { fileProblem, openVersion } from "./active";
 import { publicOrigin } from "./calls";
 import { withdrawnReason, type PluginFile } from "./catalog";
-import { fromEnvironment, withEnvironment } from "./environment";
 import { connectInventory, disconnectInventory } from "./inventory";
 import { keysFor, lockKeys } from "./keys";
 
@@ -120,12 +119,6 @@ function movedSecrets(before: { manifest: PluginManifest; settings: SettingValue
   });
 }
 
-/** What is still empty, also in the server's environment. */
-function stillEmpty(m: PluginManifest, settings: SettingValues, secrets: object, version: { source: string; trust: string } | null): string[] {
-  const env = fromEnvironment(m, version);
-  return missingSettings(m, withEnvironment(settings, env), [...Object.keys(secrets), ...Object.keys(env.secrets)]);
-}
-
 // ── Install and update ──
 
 /** Everything with a table of its own that follows from the manifest and whether the plugin is on. */
@@ -188,7 +181,7 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
   }
   const secrets = Object.fromEntries(Object.entries((existing?.secrets ?? {}) as Record<string, string>).filter(([k]) => m.settings.some((s) => s.key === k && isSecret(s))));
   if (existing) for (const key of movedSecrets({ manifest: old?.manifest ?? { ...m, hosts: [], settings: [] }, settings: existing.settings as SettingValues }, { manifest: m, settings }, Object.keys(secrets))) delete secrets[key];
-  const missing = stillEmpty(m, settings, secrets, file);
+  const missing = missingSettings(m, settings, Object.keys(secrets));
   // On from the start when there is nothing to fill in. An update doesn't turn on what someone turned off.
   const enabled = !missing.length && (existing ? existing.enabled || !!existing.stopped : true);
   const stopped = missing.length && existing?.enabled ? `Enter ${missing.join(", ")} to turn it on again.` : "";
@@ -261,7 +254,7 @@ export async function changePlugin(p: Installed, change: PluginChange): Promise<
   } catch (e) {
     return settingHttp(e);
   }
-  const missing = stillEmpty(m, settings, secrets, p.version);
+  const missing = missingSettings(m, settings, Object.keys(secrets));
   if (change.enabled) {
     if (missing.length) throw http(409, `Enter ${missing.join(", ")} first.`);
     const reason = await withdrawnReason({ ...p.version!, id: p.id });
@@ -311,7 +304,7 @@ export function installedRow(p: Installed) {
     enabled: p.enabled,
     agentTools: p.agentTools,
     stopped: p.stopped,
-    missing: m ? stillEmpty(m, p.settings as SettingValues, p.secrets as object, p.version) : [],
+    missing: m ? missingSettings(m, p.settings as SettingValues, Object.keys(p.secrets as object)) : [],
   };
 }
 

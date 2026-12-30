@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { inspect } from "node:util";
 import { afterAll, describe, expect, it } from "vitest";
-import { bothMatch, closeDb, count, db, holds, inRanges, matches, sql, there, type Condition, type On } from "@flawtrail/db";
+import { closeDb, count, db, holds, inRanges, json, listsPair, matches, pairIn, sql, there, type Condition, type On } from "@flawtrail/db";
 
 // What everything that asks the database something counts on (packages/db/src: client.ts, query.ts and sql.ts).
 const hasDb = !!process.env.TEST_DATABASE_URL;
@@ -77,11 +77,15 @@ describe.skipIf(!hasDb)("the database", () => {
     expect(await found((j) => matches(j.error, "50%*"))).toEqual(["50% off"]);
     expect(await found((j) => matches(j.error, "a_b"))).toEqual(["a_b"]);
     expect(await found((j) => matches(j.error, "a\\*"))).toEqual(["a\\b"]);
-    // Two columns read as one: a word is in one of them, and more than a word goes over both.
-    expect(await found((j) => bothMatch(j.error, j.lockedBy, "1.28"))).toHaveLength(7);
-    expect(await found((j) => bothMatch(j.error, j.lockedBy, "nginx 1.2"))).toEqual(["nginx"]);
-    expect(await found((j) => bothMatch(j.error, j.lockedBy, "nginx*1.28"))).toEqual(["Nginx plus", "nginx"]);
-    expect(await found((j) => bothMatch(j.error, j.lockedBy, "50% off"))).toEqual(["50% off"]);
+  });
+
+  it("finds pairs, in two columns and in a list in Json", async () => {
+    const found = async (rule: (j: On<"Job">) => Condition) => (await db.Job.where({ type: TYPE, createdById: "pairs" }).where(rule).select("error").all()).map((j) => j.error).sort();
+    const parts = { parts: [{ name: "PHP", version: "8.3" }, { name: "zlib" }] };
+    for (const [error, lockedBy, payload] of [["nginx", "1.28", parts], ["nginx", "1.26", {}], ["Jetty", "1.28", { parts: [] }]] as const) await db.Job.create({ type: TYPE, createdById: "pairs", payload: json(payload), error, lockedBy });
+    expect(await found((j) => pairIn(j.error, j.lockedBy, [["nginx", "1.28"], ["Jetty", "1.26"]]))).toEqual(["nginx"]);
+    expect(await found((j) => pairIn(j.error, j.lockedBy, [["nginx", "1.26"], ["Jetty", "1.28"]]))).toEqual(["Jetty", "nginx"]);
+    for (const [name, version, n] of [["PHP", "8.3", 1], ["PHP", "8.4", 0], ["zlib", "", 1]] as const) expect(await found((j) => listsPair(j.payload, "parts", ["name", "version"], [[name, version]])), name).toHaveLength(n);
   });
 
   it("finds what lies in one of many ranges, a character at a time", async () => {

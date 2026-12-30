@@ -48,6 +48,11 @@ const emit = defineEmits<{ note: [note: string] }>();
   <HomeWorkload v-else-if="id === 'workload'" :data="data.workload!" />
   <HomeAway v-else-if="id === 'away'" :data="data.away!" />
   <HomeReports v-else-if="id === 'reports'" :data="data.reports!" />
+  <HomeAssetChanges v-else-if="id === 'assetChanges'" :data="data.assetChanges!" />
+  <HomeNewAssets v-else-if="id === 'newAssets'" :data="data.newAssets!" />
+  <HomeExposed v-else-if="id === 'exposed'" :data="data.exposed!" />
+  <HomeCertificates v-else-if="id === 'certificates'" :data="data.certificates!" />
+  <HomeAssetReview v-else-if="id === 'assetReview'" :data="data.assetReview!" />
   <HomeActivity v-else-if="id === 'activity'" :items="data.activity!" />
   <HomeNote v-else-if="id === 'note'" :data="data.note!" @write="emit('note', $event)" />
 </template>

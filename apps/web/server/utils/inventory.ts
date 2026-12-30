@@ -18,6 +18,8 @@ export const inventoryMay = (user: SessionUser) => ({
    */
   add: can(user, "inventory.edit") && !user.outside && seesAllAssets(user),
   review: can(user, "inventory.review") && !user.outside,
+  /** Take what they see with them as a file. People at a customer can be allowed to as well. */
+  export: can(user, "inventory.export"),
   originals: can(user, "inventory.originals") && !user.outside,
   manage: can(user, "inventory.manage") && !user.outside && !user.customers,
   /** Notes, sources and what a source sent are for those who work here. */
@@ -93,8 +95,9 @@ export const filterSchema = z.object({
   /** Has an open port: 443, 443/udp or 8000-8999. With a service and software, all of them are one service. */
   port: list(20).optional(),
   service: list(20).optional(),
-  software: list(20).optional(),
-  os: list(20).optional(),
+  /** nginx, "nginx 1.28", nginx>=1.3.9<1.25.4, and nginx? for a version that nobody knows: packages/core/src/inventory/versions.ts. An advisory can name many. */
+  software: list(60).optional(),
+  os: list(60).optional(),
   hostname: list(20).optional(),
   /** Who hosts them, where they are and whose network it is, anywhere. provider and region above are a place in the list beside it. */
   hosting: list(20).optional(),
@@ -103,6 +106,8 @@ export const filterSchema = z.object({
   asn: list(20).optional(),
   /** open, any, none, or how severe: critical. */
   finding: list(8).optional(),
+  /** any or none. */
+  screenshot: list(2).optional(),
   /** Who told of them. Two of these say what one source has and another one hasn't: ServiceNow,!Nmap. */
   source: list(20).optional(),
   /** Fields that the settings let one filter by, as JSON under their keys: { "rack": ["B12", "!B13"] }. People and groups as in owner. */

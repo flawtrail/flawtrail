@@ -10,3 +10,6 @@ export * from "./clean";
 export * from "./fields";
 export * from "./image";
 export * from "./search";
+export * from "./countries";
+export * from "./exports";
+export * from "./versions";

@@ -37,23 +37,31 @@ or a VPN, and then its page says through what.
 Write an address, the beginning of one, a whole network such as `10.42.16.0/24`, or a part of a name. Press
 `/` to go to the search.
 
-**Add filter** has the rest: ports, services, software, operating system, provider, region, findings, sources, your own
-fields and dates. Every choice says how many assets there are, and *is not* finds those without it. **Save view** keeps
-the filters you have chosen, for yourself or for everybody who sees this inventory.
+**Add filter** has the rest: ports, services, software, operating system, provider, region, findings, screenshots, sources, your own
+fields and dates. Every choice says how many assets there are, and *is not* finds those without it.
+
+**Save view** keeps the filters you have chosen, for yourself or for everybody who sees this inventory. It suggests a name from
+them, such as *Servers in France and Canada*. A view stands in the list on the left. Point at it and press **…** to rename, share or
+delete it, or use the buttons beside its title when it is open. Deleting a view deletes no assets.
+
+The button with the columns, at the end of the filters, says what the list shows. **Screenshot** shows a small picture of each
+asset that has one. On an asset's page, the network (ASN), provider, country, operating system and the like are links to every other asset with the same.
 
 You can write filters in the search as well. It suggests them while you do:
 
 | Write | To find |
 |---|---|
 | `port:443` | Assets with port 443 open. `port:8000-8999` is a range, `port:161/udp` is UDP, and `port:none` has nothing open |
-| `service:ssh`, `software:nginx` | What runs on them. `software:"OpenSSH 9*"` has a version |
-| `os:debian`, `hostname:web*` | The operating system, or the hostname |
+| `service:ssh`, `software:nginx` | What runs on them |
+| `software:nginx<1.25.4` | A version of it. [How to write versions](#versions) |
+| `os:debian`, `hostname:web*` | The operating system, or the hostname. `os:FortiOS<7.2.6` compares versions too |
 | `exposure:exposed` | From where it can be reached: `exposed`, `restricted`, `internal` or `unknown` |
 | `tag:PCI` | Assets with this tag. `tag:PCI,Office` has both |
 | `owner:platform`, `system:portal`, `environment:Production` | Who answers for it, and what it belongs to. `owner:none` has nobody |
-| `provider:aws`, `region:eu-north-1`, `country:NO`, `asn:64500` | Where it is hosted |
+| `provider:aws`, `region:eu-north-1`, `country:NO`, `asn:64500` | Where it is hosted. `country:norway` is the same as `country:NO` |
 | `finding:open`, `finding:critical` | Assets with a finding that isn't fixed. `finding:any` has the fixed ones too |
 | `source:nmap` | What a source has reported |
+| `screenshot:any` | Assets with a screenshot. `screenshot:none` has those without |
 | `seen:7d`, `new:2w`, `changed:1m` | Seen, first seen or changed in the last days (`d`), weeks (`w`), months (`m`) or years (`y`) |
 | `expires:30d` | Assets with a certificate that runs out within 30 days, or already has |
 | `state:archived`, `state:any` | What is in the archive, or everything |
@@ -67,6 +75,50 @@ You can write filters in the search as well. It suggests them while you do:
 
 You only find what you may see. A filter on a finding, an owner or a source that you may not see finds nothing.
 
+### Versions
+
+| Write | To find |
+|---|---|
+| `software:nginx<1.25.4` | Versions before 1.25.4. The signs are `<`, `<=`, `>`, `>=` and `=` |
+| `software:nginx>=1.3.9<1.25.4` | From 1.3.9 and before 1.25.4 |
+| `software:nginx>=1.3.9<1.20.2,nginx>=1.21<1.25.4` | One of two ranges |
+| `software:nginx=2.4.x` | Any 2.4 |
+| `software:"Apache httpd<2.4.60"` | A name with a space |
+| `software:nginx<1.25.4?` | Those where nobody can tell: no version is known, or only a part of it, such as 1.25 |
+| `software:nginx?` | All without a known version |
+
+They are compared as versions and not as text, so 1.9 is before 1.25, and `<=9.6` has 9.6p1 in it. In the **Software** filter, choose
+one product and write a version under **Before version**.
+
+An asset whose version nobody knows is never among those before 1.25.4. Search for it too, with the question mark.
+
+### Which assets does a new vulnerability affect?
+
+Press **Find affected** above the list, or beside **Affected assets** on a finding. Write the software and the affected versions as
+the advisory has them, such as `1.3.9 - 1.25.3` or `< 1.25.4`, and **Find hosts**. You get two lists:
+
+- **Affected by version**, with how many are internet exposed, and who owns them
+- **Version not known, check these**, where the inventory can't say
+
+Software that you give no versions for has a list of its own, with every host that runs it.
+
+Open each as a list, or save it as a view. From a finding, tick the ones it is about and link them. Nothing is linked before you do.
+
+**A version is a hint, not proof.** Debian, Ubuntu, Red Hat and others put a fix into the version they have and keep its number, so
+a host can look affected and be fixed. A vulnerability can also need a module or a setting that the inventory doesn't know of.
+
+**With the [AI assistant](../README.md) on**, you can paste the advisory, or let it read the finding. It fills in the software and
+the versions, and says what you have to check yourself. Check it against the advisory. A version that doesn't stand in the text is left out.
+
+### Ask in plain words
+
+With the AI assistant on, the button beside the search takes a question such as *web servers in France without an owner*, and
+writes the filters for it. You see them, and can change them. If something can't be searched for, it says what.
+
+**What is sent to the AI provider:** what you wrote or pasted, and which filters there are. From a finding, its title,
+description, impact and recommendation, but not the affected targets, the steps or the evidence. Nothing from the inventory is sent: no
+addresses, names, owners or tags. It takes the permission to use AI, and an engagement that is kept from AI stays that way.
+
 ## Change many at once
 
 Tick **Select all on this page** and then **Select all** for everything the filters find. Change the tags of all of
@@ -74,6 +126,39 @@ them, or archive or restore them. You see how many change before anything does.
 
 More than 2,000 are changed in the background by the [worker](OPERATIONS.md). The page says how far it is. You can leave
 it, and **Stop** keeps what is changed so far.
+
+## Export
+
+**Export** above a list downloads everything that the filters find, however much that is. Tick some assets first, and
+**Export** in the bar that appears takes only those. On the page of an asset, **⋯** has **View as JSON** and downloads of
+that one.
+
+| Format | What is in it |
+|---|---|
+| **Spreadsheet (CSV)** | One row for each asset: names, exposure, owner, open ports, tags, and your own fields |
+| **Open ports (CSV)** | One row for each open port, with the service, its version and its web addresses |
+| **JSON** | Everything about them in [Flawtrail's own format](INVENTORY-FORMAT.md), which can be imported again |
+| **IP addresses** | One on each line, for `nmap -iL` and `masscan -iL`. Nmap needs `-6` for IPv6 addresses, so give it those in a list of their own |
+| **Addresses with ports** | `10.42.16.24:443` for each open TCP port, for httpx and Nuclei. IPv6 is written as `[2001:db8::24]:443` |
+| **Web addresses** | `https://portal.aster.example` for each website, under the names it answers to |
+| **Host names** | Every name that leads to them |
+
+- **An asset with nothing to put in a list isn't in it**, such as an address without open ports. You are told how many
+  that was. A network isn't in the list of addresses, only the addresses that are known in it.
+- **A list has all open ports of an asset**, also when you filtered on one of them.
+- **You get what you see on the page**, and nothing else: no fields that are hidden from you, and never notes, findings,
+  screenshots, the history, or what a source sent.
+- **It takes the permission *Export***. *Security lead* and *Pentester* have it, and you can give it to people at a customer.
+- **Each export is in the audit log**: who, whose assets, the format, how many, and the filters or the first 50 assets.
+
+For scripts there is `GET /api/v1/inventory/export`, with the same filters as the search:
+
+```sh
+curl "https://pentest.example.com/api/v1/inventory/export?customer=ASTER&exposure=exposed&format=ports" \
+  -H "Authorization: Bearer $FLAWTRAIL_TOKEN" -o targets.txt
+```
+
+What is in an inventory was seen. It doesn't say that you may test it, so check the scope before you give a list to a scanner.
 
 ## Where a value comes from
 
@@ -92,12 +177,13 @@ A source that says something else than what a person set doesn't change it. It b
 
 A new installation is careful. Administrators have everything, *Security lead* and *Pentester* see
 all assets, and nobody else sees any. Change it under **Settings → Asset inventory → Access &
-retention**, where every role stands against these six:
+retention**, where every role stands against these seven:
 
 | Permission | What it opens |
 |---|---|
 | **See assets of their systems** | Only assets that belong to a system they can open. An asset without a system isn't shown to them |
 | **See all assets** | The whole inventory of every customer they work for |
+| **Export** | [Downloading](#export) the assets they see. Each download is in the audit log |
 | **Add and change** | Assets, tags, notes and screenshots, and importing scans |
 | **Review** | Accept or refuse what sources suggest, and merge duplicates |
 | **See originals** | Screenshots before anything was blacked out, and what sources sent |
@@ -106,7 +192,7 @@ retention**, where every role stands against these six:
 These are the same roles as under **Settings → Roles**, so a change in one place is a change in the
 other. It takes the permission to manage people and roles, and nobody can give more than they have.
 
-- **People at a customer** can only be given the first two. They see their own company's
+- **People at a customer** can only be given the first three. They see their own company's
   inventory, only the fields you made visible to the customer, and only the screenshots
   somebody shared. Notes, sources and history are for your own people.
 - **Being the owner of an asset** gives nobody access to it.
@@ -180,6 +266,22 @@ changes, on how many assets, and how old the oldest is, before you save. It can'
 Older changes are deleted within a few minutes after you save, and once a day from then on. The [worker](OPERATIONS.md) does it, so it has to run.
 The history says what happened to an asset. Who did what in Flawtrail is in the audit log,
 which this setting doesn't touch.
+
+### On the home page
+
+[Edit your dashboard](FIRST-STEPS.md#make-the-home-page-yours) and look under **Asset inventory**:
+
+| Widget | Shows | For |
+|---|---|---|
+| **Recently changed assets** | The last change on each asset in the last 30 days, and who or what said so | Your own people |
+| **New assets** | What was found in the last 14 days, and from where it can be reached | Everybody who sees assets |
+| **Internet exposed** | How many addresses and hosts are exposed, internal or unknown, and what is new in the last 30 days | Everybody who sees assets |
+| **Certificates expiring** | Expired, or expiring within 30 days, and where they are used | Everybody who sees assets |
+| **Suggestions to review** | What waits for an answer, by source | Those who may review |
+
+They cover every inventory you see, and each asset says whose it is when there is more than one. A press on a number or on
+*View all* opens the list behind it. One large import doesn't fill *Recently changed assets*: it gets three lines at the
+most while something else changed too. The widget is hidden when nothing changed.
 
 ### What sources sent
 
@@ -315,6 +417,9 @@ decide which files are taken, how long they are kept, whether sources may add an
 they can be shared at all. A copy on a finding or in a report stays when the
 screenshot is deleted.
 
+The original of a blacked-out screenshot stays as long as the screenshot, unless you choose a number of days there. Then
+it is deleted for good so many days after something was blacked out, and the blacked-out picture stays.
+
 ## Findings and engagements
 
 A finding can be linked to the assets it is about, and an engagement can take over what the
@@ -336,7 +441,9 @@ will see those details.
 ## Plugins
 
 A plugin can bring assets from a register you have, or ask a service what it sees on your public addresses. It starts
-with nobody's assets, and an administrator chooses whose it may see.
+with nobody's assets. An administrator chooses whose it may see on the plugin's own page, under **Assets**, and how often it
+looks them up by itself. **Look up in …** in the menu of an address asks about that one address. While the plugin has no access to this
+customer yet, that is where an administrator can give it.
 
 - [Plugins for the asset inventory](PLUGINS.md#plugins-for-the-asset-inventory)
 - [Write one](PLUGIN-DEVELOPMENT.md#what-flawtrail-offers)
@@ -348,6 +455,8 @@ answer within a few tenths of a second then, and the slowest in about one.
 
 - **A large file takes minutes.** On the computer we test with, a scan of 65,536 hosts takes about a minute and a half to
   add, and one of 500,000 about ten. More than 2,000 assets go in through the [worker](OPERATIONS.md), so you can leave the page.
+- **An export of 480,000 addresses takes half a minute** as a spreadsheet, and less than a minute as JSON. It is sent while it is
+  read, so the server needs no more memory for a large one.
 - **The worker needs memory for it:** about 800 MB for 500,000 hosts. It has 1 GB in the Helm chart.
 - **Searches use `pg_trgm`**, an extension that comes with PostgreSQL. Flawtrail turns it on if it may. If the database's
   owner isn't allowed to, searches for a part of a name take longer, and everything else is the same.

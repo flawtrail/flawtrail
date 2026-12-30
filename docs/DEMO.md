@@ -176,6 +176,8 @@ reporting.
 - **Asset inventory** (choose *Aster AS* above the list):
   - Open *Data centre Oslo* and then `10.42.16.24`: its ports, names, certificate, who
     to call and the findings on it. *Back* returns to the same place in the list.
+  - Its **Screenshots** have the sign-in page from the spring and from now, beside each other with *Compare*. So have
+    `status.aster.example` and `files.aster.example`. On `staging.portal.aster.example` a password is blacked out.
   - *Orbit AS* uses the same address for another machine. The two never mix.
   - **Review** has what waits for an answer: a new address, a value that two sources
     disagree on, a person nobody knows.
@@ -365,7 +367,8 @@ Don't report those as bugs.
 
 The **AI assistant** is off until someone sets up a provider in **Settings →
 AI assistant**. That also adds *Draft with AI* under **New finding**,
-*Suggest facts with AI* to the details of a finding, and
+*Suggest facts with AI* to the details of a finding, a field for an advisory
+to *Find affected* and *Ask in plain words* to the asset inventory, and
 *Design assistant* to the theme and component designers, where a logo, screenshots and
 PDFs can go with the description. It needs an API key, and real calls are
 billed. Leave it off unless you were asked to test it. The end-to-end suite

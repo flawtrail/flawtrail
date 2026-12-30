@@ -49,12 +49,8 @@ Censys can see that your account is interested in those addresses.
 ## Set it up
 
 1. Make a personal access token on [platform.censys.io](https://platform.censys.io), under your account's settings. Fill it in as **API key**. With a paid plan, fill in the **Organisation ID** as well.
-2. Under **Settings → Asset inventory → Sources**, open **Censys** and choose the customers. It reaches nobody's addresses before you do. There you also choose how often it syncs and what has to be reviewed.
+2. On the same page, under **Assets**, choose whose addresses it may look up, and how often it syncs. It reaches nobody's addresses before you do. What has to be reviewed is under **Settings → Asset inventory → Sources**.
 3. Under **Settings → Plugins → Censys**, open **Lookups**, see how many it will be, and start the first sync.
-
-### Keys from the server
-
-Whoever runs the server can set `CENSYS_API_KEY` and `CENSYS_ORG_ID` in Flawtrail's environment instead. The settings then say **From the environment**, without showing the value. What you fill in here goes first.
 
 ### What it asks for
 

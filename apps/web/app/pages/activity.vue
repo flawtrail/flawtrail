@@ -108,6 +108,8 @@ function inventoryTarget(action: string, id: string | null, name?: string): { te
   if (action === "updated_inventory_settings") return { text: name ?? "all customers", to: settings ? "/settings/inventory" : undefined };
   if (action === "imported_assets") return { text: name ?? "a file", to: id ? `/inventory/sources?run=${id}` : undefined };
   if (action === "reviewed_assets" && !id) return { text: "several assets", to: "/inventory/review" };
+  if (action === "used_ai") return { text: $t("inventory.ask.inLog") };
+  if (action === "exported_assets" && name === "own") return { text: $t("inventory.side.own") };
   return { text: name ?? "", to: id && action !== "deleted_asset" ? `/inventory/${id}` : undefined };
 }
 /** What the action was done to, linked when it still exists. */

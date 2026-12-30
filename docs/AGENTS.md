@@ -35,9 +35,10 @@ There are two ways to let it in:
 
 ### With the plugin for Claude Code
 
-It brings the same connection and six skills: one for testing in an engagement, so that it
+It brings the same connection and seven skills: one for testing in an engagement, so that it
 reads the scope first, shows you a plan before it touches a target and writes findings you can use,
-one for doing that with [the command line tool](COMMAND-LINE.md#for-an-ai-agent), one for hunting with the plugin [Bug bounty](../plugins/bounty/README.md), one for
+one for doing that with [the command line tool](COMMAND-LINE.md#for-an-ai-agent), one that answers from the
+[asset inventory](INVENTORY.md) which hosts a new vulnerability affects, one for hunting with the plugin [Bug bounty](../plugins/bounty/README.md), one for
 [writing plugins](PLUGIN-DEVELOPMENT.md), one for making [report themes](THEMES.md), and one
 that makes a theme from your company's Word template or a PDF of a report.
 
@@ -47,7 +48,7 @@ claude plugin install flawtrail@flawtrail
 ```
 
 It asks for your address once: copy it from **Your account → Connected apps**. The skills
-are `/flawtrail:pentest`, `/flawtrail:command-line`, `/flawtrail:bug-bounty`, `/flawtrail:write-plugin`,
+are `/flawtrail:pentest`, `/flawtrail:command-line`, `/flawtrail:find-assets`, `/flawtrail:bug-bounty`, `/flawtrail:write-plugin`,
 `/flawtrail:make-theme` and `/flawtrail:document-to-theme`, and Claude also uses them by itself.
 They are plain text in [`ai/flawtrail`](../ai/flawtrail/README.md), for you to read. Codex, Cursor and
 Gemini CLI read the same files: [how to install them there](../ai/flawtrail/README.md#in-codex-cursor-and-gemini-cli).
@@ -453,7 +454,7 @@ Either way in, it has these tools:
 | `add_lead`, `list_leads`, `update_lead` | [Leads](#leads): what is worth a look and isn't a finding yet |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `list_inventories` | Whose asset inventory it can work in. This and the next five need [permissions of their own](#when-it-works-in-the-asset-inventory) |
-| `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so. `q` takes [the same filters as the search in the app](INVENTORY.md#find-what-you-look-for), such as `port:443 software:nginx -tag:PCI` |
+| `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so. `q` takes [the same filters as the search in the app](INVENTORY.md#find-what-you-look-for), such as `port:443 software:nginx<1.25.4 -tag:PCI`, and then each asset has the software that fits in `matches` |
 | `report_assets` | Adds assets it found, or what is new about known ones |
 | `import_inventory_scan` | Sends a scanner's file with hosts and services, such as Nmap's XML |
 | `add_asset_screenshot` | Adds a screenshot to an asset |
@@ -634,7 +635,8 @@ curl -X POST "https://pentest.example.com/api/v1/inventory/import?name=scan.xml&
 
 A large file is read in the background. `GET /api/v1/inventory/runs/<id>`, with the id in `run`, says how far it is.
 [All that a report can say](INVENTORY-FORMAT.md), and [which files it takes](IMPORTING.md#files-for-the-asset-inventory).
-[The command line tool](COMMAND-LINE.md#the-asset-inventory) sends files too.
+[The command line tool](COMMAND-LINE.md#the-asset-inventory) sends files too. The other way, `GET /api/v1/inventory/export`
+[downloads assets](INVENTORY.md#export) as a table, as JSON or as a list of targets, if whoever made the key may export them.
 
 Some things are only here. `GET /api/v1/engagements/<id>/log` reads the [activity log](ACTIVITY-LOG.md), and
 `PATCH /api/v1/engagements/<id>/log/<entry id>` finishes an entry in it. `GET /api/v1/me` says

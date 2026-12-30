@@ -1,4 +1,4 @@
-import { ASSET_STATES, ASSET_TYPES, EXPOSED_HOW, EXPOSURES, INVENTORY_LIMITS, RELATIONS, SERVICE_STATES, TRANSPORTS, reportSchema } from "@flawtrail/core/inventory";
+import { ASSET_STATES, ASSET_TYPES, EXPORT_FORMATS, EXPOSED_HOW, EXPOSURES, INVENTORY_LIMITS, RELATIONS, SERVICE_STATES, TRANSPORTS, reportSchema } from "@flawtrail/core/inventory";
 import { INVENTORY_FORMATS } from "@flawtrail/core/inventory/formats";
 import { z } from "zod";
 
@@ -12,7 +12,7 @@ const words = (max: number, what: string) => z.string().trim().min(1).max(max).o
 
 export const agentAssetsQuery = z.object({
   customer,
-  q: words(500, 'An IP address, the beginning of one, a network such as 10.42.16.0/24, or a part of a name. An address also finds the networks it is in. Filters can be written too, and all have to fit: port:443 software:nginx -tag:PCI seen:7d. There are port, service, software, os, hostname, exposure, tag, owner, environment, system, provider, region, country, asn, finding (open, critical, any), source, state, seen, new, changed, expires, and the organisation\'s own fields by key. A comma is or, - in front is not, * is anything, none has no value, and "quotation marks" keep words together.'),
+  q: words(500, 'An IP address, the beginning of one, a network such as 10.42.16.0/24, or a part of a name. An address also finds the networks it is in. Filters can be written too, and all have to fit: port:443 software:nginx -tag:PCI seen:7d. There are port, service, software, os, hostname, exposure, tag, owner, environment, system, provider, region, country, asn, finding (open, critical, any), screenshot (any, none), source, state, seen, new, changed, expires, and the organisation\'s own fields by key. A comma is or, - in front is not, * is anything, none has no value, and "quotation marks" keep words together. software and os compare versions: software:nginx>=1.3.9<1.25.4. A question mark finds those where nobody can tell: software:nginx<1.25.4?'),
   kind: z.enum(["hosts", "networks", "domains", "applications"]).optional().describe("Only these. Hosts are IP addresses, hosts and devices."),
   network: words(120, "Only what is in the internal network with this name."),
   net: words(60, "Only what is in this range: 10.42.16.0/24."),
@@ -31,6 +31,10 @@ export const agentAssetsQuery = z.object({
   sort: z.enum(["seen", "first", "address", "hostname", "exposure", "owner", "environment", "provider"]).default("seen").describe("seen: the one seen last comes first."),
   page: z.coerce.number().int().min(1).max(100_000).default(1).describe("Which page, from 1."),
   limit: z.coerce.number().int().min(1).max(200).default(50).describe("How many on a page, at most 200."),
+});
+
+export const agentExportQuery = agentAssetsQuery.omit({ sort: true, page: true, limit: true }).extend({
+  format: z.enum(EXPORT_FORMATS).describe("csv: a row for each asset. services: a CSV with a row for each open port. json: flawtrail.inventory/1, which can be imported again. The others are lists for tools, with one on each line: addresses (Nmap and Masscan), ports (address:port, for httpx and Nuclei), web (https://...) and names (host names)."),
 });
 
 export const agentNetworksQuery = z.object({

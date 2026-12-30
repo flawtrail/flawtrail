@@ -40,6 +40,8 @@ export interface FactOnPage {
   multiple: boolean;
   required: boolean;
   custom: boolean;
+  /** A list can be narrowed by it. */
+  filterable: boolean;
   value: unknown;
   who?: OwnerOf[];
   /** Where it comes from, and whether a person holds it there. */
@@ -140,6 +142,8 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     may: inventoryMay(user),
     /** The plugins that may look it up: their buttons are on its page. */
     plugins: inventoryMay(user).edit ? await lookupsFor(asset) : [],
+    /** Those that nobody gave this customer yet, for somebody who can. */
+    ungiven: inventoryMay(user).edit && inventoryMay(user).manage ? await lookupsFor(asset, { given: false }) : [],
   };
 }
 interface Response { url?: string; protocol?: string; status?: number; reason?: string; title?: string | null; server?: string; size?: number; versions?: string[] }
@@ -221,7 +225,7 @@ async function factsOf(
   const old = (w: { source?: string; at?: string } | undefined) => !!w?.at && isOld(new Date(w.at), sources.get(w.source ?? "")?.staleDays ?? 0);
   const of = (key: string) => ({ source: sources.get(winners[key]?.source ?? "")?.name ?? "", held: !!facts.find((f) => f.field === key && f.held), observedAt: winners[key]?.at ?? null, old: old(winners[key]) });
   const columns: FactOnPage[] = COLUMN_FACTS.map((key) => ({
-    key, label: "", type: key === "system" ? "system" : key === "asn" ? "asn" : "text", options: [], unit: "", help: "", multiple: false, required: false, custom: false,
+    key, label: "", type: key === "system" ? "system" : key === "asn" ? "asn" : "text", options: [], unit: "", help: "", multiple: false, required: false, custom: false, filterable: true,
     value: key === "system" ? system : key === "provider" ? (asset.provider ? providerName(asset.provider) : "") : key === "asn" ? (asset.asn ? { asn: asset.asn, name: asset.asnName } : null) : asset[key as "hostname"],
     ...of(key), said: said(key, false),
   }));
@@ -230,7 +234,7 @@ async function factsOf(
     .map((d) => {
       const who = d.type === "person" || d.type === "group";
       return {
-        key: d.key, label: d.label, type: d.type, options: d.options, unit: d.unit, help: d.help, multiple: d.multiple, required: d.required, custom: true,
+        key: d.key, label: d.label, type: d.type, options: d.options, unit: d.unit, help: d.help, multiple: d.multiple, required: d.required, custom: true, filterable: d.filterable,
         value: d.key === ENVIRONMENT_FIELD ? asset.environment : who ? null : ((asset.fields as Record<string, unknown>)[d.key] ?? null),
         ...(who && { who: contacts.filter((c) => c.field === d.key).map(ownerOf) }),
         ...of(d.key), said: said(d.key, who),

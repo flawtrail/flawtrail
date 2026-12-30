@@ -1,10 +1,11 @@
 # Flawtrail for Claude Code
 
-Six skills, and the connection to your own Flawtrail.
+Seven skills, and the connection to your own Flawtrail.
 
 | | |
 |---|---|
 | `/flawtrail:pentest` | Reads the scope, looks at what is known, shows you a plan, tests inside the scope and submits findings with evidence. A person accepts them in triage. Writes the executive summary when you ask for it |
+| `/flawtrail:find-assets` | Answers from the asset inventory: which hosts have a version with a new vulnerability, what is open to the internet, whose it is, and what nobody can tell. It scans nothing |
 | `/flawtrail:command-line` | Does the same from the terminal with [the command `flawtrail`](../../docs/COMMAND-LINE.md), so that the activity log keeps itself |
 | `/flawtrail:bug-bounty` | Hunts for bug bounty programmes, gets reports ready for HackerOne and Bugcrowd, and follows them. For the plugin [Bug bounty](../../plugins/bounty/README.md) |
 | `/flawtrail:write-plugin` | Writes a plugin for Flawtrail, with tests |

@@ -14,6 +14,8 @@ const props = defineProps<{
   negatable?: boolean;
   /** One value at a time. */
   single?: boolean;
+  /** Its name and what is chosen are a sentence without "is": Seen in the last 7 days. */
+  sentence?: boolean;
   /** What somebody wrote, when that can be a value itself: 8000-8999. */
   free?: (text: string) => Option | null;
   /** An example of what one can write. */
@@ -87,7 +89,7 @@ function enter() {
         ]"
       >
         <Icon v-if="!model.length" name="plus" :size="12" />
-        <span class="shrink-0">{{ label }}</span><template v-if="summary"><span class="shrink-0 font-normal text-muted">{{ says }}</span><span class="truncate">{{ summary }}</span></template>
+        <span class="shrink-0">{{ label }}</span><template v-if="summary"><span v-if="!sentence" class="shrink-0 font-normal text-muted">{{ says }}</span><span class="truncate">{{ summary }}</span></template>
       </button>
       <template #content>
         <Segmented v-if="negatable" :model-value="not ? 'not' : 'is'" size="sm" :aria-label="label" :options="[{ value: 'is', label: $t('app.filter.is') }, { value: 'not', label: $t('app.filter.isNot') }]" class="mb-1.5 w-full" @update:model-value="turn($event as string)" />
@@ -105,6 +107,7 @@ function enter() {
           <p v-else-if="more && !search" class="px-2 py-2 text-xs text-muted">{{ $t("app.filter.searchOthers") }}</p>
           <p v-else-if="!found.length && !written" class="px-2 py-3 text-sm text-muted">{{ free && !search ? $t("app.filter.write") : $t("app.filter.none") }}</p>
         </div>
+        <slot />
       </template>
     </Popover>
     <button v-if="model.length" type="button" class="grid h-7 w-6 shrink-0 max-sm:size-9 place-items-center rounded-r-md border border-l-0 border-line-strong text-muted hover:bg-hover hover:text-ink" :aria-label="$t('app.filter.clear', { name: label })" @click="model = []">

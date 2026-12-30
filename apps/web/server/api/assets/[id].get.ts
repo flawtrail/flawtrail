@@ -27,6 +27,9 @@ export default defineEventHandler(async (event) => {
   // Also a file they had made before the right was taken from them.
   if (asset.kind === "docx" && !(user && can(user, "reports.word"))) notFound("That file");
   if ((asset.kind === "pdf" || asset.kind === "docx") && !(user && (await mayReadReport(asset, user)))) notFound("That file");
+  const onlyKept = asset.kind === "evidence" && !["picture", "pdf"].includes(fileShape(asset.mime));
+  // Before a browser hears that the copy it has is still good: it saves that one then.
+  if (asset.kind === "evidence" && user && (onlyKept || getQuery(event).download)) await evidenceTaken(event, user, asset);
   // The PDF of a report leaves with the engagement's password. With another password it is another file.
   const lock = asset.kind === "pdf" ? await lockFor(asset) : null;
   const wantsLight = getQuery(event).w === String(LIGHT_WIDTH) && canHaveLight(asset);
@@ -49,7 +52,6 @@ export default defineEventHandler(async (event) => {
   const buf = lock ? await protectPdf(stored, lock.password) : stored;
   const mime = light ? sniffMime(light)! : asset.mime;
   const name = asset.originalName || asset.path.split("/").at(-1)!;
-  const onlyKept = asset.kind === "evidence" && !["picture", "pdf"].includes(fileShape(asset.mime));
   setResponseHeaders(event, {
     "Content-Type": onlyKept ? "application/octet-stream" : mime,
     "Content-Length": String(buf.length),

@@ -51,27 +51,13 @@ on how to set it up.
 
 ## Plugins for the asset inventory
 
-A plugin that brings assets is a source, under **Settings → Asset inventory → Sources**. It
-**starts with nobody's assets**: choose there whose it may look up or bring, how often it syncs, and
-what counts at once and what waits for review. Pausing it there stops it.
+A plugin that brings assets **starts with nobody's assets**. On its page under **Settings → Plugins**, the part
+**Assets** is where you choose whose it may look up or bring, and how often it does that by itself: every hour, every 6 hours,
+every day, every week or every month. It is a source as well, under **Settings → Asset inventory → Sources**, where you
+choose what counts at once and what waits for review. Pausing it there stops it.
 
-Nothing is looked up before somebody starts the first sync on the plugin's own page, which says first
-how many addresses it is and how many lookups are left today. Only public addresses are asked about.
-
-## API keys from the environment
-
-The operator can give the official plugins their API keys in the server's environment instead of in
-Settings:
-
-| Variable | For |
-|---|---|
-| `CENSYS_API_KEY`, `CENSYS_ORG_ID` | Censys |
-| `SHODAN_API_KEY` | Shodan |
-| `IPAPI_API_KEY` | ipapi, which also works without one |
-
-The plugin's settings then say **From the environment**, with the variable's name, and never the key.
-A key that somebody fills in there goes first. Only official plugins get these, and no plugin can ask
-for any other variable.
+Somebody has to start the first sync, under **Lookups** on the plugin's page, which says first
+how many addresses it is and how many lookups are left today. From then on it runs by itself. Only public addresses are asked about.
 
 ## Keys of a plugin
 
@@ -260,7 +246,6 @@ works, but plugins don't run.
 | `PLUGIN_HOST_URL` | Where the web app finds the plugin host. Compose sets it. |
 | `PLUGIN_HOST_CONCURRENCY` | How many plugins run at the same time (4) |
 | `PLUGIN_ALLOWED_HOSTS` | Systems on your own network that plugins may contact, such as `jira.internal,gitlab.internal:8443`. Each still has to be approved. |
-| `CENSYS_API_KEY`, `CENSYS_ORG_ID`, `SHODAN_API_KEY`, `IPAPI_API_KEY` | [API keys for official plugins](#api-keys-from-the-environment) |
 | `PLUGIN_FOLDER` | A folder with plugins of your own. A relative path starts at Flawtrail's folder. Compose mounts it read-only; there it has to start with `./` or `/`. |
 | `PLUGIN_CATALOG_URL` | `off` for no signed list at all, or the address of another one instead of the public list |
 | `PLUGIN_CATALOG_KEYS` | The public keys that may sign that other list (base64, separated by commas) |

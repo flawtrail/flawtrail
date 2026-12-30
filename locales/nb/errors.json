@@ -263,7 +263,19 @@
     "notYourNote": "Noen andre har skrevet dette notatet.",
     "notYourView": "Noen andre har lagret denne visningen.",
     "viewForYourself": "Du kan bare lagre en visning for deg selv.",
-    "linkNotYours": "Bare de som kan redigere dette funnet kan si hvilke eiendeler det berører."
+    "linkNotYours": "Bare de som kan redigere dette funnet kan si hvilke eiendeler det berører.",
+    "nothingToExport": {
+      "services": "Ingen av disse eiendelene har en åpen port.",
+      "addresses": "Ingen av disse eiendelene er IP-adresser.",
+      "ports": "Ingen av disse eiendelene er IP-adresser med en åpen TCP-port.",
+      "web": "Ingen av disse eiendelene har et kjent nettsted.",
+      "names": "Ingen av disse eiendelene har et vertsnavn."
+    },
+    "ask": {
+      "unusable": "Svaret fra AI-en kunne ikke brukes. Prøv igjen.",
+      "slow": "AI-en brukte for lang tid. Prøv igjen.",
+      "notYours": "Bare testerne i oppdraget kan bruke assistenten her."
+    }
   },
   "inventoryFile": {
     "empty": "Filen er tom.",

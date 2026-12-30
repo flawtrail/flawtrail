@@ -63,7 +63,7 @@ async function save(): Promise<boolean> {
     if (changed.value.some(removes)) {
       const { impact: goes } = await api<{ impact: PolicyImpact }>("/api/inventory/settings", { method: "PATCH", body: { ...body.value, preview: true } });
       impact.value = goes;
-      if ((goes.history.changes || goes.records || goes.images || goes.archive) && !(await new Promise<boolean>((resolve) => (answer.value = resolve)))) return false;
+      if ((goes.history.changes || goes.records || goes.images || goes.originals || goes.archive) && !(await new Promise<boolean>((resolve) => (answer.value = resolve)))) return false;
     }
     const some = changed.value.length;
     if (some) await api("/api/inventory/settings", { method: "PATCH", body: body.value });
@@ -89,10 +89,11 @@ const goes = computed(() => {
     i.history.changes && $t("inventory.settings.goes.changes", { count: i.history.changes, assets: $t("inventory.list.assets", { count: i.history.assets }), since: i.history.since ? formatDate(i.history.since, { day: "numeric", month: "short", year: "numeric" }) : "" }),
     i.records && $t("inventory.settings.goes.records", { count: i.records }),
     i.images && $t("inventory.settings.goes.images", { count: i.images }),
+    i.originals && $t("inventory.settings.goes.originals", { count: i.originals }),
     i.archive && $t("inventory.settings.goes.archive", { count: i.archive }),
   ].filter((x): x is string => !!x);
 });
-const forGood = computed(() => !!impact.value && !!(impact.value.history.changes || impact.value.records || impact.value.images));
+const forGood = computed(() => !!impact.value && !!(impact.value.history.changes || impact.value.records || impact.value.images || impact.value.originals));
 
 const leave = useLeaveGuard(dirty, save, discard);
 // Another customer, or a tab with a form of its own, has no room for these changes.

@@ -17,7 +17,7 @@ const ids = (l: DashboardLayout) => ({ main: l.main.map((w) => w.id), side: l.si
 
 describe("the standard view", () => {
   it("is of everybody's own kind of work", () => {
-    const work = { main: ["queue", "engagements"], side: ["posture", "activity"] };
+    const work = { main: ["queue", "engagements"], side: ["posture", "assetChanges", "activity"] };
     expect(ids(standardLayout(reader("security_lead")))).toEqual(work);
     expect(ids(standardLayout(reader("pentester")))).toEqual(work);
     expect(ids(standardLayout(reader("consultant")))).toEqual({ main: ["queue", "engagements"], side: ["activity"] });
@@ -25,7 +25,7 @@ describe("the standard view", () => {
     expect(ids(standardLayout(reader("customer")))).toEqual({ main: ["asked", "numbers", "deadlines", "released", "expiring"], side: ["posture", "systems", "activity"] });
   });
   it("starts with what waits for them, also for a lead who has something to fix", () => {
-    expect(ids(standardLayout(reader("security_lead", { fixes: true })))).toEqual({ main: ["queue", "asked", "numbers", "deadlines", "released", "expiring", "engagements"], side: ["posture", "systems", "activity"] });
+    expect(ids(standardLayout(reader("security_lead", { fixes: true })))).toEqual({ main: ["queue", "asked", "numbers", "deadlines", "released", "expiring", "engagements"], side: ["posture", "systems", "assetChanges", "activity"] });
   });
   it("has two of the same width for whoever only reads", () => {
     expect(standardLayout(reader("viewer"))).toEqual({ main: [{ id: "posture", half: true }, { id: "activity", half: true }], side: [] });
@@ -36,7 +36,7 @@ describe("the standard view", () => {
   });
   it("ends with what a plugin wants everybody to start with, and only that", () => {
     const more = [news, { id: pluginWidget("house", "rules"), column: "side", standard: true }, { id: pluginWidget("house", "plan"), column: "main", standard: true }] as const;
-    expect(ids(standardLayout(reader("pentester", { plugins: more })))).toEqual({ main: ["queue", "engagements", "plugin:house/plan"], side: ["posture", "activity", "plugin:house/rules"] });
+    expect(ids(standardLayout(reader("pentester", { plugins: more })))).toEqual({ main: ["queue", "engagements", "plugin:house/plan"], side: ["posture", "assetChanges", "activity", "plugin:house/rules"] });
   });
   it("never has a widget that the person may not have", () => {
     for (const { key } of BUILTIN_ROLES) {
@@ -59,6 +59,17 @@ describe("what somebody may add", () => {
     const mine = widgetsFor(reader("consultant"));
     expect(mine).toEqual(expect.arrayContaining(["queue", "agents", "retests", "engagements", "weeks"]));
     for (const id of ["inbox", "workload", "away", "posture", "months", "worst", "risks"]) expect(mine).not.toContain(id);
+  });
+  it("is of the asset inventory only what they see there", () => {
+    const has = (permissions: DashboardReader["permissions"], outside = false) => widgetsFor(reader("viewer", { permissions, outside })).filter((id) => !isPluginWidget(id) && WIDGETS[id].group === "inventory");
+    expect(has(["engagements.view_all", "systems.view_all", "inventory.review"])).toEqual([]);
+    expect(has(["inventory.view"])).toEqual(["assetChanges", "newAssets", "exposed", "certificates"]);
+    expect(has(["inventory.view", "inventory.review"])).toContain("assetReview");
+    // Changes and suggestions name sources, and those are for the inside.
+    expect(has(["inventory.view_all", "inventory.review"], true)).toEqual(["newAssets", "exposed", "certificates"]);
+    // It isn't there by itself for whoever sees the assets of a few systems.
+    expect(widgetsIn(standardLayout(reader("viewer", { permissions: ["findings.write", "inventory.view"] })))).not.toContain("assetChanges");
+    expect(widgetsIn(standardLayout(reader("customer", { permissions: ["inventory.view", "inventory.view_all"] })))).not.toContain("assetChanges");
   });
   it("follows what is turned on", () => {
     expect(widgetsFor(reader("admin", { away: false }))).not.toContain("away");

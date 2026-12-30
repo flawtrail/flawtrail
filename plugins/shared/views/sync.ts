@@ -92,7 +92,7 @@ async function draw(): Promise<void> {
         make("div", { className: "row" }, o.stop && button(o.stop, "stop"), o.start && button(o.start, "start", "primary")),
       ),
       o.problem && make("p", { className: "problem", textContent: o.problem }),
-      o.blocked ? make("p", { className: "blocked", textContent: `${o.blocked} Choose customers and how often under Settings, Asset inventory, Sources.` }) : make("p", { textContent: [o.next, o.often].filter(Boolean).join(" ") }),
+      o.blocked ? make("p", { className: "blocked", textContent: `${o.blocked} Choose whose assets it may look up on this plugin's settings page, under Assets.` }) : make("p", { textContent: [o.next, o.often].filter(Boolean).join(" ") }),
       make("dl", { className: "numbers" }, ...o.numbers.map((n) => make("div", {}, make("dt", { textContent: n.label }), make("dd", { textContent: n.value })))),
       ...o.notes.map((n) => make("p", { className: "muted", textContent: n })),
     ),

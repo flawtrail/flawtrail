@@ -16,6 +16,7 @@ export { checkFiles } from "./files/check";
 export { filesToMove } from "./files/move";
 export { commandLine } from "./command";
 export { demoOn, demoResetEvery, demoResets, demoState, type DemoState } from "./demo/state";
+export { OLD_ORIGINAL_DAYS, STORAGE_PARTS, storageUse, type StoragePart, type StorageUse } from "./usage";
 export { BACKUP_PAUSES, backupPlan, isUsed, lastTime, latestBackups, queueBackup, saveBackupPlan, tidyBackups } from "./backup/queue";
 export { CheckError, checkHttp, pruneChecks, recordCheck } from "./health";
 export { findingFieldsFor, keptAsking, themesAsking, type ThemeChoice } from "./finding-fields";

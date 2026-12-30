@@ -11,11 +11,12 @@ const beside = computed(() => [props.asset.hostname, props.asset.name].find((n) 
 </script>
 
 <template>
-  <span class="inline-flex min-w-0 items-center gap-2 text-left">
-    <Icon :name="ASSET_ICONS[asset.type]" :size="15" class="shrink-0 text-muted" />
-    <span class="min-w-0 [overflow-wrap:anywhere]">
-      <component :is="to ? NuxtLink : 'span'" :to="to" :class="['text-ink', to && 'hover:underline', isText ? 'text-sm font-medium' : 'font-mono text-[0.8125rem] font-medium']">{{ main }}</component>
-      <span v-if="beside" class="ml-2 text-sm text-muted">{{ beside }}</span>
+  <span class="inline-flex min-w-0 items-start gap-2 text-left">
+    <span class="flex h-5 shrink-0 items-center"><Icon :name="ASSET_ICONS[asset.type]" :size="15" class="text-muted" /></span>
+    <!-- What doesn't fit beside the address stands below it, and isn't broken in two. -->
+    <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
+      <component :is="to ? NuxtLink : 'span'" :to="to" :class="['text-ink', to && 'hover:underline', isText ? 'text-sm font-medium' : 'font-mono text-[0.8125rem] leading-5 font-medium']"><TechText :text="main" /></component>
+      <span v-if="beside" class="min-w-0 text-sm text-muted"><TechText :text="beside" /></span>
     </span>
   </span>
 </template>

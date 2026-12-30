@@ -34,7 +34,6 @@ const told: { action: string; metadata: Record<string, unknown> }[] = [];
 vi.stubGlobal("recordActivity", async (_: unknown, a: (typeof told)[number]) => void told.push(a));
 
 const { answerCall } = await import("../server/utils/plugins/calls");
-const { fromEnvironment, withEnvironment } = await import("../server/utils/plugins/environment");
 const { connectInventory, disconnectInventory, inventoryProblem, lookupsFor } = await import("../server/utils/plugins/inventory");
 const { ACCOUNT, accountOf } = await import("../server/utils/auth");
 
@@ -71,48 +70,14 @@ const manifest = manifestSchema.parse({
   hosts: ["{site}", "elsewhere.example"],
   settings: [
     { key: "site", type: "url", label: "Address" },
-    { key: "apiKey", type: "secret", label: "API key", hosts: ["{site}"], env: "SHODAN_API_KEY" },
-    { key: "org", type: "text", label: "Organisation", env: "CENSYS_ORG_ID" },
+    { key: "apiKey", type: "secret", label: "API key", hosts: ["{site}"] },
     { key: "other", type: "secret", label: "Another", hosts: ["elsewhere.example"] },
   ],
   schedules: [{ id: "sync", label: "Sync", every: "15m" }],
 });
 type Answer<T> = { value: T; error?: undefined } | { value?: undefined; error: { code: string; message: string } };
-const scope = (more: object = {}) => ({ plugin: { id: "harbour", accountId: "harbour-account", settings: {}, secrets: { apiKey: encryptSecret(KEY) }, environment: {}, package: { manifest }, ...more }, person: null as unknown, event: null, kind: "schedule", fetches: 0, over: new AbortController().signal });
+const scope = (more: object = {}) => ({ plugin: { id: "harbour", accountId: "harbour-account", settings: {}, secrets: { apiKey: encryptSecret(KEY) }, package: { manifest }, ...more }, person: null as unknown, event: null, kind: "schedule", fetches: 0, over: new AbortController().signal });
 const ask = async <T>(s: object, method: string, ...args: unknown[]) => JSON.parse(await answerCall(s as never, method, JSON.stringify(args))) as Answer<T>;
-
-describe("settings from the environment", () => {
-  const ours = { source: "bundled", trust: "official" };
-  beforeEach(() => {
-    vi.stubEnv("SHODAN_API_KEY", " from-the-server ");
-    vi.stubEnv("CENSYS_ORG_ID", "org-1");
-  });
-
-  it("are there for Flawtrail's own plugins, and what somebody typed goes first", () => {
-    const env = fromEnvironment(manifest, ours);
-    expect(env).toEqual({ names: { apiKey: "SHODAN_API_KEY", org: "CENSYS_ORG_ID" }, secrets: { apiKey: "from-the-server" }, settings: { org: "org-1" } });
-    expect(withEnvironment({}, env)).toEqual({ org: "org-1" });
-    expect(withEnvironment({ org: "" }, env)).toEqual({ org: "org-1" });
-    expect(withEnvironment({ org: "typed" }, env)).toEqual({ org: "typed" });
-    vi.stubEnv("SHODAN_API_KEY", "");
-    expect(fromEnvironment(manifest, ours).names).toEqual({ org: "CENSYS_ORG_ID" });
-  });
-
-  it("aren't there for a file, a folder, somebody's repository, or what others made", () => {
-    const nothing = { names: {}, secrets: {}, settings: {} };
-    for (const v of [{ source: "file", trust: "private" }, { source: "folder", trust: "private" }, { source: "repository", trust: "untrusted" }, { source: "catalog", trust: "reviewed" }, { source: "folder", trust: "official" }, null]) expect(fromEnvironment(manifest, v)).toEqual(nothing);
-  });
-
-  it("no plugin can ask for another variable", () => {
-    for (const env of ["SECRETS_KEY", "DATABASE_URL", "PATH"]) expect(manifestSchema.safeParse({ ...manifest, settings: [{ key: "apiKey", type: "secret", label: "API key", env }] }).success, env).toBe(false);
-  });
-
-  it("the plugin hears that there is one, and never what it is", async () => {
-    const s = scope({ secrets: {}, environment: { apiKey: "from-the-server" } });
-    expect(await ask(s, "secrets.has", "apiKey")).toEqual({ value: true });
-    expect(await ask(s, "secrets.has", "other")).toEqual({ value: false });
-  });
-});
 
 describe("a key in the address of a request", () => {
   let server: Server;
@@ -165,10 +130,6 @@ describe("a key in the address of a request", () => {
     expect(asked).toEqual([]);
   });
 
-  it("can be the one in the environment", async () => {
-    clean(await get("/", { query: ["key", "apiKey"] }, { secrets: {}, environment: { apiKey: KEY } }));
-    expect(asked).toEqual([`/?key=${encodeURIComponent(KEY)}`]);
-  });
 });
 
 describe.skipIf(!hasDb)("a plugin and the asset inventory", () => {

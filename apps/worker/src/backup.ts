@@ -44,7 +44,7 @@ export async function runBackup(db: Db, job: Row<"Job">): Promise<object> {
     if (!s) throw new BackupError(problem ?? "Backups aren't set up.");
     const { good } = await latestBackups(db);
     const made = await makeBackup(s);
-    const row = there(await db.Backup.where({ id: backupId }).updateFirst({ ...made, bytes: BigInt(made.bytes), status: "done", finishedAt: new Date() }));
+    const row = there(await db.Backup.where({ id: backupId }).updateFirst({ ...made, bytes: BigInt(made.bytes), placeBytes: made.placeBytes === null ? null : BigInt(made.placeBytes), status: "done", finishedAt: new Date() }));
     // Not every night again for the same ones.
     if (made.missing > (good?.missing ?? 0)) await tell(db, row, "backup_incomplete", missingWords(made.missing)).catch((e) => log.error("backup error", { job: job.id, error: (e as Error).message }));
     log.info("backup made", { job: job.id, ...made, ms: Date.now() - t0 });

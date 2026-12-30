@@ -53,10 +53,13 @@ const nameOf = (f: AssetFact) => (f.key === "asset_owner" ? $t("inventory.facts.
 const who = computed(() => facts.value.filter((f) => filled(f) && (f.who || f.key === "system")));
 const rest = computed(() => facts.value.filter((f) => filled(f) && !f.who && !["system", "hostname", "environment", "provider", "region", "asn", "country"].includes(f.key)));
 const provider = computed(() => facts.value.find((f) => f.key === "provider"));
+const country = computed(() => facts.value.find((f) => f.key === "country"));
 const environment = computed(() => facts.value.find((f) => f.key === "environment"));
 const asn = computed(() => facts.value.find((f) => f.key === "asn")?.value as { asn: number; name: string } | null | undefined);
 const tags = computed(() => [...new Set([...a.value.tags, ...a.value.inheritedTags])]);
 const why = computed(() => a.value.exposures.find((e) => e.level === a.value.exposure && e.via === a.value.exposedVia));
+/** The other assets of this customer with the same value. */
+const same = (f: { key: string; custom?: boolean; filterable?: boolean }) => (v: string) => samePath(inventory.customer.value, a.value.type, f, v);
 const netPath = computed(() => a.value.subnet && a.value.network && listPath({ customer: inventory.customer.value ?? undefined, space: a.value.network.id, net: a.value.subnet.net }));
 const details = ref(false);
 const editing = ref(false);
@@ -65,16 +68,31 @@ async function changed() {
   await Promise.all([refresh(), inventory.refresh()]);
 }
 const { plugins } = usePlugins();
-/** "Look up now" of a plugin that an administrator gave this customer. */
-const lookups = computed(() => pluginMenu(plugins.value.filter((p) => a.value.plugins.includes(p.id)), "asset", { assetId: id }, { can: (x) => !x.assets || x.assets.includes(a.value.type as "ip"), done: changed }));
+/** "Look up in Shodan" of the plugins that were given this customer. An administrator also sees the others, and is asked first. */
+const allowing = shallowRef<Press | null>(null);
+const allowOpen = ref(false);
+const lookups = computed(() => {
+  const can = (x: PluginAction) => !x.assets || x.assets.includes(a.value.type as "ip");
+  const of = (ids: string[], press?: (p: Press) => unknown) => pluginMenu(plugins.value.filter((p) => ids.includes(p.id)), "asset", { assetId: id }, { can, done: changed, press });
+  return [...of(a.value.plugins), ...of(a.value.ungiven, (p) => { allowing.value = p; allowOpen.value = true; })];
+});
 const menu = computed<MenuEntry[]>(() => [
   { label: $t("inventory.asset.details"), icon: "list", onSelect: () => (details.value = true) },
   { label: $t("inventory.asset.copy"), icon: "copy", onSelect: () => void copyText(a.value.key) },
+  ...(a.value.may.export ? [
+    { separator: true as const },
+    { label: $t("inventory.export.view"), icon: "braces", onSelect: () => (asJson.value = true) },
+    { label: $t("inventory.export.saveJson"), icon: "file-down", onSelect: () => void save({ ids: [id] }, "json") },
+    { label: $t("inventory.export.saveCsv"), icon: "table", onSelect: () => void save({ ids: [id] }, "csv") },
+  ] : []),
   ...(lookups.value.length ? [{ separator: true as const }, ...lookups.value] : []),
   ...(a.value.may.review ? [{ separator: true as const }, { label: $t("inventory.merge.with"), icon: "git-merge", onSelect: () => (merging.value = true) }, { label: $t("inventory.merge.separate"), icon: "split", onSelect: () => (separating.value = true) }, { separator: true as const }] : []),
   ...(a.value.may.edit ? [{ label: $t(a.value.state === "active" ? "inventory.form.archive" : "inventory.form.restore"), icon: a.value.state === "active" ? "archive" : "archive-restore", onSelect: () => void setState() }] : []),
   ...(a.value.may.manage ? [{ label: $t("inventory.form.delete"), icon: "trash-2", danger: true, onSelect: () => (deleting.value = true) }] : []),
 ]);
+const asJson = ref(false);
+const more = useTemplateRef<{ $el: HTMLElement }>("more");
+const { save } = useAssetExport();
 async function setState() {
   const away = a.value.state === "active";
   await api("/api/inventory/state", { method: "POST", body: { target: { ids: [id] }, state: away ? "archived" : "active" } });
@@ -118,8 +136,8 @@ function addNote() {
             <span :class="['min-w-0 [overflow-wrap:anywhere]', a.type === 'application' || a.type === 'device' ? 'font-display text-[1.5rem] font-extrabold tracking-[-0.035em]' : 'font-mono text-[1.375rem] font-semibold tracking-[-0.02em] sm:text-[1.625rem]']">{{ shownName }}</span>
             <span v-if="beside" class="text-[1.125rem] font-medium text-ink-2" :title="a.hostname">{{ beside }}</span>
           </h1>
-          <Tag v-if="environment && fieldText(environment.value)" class="px-2 py-0.5 !text-xs">{{ fieldText(environment.value) }}</Tag>
-          <Tag v-for="t in tags.filter((x) => x !== fieldText(environment?.value))" :key="t" class="px-2 py-0.5 !text-xs" :title="a.tags.includes(t) ? undefined : $t('inventory.asset.inherited')">{{ t }}</Tag>
+          <NuxtLink v-if="environment && fieldText(environment.value)" :to="same(environment)(fieldText(environment.value))!" class="inline-flex min-h-6 items-center hover:underline" :title="$t('inventory.asset.same', { what: $t('inventory.facts.environment') })"><Tag class="px-2 py-0.5 !text-xs">{{ fieldText(environment.value) }}</Tag></NuxtLink>
+          <NuxtLink v-for="t in tags.filter((x) => x !== fieldText(environment?.value))" :key="t" :to="same({ key: 'tags' })(t)!" class="inline-flex min-h-6 items-center hover:underline" :title="a.tags.includes(t) ? $t('inventory.asset.same', { what: $t('inventory.filter.names.tag') }) : $t('inventory.asset.inherited')"><Tag class="px-2 py-0.5 !text-xs">{{ t }}</Tag></NuxtLink>
           <span v-if="a.state !== 'active'" class="rounded-xs bg-sunken px-2 py-0.5 text-xs font-medium text-warning">{{ $t(`inventory.filter.states.${a.state as "retired"}`) }}</span>
         </div>
         <p class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -131,7 +149,7 @@ function addNote() {
       <div class="flex items-center gap-2">
         <Button v-if="a.may.edit" size="sm" icon="plus" @click="addNote">{{ $t("inventory.asset.addNote") }}</Button>
         <Button v-if="a.may.edit" size="sm" icon="pencil-line" @click="editing = true">{{ $t("inventory.asset.edit") }}</Button>
-        <Menu :items="menu" placement="bottom-end"><Button size="sm" variant="ghost" square icon="ellipsis" :aria-label="$t('inventory.asset.more')" /></Menu>
+        <Menu :items="menu" placement="bottom-end"><Button ref="more" size="sm" variant="ghost" square icon="ellipsis" :aria-label="$t('inventory.asset.more')" /></Menu>
       </div>
     </header>
 
@@ -147,17 +165,18 @@ function addNote() {
         <InventoryFact v-if="!who.length" :label="$t('inventory.facts.owner')"><span class="text-muted">{{ $t("inventory.list.unassigned") }}</span></InventoryFact>
       </dl>
       <dl class="flex min-w-0 flex-col gap-1.5 @[34rem]/page:[--fact-label:5.25rem]">
-        <InventoryFact v-if="a.subnet && netPath" :label="$t('inventory.asset.subnet')"><NuxtLink :to="netPath" class="font-mono text-[0.78125rem] text-ink hover:underline">{{ a.subnet.net }}</NuxtLink><span v-if="a.subnet.name" class="ml-2 text-muted">{{ a.subnet.name }}</span></InventoryFact>
-        <InventoryFact v-if="a.type === 'domain' && a.registered !== a.key" :label="$t('inventory.asset.under')"><NuxtLink :to="listPath({ customer: inventory.customer.value ?? undefined, registered: a.registered, tab: 'domains' })" class="text-ink hover:underline">{{ a.registered }}</NuxtLink></InventoryFact>
-        <InventoryFact v-if="provider && filled(provider)" :label="$t('inventory.facts.provider')" :old="oldOf(provider)"><template #source><FactSources :fact="provider" :name="$t('inventory.facts.provider')" :asset="a" @changed="changed" /></template>{{ [fieldText(provider.value), a.region].filter(Boolean).join(", ") }}</InventoryFact>
-        <InventoryFact v-if="asn" :label="$t('inventory.facts.asn')">{{ `AS${asn.asn}` }}<span v-if="asn.name" class="ml-2 text-muted">{{ asn.name }}</span></InventoryFact>
+        <InventoryFact v-if="a.subnet && netPath" :label="$t('inventory.asset.subnet')"><NuxtLink :to="netPath" class="font-mono text-[0.78125rem] text-ink underline decoration-line-strong underline-offset-3 hover:decoration-current" :title="$t('inventory.asset.same', { what: $t('inventory.asset.subnet') })">{{ a.subnet.net }}</NuxtLink><span v-if="a.subnet.name" class="ml-2 text-muted">{{ a.subnet.name }}</span></InventoryFact>
+        <InventoryFact v-if="a.type === 'domain' && a.registered !== a.key" :label="$t('inventory.asset.under')"><NuxtLink :to="listPath({ customer: inventory.customer.value ?? undefined, registered: a.registered, tab: 'domains' })" class="text-ink underline decoration-line-strong underline-offset-3 hover:decoration-current">{{ a.registered }}</NuxtLink></InventoryFact>
+        <InventoryFact v-if="provider && filled(provider)" :label="$t('inventory.facts.provider')" :old="oldOf(provider)"><template #source><FactSources :fact="provider" :name="$t('inventory.facts.provider')" :asset="a" @changed="changed" /></template><SameValue :to="same(provider)(a.provider)" :what="$t('inventory.facts.provider')">{{ fieldText(provider.value) }}</SameValue><template v-if="a.region">, <SameValue :to="same({ key: 'region' })(a.region)" :what="$t('inventory.facts.region')">{{ a.region }}</SameValue></template></InventoryFact>
+        <InventoryFact v-if="asn" :label="$t('inventory.facts.asn')"><SameValue :to="same({ key: 'asn' })(String(asn.asn))" :what="$t('inventory.facts.asn')">{{ `AS${asn.asn}` }}</SameValue><span v-if="asn.name" class="ml-2 text-muted">{{ asn.name }}</span></InventoryFact>
+        <InventoryFact v-if="country && filled(country)" :label="$t('inventory.facts.country')" :old="oldOf(country)"><template #source><FactSources :fact="country" :name="$t('inventory.facts.country')" :asset="a" @changed="changed" /></template><InventoryValue :fact="country" :name="$t('inventory.facts.country')" :to="same(country)" /></InventoryFact>
         <InventoryFact v-if="a.network && a.network.kind !== 'public'" :label="$t('inventory.asset.network')">{{ a.network.name }}</InventoryFact>
       </dl>
       <div class="flex min-w-0 flex-col gap-1.5 @[50rem]/page:[--fact-label:5.25rem]">
         <dl class="contents">
           <InventoryFact :label="$t('inventory.asset.firstSeen')"><time :datetime="a.firstSeenAt ?? undefined" :title="fullDate(a.firstSeenAt)">{{ a.firstSeenAt ? formatDate(a.firstSeenAt, { day: "numeric", month: "short", year: "numeric" }) : $t("inventory.list.never") }}</time></InventoryFact>
           <InventoryFact :label="$t('inventory.asset.lastSeen')"><time :datetime="a.lastSeenAt ?? undefined" :title="fullDate(a.lastSeenAt)">{{ timeAgo(a.lastSeenAt) || $t("inventory.list.never") }}</time></InventoryFact>
-          <InventoryFact v-for="f in rest.slice(0, 3)" :key="f.key" :label="nameOf(f)" :old="oldOf(f)"><template #source><FactSources :fact="f" :name="nameOf(f)" :asset="a" @changed="changed" /></template><InventoryValue :fact="f" /></InventoryFact>
+          <InventoryFact v-for="f in rest.slice(0, 3)" :key="f.key" :label="nameOf(f)" :old="oldOf(f)"><template #source><FactSources :fact="f" :name="nameOf(f)" :asset="a" @changed="changed" /></template><InventoryValue :fact="f" :name="nameOf(f)" :to="same(f)" /></InventoryFact>
         </dl>
         <button v-if="who.length > 4 || rest.length > 3" type="button" class="self-start text-sm text-muted hover:text-ink hover:underline" @click="details = true">{{ $t("inventory.asset.details") }}</button>
       </div>
@@ -176,6 +195,7 @@ function addNote() {
     <AssetHistory v-else :asset="a" @changed="changed" />
 
     <AssetSheet v-if="a.may.edit" v-model:open="editing" :asset="a" :customer="inventory.customer.value" @saved="changed" />
+    <PluginAllow v-if="a.ungiven.length" v-model:open="allowOpen" :press="allowing" :customer="a.customer" />
     <Dialog v-model:open="deleting" :title="$t('inventory.form.deleteTitle', { name: a.key })" :description="$t('inventory.form.deleteHelp')" size="sm">
       <template #footer>
         <Button variant="ghost" @click="deleting = false">{{ $t("app.common.cancel") }}</Button>
@@ -183,6 +203,8 @@ function addNote() {
       </template>
     </Dialog>
     <Sheet v-model:open="details" :title="$t('inventory.asset.details')" width-class="w-[min(94vw,460px)]"><AssetDetails :asset="a" @changed="changed" /></Sheet>
+    <!-- The entry of the menu that opened it is gone when it closes. -->
+    <AssetJson v-if="a.may.export" v-model:open="asJson" :asset="a" :final-focus-el="() => more?.$el" />
     <template v-if="a.may.review">
       <AssetMerge v-model:open="merging" :asset="a" :customer="inventory.customer.value ?? 'own'" @merged="merged" />
       <AssetSeparate v-model:open="separating" :asset="a" :customer="inventory.customer.value ?? 'own'" @done="changed" />

@@ -1,4 +1,4 @@
-import { type AssetType, parseIp, parseNetwork, RELATIONS, serviceName, type Exposure } from "@flawtrail/core/inventory";
+import { type AssetType, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, isPrivate, parseIp, parseNetwork, RELATIONS, serviceName, type Exposure } from "@flawtrail/core/inventory";
 import type { LocationQuery, LocationQueryRaw } from "vue-router";
 import type { AffectedAsset } from "~~/server/utils/inventory/findings";
 
@@ -22,7 +22,7 @@ export const KIND_OF = { hosts: "hosts", domains: "domains", applications: "appl
 export const PLACE = ["space", "net", "provider", "region", "registered"] as const;
 /** What narrows the list down there. */
 export const FILTERS = [
-  "exposure", "owner", "tag", "environment", "system", "port", "service", "software", "os", "hostname", "hosting", "regions", "country", "asn", "finding", "source", "fields", "seen", "stale", "first", "changed", "expires", "state", "q",
+  "exposure", "owner", "tag", "environment", "system", "port", "service", "software", "os", "hostname", "hosting", "regions", "country", "asn", "finding", "screenshot", "source", "fields", "seen", "stale", "first", "changed", "expires", "state", "q",
 ] as const;
 type Key = (typeof PLACE)[number] | (typeof FILTERS)[number] | "customer" | "tab" | "view" | "sort" | "dir" | "page" | "per";
 export type ListQuery = Partial<Record<Key, string>>;
@@ -56,6 +56,19 @@ export function fieldFilter(raw: string | undefined): Record<string, unknown[]> 
 
 /** How the server says who answers for something, in a filter. */
 export const ownerKey = (o: { id: string; name: string; kind: string }): string => (o.kind === "group" ? `group:${o.id}` : o.kind ? `user:${o.id}` : `name:${o.name}`);
+
+/** The filter that a fact is found by. Its own fields are in `fields`, by their key. */
+const FILTER_OF: Partial<Record<string, (typeof FILTERS)[number]>> = { provider: "hosting", region: "regions", asn: "asn", country: "country", os: "os", system: "system", tags: "tag", [ENVIRONMENT_FIELD]: "environment", [OWNER_FIELD]: "owner", [TEAM_FIELD]: "owner" };
+/** The other assets of this kind that have the same: null for what a list can't be narrowed by. */
+export function samePath(customer: string | null, type: AssetType, f: { key: string; custom?: boolean; filterable?: boolean }, value: string): string | null {
+  const filter = FILTER_OF[f.key];
+  const said = value.replace(/^!/, "%21");
+  if (!value || (f.custom ? !f.filterable : !filter)) return null;
+  const tab = type === "domain" ? "domains" : type === "application" ? "applications" : undefined;
+  return listPath({ customer: customer ?? undefined, tab, ...(filter ? { [filter]: inFilter([said]) } : { fields: JSON.stringify({ [f.key]: [said] }) }) });
+}
+/** Whether anybody else than the person who set it by hand says something about it. */
+export const othersSay = (f: Pick<AssetFact, "key" | "said">): boolean => f.said.some((s) => !s.held && (s.who ? s.who.length > 0 : f.key === "system" || fieldText(s.value) !== ""));
 
 /** Whether an address or a network is in another. */
 export function isIn(key: string, net: string): boolean {
@@ -160,6 +173,9 @@ export function changeText(c: Change): string {
   return fieldText(c.before) ? $t("inventory.changes.changed", { what, before: inText(c.before), after: inText(c.after) }) : $t("inventory.changes.set", { what, after: inText(c.after) });
 }
 
+/** Who changed it by hand, or the source that said so. */
+export const changeFrom = (c: { source: { name: string; kind: string } | null; by: { name: string } | null }): string => (c.source && c.source.kind !== "manual" ? c.source.name : (c.by?.name ?? c.source?.name ?? ""));
+
 /** What a certificate is for: its first name, or what it says of itself. */
 export const certificateName = (c: { subject: string; names: string[] }): string => c.names[0] ?? c.subject.replace(/^.*?CN=([^,]+).*$/, "$1");
 export const isPast = (at: string): boolean => Date.parse(at) < Date.now();
@@ -167,7 +183,10 @@ export const isPast = (at: string): boolean => Date.parse(at) < Date.now();
 /** What kind of source it is from: By hand, Agent, Scanner. */
 export const sourceLabel = (s: { kind: string; name: string }): string => (s.kind ? $t(`inventory.source.${s.kind as "agent"}`) : s.name);
 
+/** portal-01 for portal-01.aster.internal: inside, the first part is what tells them apart. On the internet it is the whole name. */
+export const hostOf = (a: { type: string; key: string; hostname: string }): string => { const ip = parseIp(a.key); return a.type === "ip" && ip && !isPrivate(ip.key) ? a.hostname : a.hostname.split(".")[0]!; };
+
 export const ASSET_ICONS: Record<AssetType, string> = { ip: "network", host: "server", device: "monitor", domain: "globe", application: "app-window", network: "waypoints" };
 
 /** The assets that a finding affects, as its page shows them. */
-export interface FindingAssetList { sees: boolean; may: { link: boolean; update: boolean }; items: AffectedAsset[] }
+export interface FindingAssetList { sees: boolean; may: { link: boolean; update: boolean }; /** Whose inventory: an id, or "own". */ customer: string; items: AffectedAsset[] }

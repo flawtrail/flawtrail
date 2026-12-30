@@ -24,7 +24,7 @@ const own = computed(() => data.value.fields.filter((f) => appliesTo(f as { appl
 const COLUMN_NAMES: Record<(typeof LIST_COLUMNS)[number], () => string> = {
   hostname: () => $t("inventory.facts.hostname"), exposure: () => $t("inventory.list.exposure"), owner: () => $t("inventory.facts.owner"), tags: () => $t("inventory.facts.tags"), lastSeen: () => $t("inventory.list.lastSeen"),
   environment: () => $t("inventory.facts.environment"), system: () => $t("inventory.facts.system"), provider: () => $t("inventory.facts.provider"), region: () => $t("inventory.facts.region"), asn: () => $t("inventory.facts.asn"), country: () => $t("inventory.facts.country"),
-  os: () => $t("inventory.facts.os"), ports: () => $t("inventory.list.ports"), firstSeen: () => $t("inventory.asset.firstSeen"),
+  os: () => $t("inventory.facts.os"), ports: () => $t("inventory.list.ports"), screenshot: () => $t("inventory.list.screenshot"), firstSeen: () => $t("inventory.asset.firstSeen"),
 };
 const columns = computed(() => [
   ...LIST_COLUMNS.filter((c) => list.value === "hosts" || !["hostname", "os", "ports"].includes(c)).map((c) => ({ value: c as string, label: COLUMN_NAMES[c]() })),

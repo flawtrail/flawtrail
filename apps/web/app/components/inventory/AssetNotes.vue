@@ -41,7 +41,7 @@ async function remove(n: Note) {
 </script>
 
 <template>
-  <div class="flex max-w-3xl flex-col gap-4">
+  <div class="flex flex-col gap-4">
     <form v-if="writing" class="sk-card flex flex-col gap-3 p-4" @submit.prevent="save">
       <TextArea v-model="text" :label="$t('inventory.notes.text')" :rows="4" :maxlength="10000" autofocus />
       <div class="flex flex-wrap items-end justify-between gap-3">

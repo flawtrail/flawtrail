@@ -18,6 +18,7 @@ export const SEARCH_WORDS = {
   asn: ["asn"],
   hostname: ["hostname"],
   finding: ["finding"],
+  screenshot: ["screenshot"],
   source: ["source"],
   state: ["state"],
   seen: ["seen"],

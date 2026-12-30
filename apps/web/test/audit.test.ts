@@ -35,6 +35,7 @@ const CHANGE_NOTHING: Record<string, string> = {
   "api/themes/market/refresh.post.ts": "looks for new versions of themes; installs nothing",
   "api/plugins/[id]/tools/[tool]/review.post.ts": "shows what a tool would send and stores nothing",
   "api/findings/[id]/assets/index.post.ts": "linking an asset is recorded in utils/inventory/findings.ts",
+  "api/findings/[id]/assets/several.post.ts": "each asset that is linked is recorded in utils/inventory/findings.ts",
   "api/inventory/import/files/index.post.ts": "keeps a file for whoever chose it until they import it; that is recorded in import/index.post.ts",
   "api/inventory/import/files/[id].delete.ts": "throws away a file that was chosen and not imported",
   "api/inventory/sources/[id]/try.post.ts": "says what a source's record would do and stores nothing",
@@ -68,9 +69,9 @@ describe("audit history", () => {
     expect(routes.length).toBeGreaterThan(40);
   });
 
-  // streamDesign (utils/ai/designer.ts) records the use of the assistant itself.
+  // streamDesign (utils/ai/designer.ts) and askAssistant (utils/inventory/assistant.ts) record the use of the assistant themselves.
   it.each(routes.filter((r) => !(r in CHANGE_NOTHING)))("%s records activity", (route) => {
-    expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/\b(recordActivity|streamDesign)\(/);
+    expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/\b(recordActivity|streamDesign|askAssistant)\(/);
   });
 
   it.each(Object.keys(CHANGE_NOTHING))("the exception %s still exists", (route) => {

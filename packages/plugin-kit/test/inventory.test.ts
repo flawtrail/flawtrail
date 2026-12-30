@@ -100,13 +100,10 @@ describe("the manifest", () => {
     [{ actions: [{ id: "a", label: "A", places: ["palette"], assets: ["ip"] }] }, /Only a button on the page of an asset/],
     [{ importers: [importer] }, /needs the permission write:inventory/],
     [{ permissions: ["write:inventory"], importers: [{ ...importer, formats: "format" }] }, /formats of people's own/],
-    // Nobody gets at the server's own secrets by asking for them.
-    ...["SECRETS_KEY", "DATABASE_URL", "PLUGIN_HOST_TOKEN", "censys_api_key"].map((env) => [{ hosts: ["a.example"], settings: [{ key: "token", label: "Token", type: "secret", env }] }, /doesn't hand out this environment variable/] as [Record<string, unknown>, RegExp]),
-    [{ settings: [{ key: "on", label: "On", type: "boolean", env: "CENSYS_ORG_ID" }] }, /./],
   ])("refuses %j", (extra, message) => {
     expect(says(extra)).toMatch(message);
   });
   it("takes them where they belong", () => {
-    expect(says({ permissions: ["read:inventory", "write:inventory"], importers: [importer], actions: [{ id: "a", label: "A", places: ["asset"], assets: ["ip"] }], hosts: ["a.example"], settings: [{ key: "token", label: "Token", type: "secret", env: "CENSYS_API_KEY" }, { key: "org", label: "Org", type: "text", env: "CENSYS_ORG_ID" }] })).toBe("accepted");
+    expect(says({ permissions: ["read:inventory", "write:inventory"], importers: [importer], actions: [{ id: "a", label: "A", places: ["asset"], assets: ["ip"] }], hosts: ["a.example"], settings: [{ key: "token", label: "Token", type: "secret" }] })).toBe("accepted");
   });
 });

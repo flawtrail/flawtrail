@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder as cmPlaceholder } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, StreamLanguage, bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completeFromList, completionKeymap, type Completion } from "@codemirror/autocomplete";
 import { lintGutter, setDiagnostics, type Diagnostic } from "@codemirror/lint";
 import { vue } from "@codemirror/lang-vue";
@@ -24,7 +24,7 @@ export interface CodeError {
 const props = withDefaults(
   defineProps<{
     modelValue: string;
-    language?: "vue" | "css" | "text";
+    language?: "vue" | "css" | "json" | "text";
     errors?: CodeError[];
     completions?: Completion[];
     placeholder?: string;
@@ -76,9 +76,23 @@ const theme = EditorView.theme({
   ".cm-gutter-lint": { width: "1em" },
 });
 
+/** JSON is only looked at here, so telling its words apart is enough. */
+const json = StreamLanguage.define({
+  token(s) {
+    if (s.eatSpace()) return null;
+    if (s.match(/^"(?:[^"\\]|\\.)*"/)) return s.match(/^\s*:/, false) ? "propertyName" : "string";
+    if (s.match(/^-?\d[\d.eE+-]*/)) return "number";
+    if (s.match(/^(?:true|false)\b/)) return "bool";
+    if (s.match(/^null\b/)) return "null";
+    s.next();
+    return "punctuation";
+  },
+});
+
 function language(): Extension {
   if (props.language === "vue") return vue();
   if (props.language === "css") return css();
+  if (props.language === "json") return json;
   return [];
 }
 

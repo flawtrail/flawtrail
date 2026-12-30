@@ -5,15 +5,18 @@ import type { H3Event } from "h3";
 import type { z } from "zod";
 import { inInventory, inventoryCustomers, inventoryScope } from "./access";
 import type { AgentAudit } from "./agent";
-import type { agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
+import type { agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
 import { agentMay } from "./agent-rights";
 import type { SessionUser } from "./auth";
-import { filterSchema } from "./inventory";
+import { filterSchema, listRules, type Filters } from "./inventory";
 import { assetDetail, type AssetDetail, type FactOnPage } from "./inventory/detail";
+import { exportLimit, exportOf, exportSaid, sendExport } from "./inventory/export";
 import { imagesOf, takeImage } from "./inventory/images";
 import { UPLOAD_MAX, importInventory, type ImportState } from "./inventory/import";
 import { listAssets, type AssetRow } from "./inventory/list";
+import { targetsOf } from "./inventory/targets";
 import { childrenOf, overviewOf, type NetNode } from "./inventory/tree";
+import { foundOn, type FoundSoftware } from "./inventory/where";
 import { agentSourceKey } from "./key-inventories";
 
 // What agents, scanners and scripts do in the asset inventory, shared by /api/v1 and /api/mcp. A key says whose inventories it
@@ -246,7 +249,7 @@ async function spaceCalled(whose: Whose, name: string) {
   return space ?? agentError(404, `network: there is no internal network called ${name.slice(0, 60)} there.`);
 }
 
-const rowFor = ({ why, owner, ownerFrom: _, owners: _n, key, ports, system, ...a }: AssetRow, network: string | null) => ({
+const rowFor = ({ why, owner, ownerFrom: _, owners: _n, key, ports, system, ...a }: AssetRow, network: string | null, found?: FoundSoftware[]) => ({
   id: a.id,
   type: a.type,
   value: key,
@@ -263,6 +266,8 @@ const rowFor = ({ why, owner, ownerFrom: _, owners: _n, key, ports, system, ...a
   region: a.region,
   tags: [...new Set([...a.tags, ...a.inheritedTags])],
   openPorts: ports,
+  /** What a search for ports, services or software found on it, so that not every asset has to be read. */
+  ...(found && { matches: found.map((s) => ({ port: `${s.port}/${s.transport}`, service: s.name, product: s.product, version: s.version })) }),
   leadsTo: a.leadsTo.map((l) => l.value),
   firstSeenAt: a.firstSeenAt,
   lastSeenAt: a.lastSeenAt,
@@ -273,12 +278,29 @@ const rowFor = ({ why, owner, ownerFrom: _, owners: _n, key, ports, system, ...a
 export async function agentSearchAssets(agent: SessionUser, q: z.infer<typeof agentAssetsQuery>) {
   assertAgentMay(agent, "inventory_read");
   const whose = await whoseFor(agent, q.customer);
-  const { customer: _, network, domain, limit, page, sort, changed, stale, ...rest } = q;
-  if (rest.net && !parseNetwork(rest.net)) agentError(400, "net: send a network such as 10.42.0.0/16.");
-  const filters = filterSchema.parse({ ...rest, registered: domain, ...(network && { space: (await spaceCalled(whose, network)).id }) });
-  const { items, total } = await listAssets(agent, whose.id, { ...filters, changed, stale, customer: whose.id ?? OWN_INVENTORY, sort, page, per: limit });
+  const { limit, page, sort, ...asked } = q;
+  const [filters, seen] = await Promise.all([filtersOf(whose, asked), listRules(agent, whose.id)]);
+  const { items, total } = await listAssets(agent, whose.id, { ...filters, customer: whose.id ?? OWN_INVENTORY, sort, page, per: limit }, seen);
+  const found = await foundOn(items.map((i) => i.id), filters, seen);
   const spaces = new Map((await db.InventoryAsset.where((a) => a.id.in(items.map((i) => i.id))).where((a) => a.space.some((s) => s.kind.eq("internal"))).include("space", (s) => s.select("name")).select("id").all()).map((a) => [a.id, a.space?.name ?? null]));
-  return { customer: shown(whose), assets: items.map((i) => rowFor(i, spaces.get(i.id) ?? null)), total, page, pages: Math.max(1, Math.ceil(total / limit)) };
+  return { customer: shown(whose), assets: items.map((i) => rowFor(i, spaces.get(i.id) ?? null, found.get(i.id))), total, page, pages: Math.max(1, Math.ceil(total / limit)) };
+}
+
+async function filtersOf(whose: Whose, { customer: _, network, domain, changed, stale, ...rest }: Omit<z.infer<typeof agentAssetsQuery>, "limit" | "page" | "sort">): Promise<Filters> {
+  if (rest.net && !parseNetwork(rest.net)) agentError(400, "net: send a network such as 10.42.0.0/16.");
+  return { ...filterSchema.parse({ ...rest, registered: domain, ...(network && { space: (await spaceCalled(whose, network)).id }) }), changed, stale };
+}
+
+/** What it finds with the same search, as a file. Whoever made the key has to be allowed to take that with them. */
+export async function agentExportAssets(event: H3Event, agent: SessionUser, { format, ...q }: z.infer<typeof agentExportQuery>): Promise<void> {
+  assertAgentMay(agent, "inventory_read");
+  if (!can(agent.givenBy!, "inventory.export")) agentError(403, `${agent.givenBy!.name}, who made this key, isn't allowed to export assets.`);
+  const whose = await whoseFor(agent, q.customer);
+  const filters = await filtersOf(whose, q);
+  await exportLimit(event, agent);
+  const x = await exportOf(agent, await targetsOf(agent, { customer: whose.id ?? OWN_INVENTORY, filters }), format);
+  await recordActivity(event, { actor: agent, ...(await exportSaid(x, filters)) });
+  await sendExport(event, x);
 }
 
 /** One asset by its id. One that was merged is the one it became. */

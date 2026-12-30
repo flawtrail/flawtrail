@@ -252,5 +252,83 @@
     "isOff": "{{name}} er deaktivert",
     "cantDesign": "Den kan ikke redigere rapporttemaer nå, fordi den som opprettet nøkkelen, ikke kan administrere dem lenger. Opprett en ny nøkkel.",
     "cantInventory": "Den kan ikke åpne eiendelsoversikten nå, fordi den som opprettet nøkkelen, ikke kan det lenger. Opprett en ny nøkkel."
+  },
+  "storage": {
+    "title": "Lagring",
+    "used": "brukt av Flawtrail",
+    "disk": "Disk",
+    "free": "{{size}} ledig",
+    "ofDisk": "av {{size}}",
+    "almostFull": "Nesten full",
+    "failed": "Kunne ikke hente hva som tar plass",
+    "parts": {
+      "evidence": "Bevis",
+      "inventory": "Eiendelsoversikt",
+      "backups": "Sikkerhetskopier",
+      "reports": "Rapporter",
+      "work": "Funn og oppdrag",
+      "extras": "Temaer og plugins"
+    },
+    "about": {
+      "evidence": "{{pictures}} og {{files}}",
+      "work": "Tekster, kommentarer, revisjonslogg og søk",
+      "extras": "{{themes}} og {{plugins}}",
+      "noBackups": "Ingen ennå",
+      "backupsLater": "Telles fra neste sikkerhetskopi"
+    },
+    "count": {
+      "screenshots_one": "{{count}} skjermbilde",
+      "screenshots_other": "{{count}} skjermbilder",
+      "files_one": "{{count}} annen fil",
+      "files_other": "{{count}} andre filer",
+      "backups_one": "{{count}} beholdt",
+      "backups_other": "{{count}} beholdt",
+      "reports_one": "{{count}} levert versjon",
+      "reports_other": "{{count}} leverte versjoner",
+      "themes_one": "{{count}} tema",
+      "themes_other": "{{count}} temaer",
+      "plugins_one": "{{count}} plugin",
+      "plugins_other": "{{count}} plugins",
+      "days_one": "{{count}} dag",
+      "days_other": "{{count}} dager",
+      "weeks_one": "{{count}} uke",
+      "weeks_other": "{{count}} uker"
+    },
+    "inside": {
+      "pictures": "Skjermbilder",
+      "copies": "Mindre kopier for rask visning",
+      "files": "Andre filer",
+      "assets": "Eiendeler, tjenester og domener",
+      "originals": "Originaler av sladdede skjermbilder",
+      "history": "Historikk",
+      "historyOf": "Historikk, {{n}} endringer",
+      "sources": "Data fra kilder",
+      "texts": "Funn, rapporter og kommentarer",
+      "audit": "Revisjonslogg",
+      "locked": "Låste oppdrag",
+      "other": "Jobber, e-poster og innlogginger"
+    },
+    "tips": {
+      "title": "Frigjør plass",
+      "inventoryGo": "Innstillinger for oversikten",
+      "backups": {
+        "title": "Behold færre sikkerhetskopier",
+        "about": "{{count}} er beholdt og tar {{size}}: daglige i {{days}} og ukentlige i {{weeks}}.",
+        "go": "Sikkerhetskopier"
+      },
+      "originals": {
+        "title": "Slett gamle originaler av sladdede skjermbilder",
+        "about_one": "{{count}} er eldre enn 90 dager og tar {{size}}. Det sladdede bildet blir.",
+        "about_other": "{{count}} er eldre enn 90 dager og tar {{size}}. De sladdede bildene blir."
+      },
+      "history": {
+        "title": "Behold en kortere historikk for eiendeler",
+        "about": "{{n}} endringer tar {{size}}."
+      },
+      "sources": {
+        "title": "Behold mindre av det kildene sendte",
+        "about": "{{n}} svar tar {{size}}. Detaljene som er lest fra dem, blir."
+      }
+    }
   }
 }
