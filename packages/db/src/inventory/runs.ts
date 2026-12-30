@@ -3,6 +3,7 @@ import { noCounts } from "@flawtrail/core/inventory";
 import type { Db, Row } from "../client";
 import { newId } from "../ids";
 import { addAll, json } from "../query";
+import { sql } from "../sql";
 import { InventoryError, takeIn, type Delivery } from "./intake";
 
 // A delivery with a name, that people find again under Sources: what came, from whom, and what became of it.
@@ -54,6 +55,8 @@ export async function finishRun(db: Db, run: Row<"InventoryRun">, d: Omit<Delive
       runId: run.id,
       onProgress: async (done, counts) => void (await db.InventoryRun.where({ id: run.id }).updateFirst({ done, counts: json({ ...counts }) })),
     });
+    // Without this PostgreSQL goes on for a minute as if the tables were as small as before, and the pages are slow for that long.
+    if (counts.created >= 500) await db.run(sql`ANALYZE "InventoryAsset", "InventoryService", "InventoryContact", "InventoryChange", "InventoryRelation", "InventoryDns"`);
     const problems = results.filter((r) => r.why.length).sort((a, b) => Number(b.result === "rejected") - Number(a.result === "rejected")).slice(0, PROBLEMS);
     const now = new Date();
     await db.InventoryRun.where({ id: run.id }).updateFirst({ state: "done", done: d.assets.length, counts: json({ ...counts }), problems: json(problems), finishedAt: now });

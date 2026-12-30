@@ -385,7 +385,8 @@ class Chunk {
     this.names(draft, w);
     this.relate(draft, w);
     const seen = later(draft.row.lastSeenAt, w.observedAt);
-    if (seen !== draft.row.lastSeenAt || earlier(draft.row.firstSeenAt, w.observedAt) !== draft.row.firstSeenAt) {
+    // Writing about something isn't seeing it.
+    if ((!this.d.held || draft.isNew) && (seen !== draft.row.lastSeenAt || earlier(draft.row.firstSeenAt, w.observedAt) !== draft.row.firstSeenAt)) {
       draft.row = { ...draft.row, lastSeenAt: seen, firstSeenAt: earlier(draft.row.firstSeenAt, w.observedAt) };
       draft.seen = true;
     }
@@ -433,7 +434,7 @@ class Chunk {
 
   private changed(draft: Draft, kind: ChangeKind, what: string, before: unknown, after: unknown, at: Date, sourceId: string | null = this.source.id) {
     draft.touched = true;
-    this.out.changes.push({ id: newId(), assetId: draft.row.id, customerId: this.d.customerId, kind, what, before: before ?? null, after: after ?? null, sourceId, byId: this.d.byId ?? null, runId: this.d.runId ?? null, observedAt: iso(at), at: iso(this.receivedAt) });
+    this.out.changes.push({ id: newId(), assetId: draft.row.id, customerId: this.d.customerId, kind: kind === "changed" && isNothing(before) ? "filled" : kind, what, before: before ?? null, after: after ?? null, sourceId, byId: this.d.byId ?? null, runId: this.d.runId ?? null, observedAt: iso(at), at: iso(this.receivedAt) });
   }
 
   /** The questions that the asset at hand leads to. */
@@ -491,13 +492,14 @@ class Chunk {
     const r = w.report;
     const { finder, defs, mapping } = this.known;
     const host = r.hosting;
-    const guess = w.type === "ip" && !host?.provider ? [r.hostname, ...(r.names ?? [])].map((n) => (n ? hostingOf(n.toLowerCase()) : null)).find(Boolean) : null;
+    // Only for one that is new, when a person writes it: what they change by hand is what they say, and no more.
+    const guess = w.type === "ip" && !host?.provider && (!this.d.held || draft.isNew) ? [r.hostname, ...(r.names ?? [])].map((n) => (n ? hostingOf(n.toLowerCase()) : null)).find(Boolean) : null;
     const given: Record<string, unknown> = {
       ...(["host", "device", "application"].includes(w.type) && { name: r.name ?? (draft.isNew ? undefined : r.value.trim()) }),
       ...(w.type === "network" && { name: r.name }),
       hostname: r.hostname && (hostKey(r.hostname) ? r.hostname.trim().replace(/\.$/, "") : r.hostname.trim()),
       os: r.os,
-      provider: host?.provider ? providerKey(host.provider) : guess?.provider,
+      provider: host?.provider !== undefined && (host.provider || this.d.held) ? providerKey(host.provider) : guess?.provider,
       region: host?.region ?? guess?.region,
       asn: host?.asn, asnName: host?.asnName, country: host?.country,
       ...(r.system !== undefined && { system: r.system }),
@@ -908,6 +910,8 @@ class Chunk {
 
   private async afterwards(news: Draft[], touched: Draft[]) {
     const { db, d } = this;
+    // Those whose relations are new too: they aren't always touched themselves.
+    const about = [...touched.map((n) => n.row.id), ...[...this.out.relations.values()].map((r) => r.fromId as string)];
     // A name that already pointed at an address which only now is an asset.
     const ips = news.filter((n) => n.row.type === "ip" && [...this.spaces.values()].some((s) => s.id === n.row.spaceId && s.kind === "public"));
     if (ips.length && this.registered.size) {
@@ -918,6 +922,7 @@ class Chunk {
         JOIN unnest(${ips.map((n) => n.row.id)}::text[], ${ips.map((n) => n.row.key)}::text[]) AS x(id, key) ON x.key = r.value
         WHERE r.type IN ('A', 'AAAA') AND r."endedAt" IS NULL ON CONFLICT DO NOTHING`);
     }
+    if (about.length) await domainsFollow(db, about);
     if (this.known.policy.tags.inherit) {
       const inside = news.filter((n) => n.row.ipKey).map((n) => n.row.id);
       if (inside.length) await inheritTags(db, sql`a.id = ANY(${inside}::text[])`);
@@ -931,6 +936,24 @@ const ASSET = {
   id: "text", spaceId: "text", customerId: "text", type: "text", key: "text", name: "text", hostname: "text", names: "text", ipKey: "text", ipLast: "text", prefix: "integer", registered: "text", exposure: "text", exposedVia: "text", environment: "text", systemId: "text",
   provider: "text", region: "text", asn: "integer", asnName: "text", country: "text", os: "text", tags: "text[]", inheritedTags: "text[]", fields: "jsonb", winners: "jsonb", firstSeenAt: "timestamp", lastSeenAt: "timestamp", state: "text", revision: "integer", createdById: "text", createdAt: "timestamp", updatedAt: "timestamp",
 } as const;
+
+/**
+ * A name is as reachable as the addresses it points to, as long as nobody said anything about the name itself. Works that out
+ * again for these domains, and for those that point to these addresses.
+ */
+export const domainsFollow = (tx: Db, ids: readonly string[]) =>
+  tx.run(sql`
+    WITH names AS (
+      SELECT id FROM "InventoryAsset" WHERE id = ANY(${[...new Set(ids)]}::text[]) AND type = 'domain'
+      UNION SELECT "fromId" FROM "InventoryRelation" WHERE "toId" = ANY(${[...new Set(ids)]}::text[]) AND kind = 'resolves_to'
+    ), found AS (
+      SELECT s.id, (
+        SELECT ip.key FROM "InventoryRelation" r JOIN "InventoryAsset" ip ON ip.id = r."toId"
+        WHERE r."fromId" = s.id AND r.kind = 'resolves_to' AND r."endedAt" IS NULL AND ip.exposure = 'exposed' AND ip.state = 'active' ORDER BY ip.key LIMIT 1
+      ) AS via FROM names s WHERE NOT EXISTS (SELECT 1 FROM "InventoryExposure" e WHERE e."assetId" = s.id)
+    )
+    UPDATE "InventoryAsset" a SET exposure = CASE WHEN f.via IS NULL THEN 'unknown' ELSE 'exposed' END, "exposedVia" = COALESCE(f.via, '')
+    FROM found f WHERE a.id = f.id AND a.type = 'domain' AND a."exposedVia" <> COALESCE(f.via, '')`);
 
 /** From where it can be reached. An address on the internet that answers is exposed without anybody having to say so. */
 export function exposureNow(asset: Pick<Asset, "type" | "ipKey">, seen: readonly Row<"InventoryExposure">[], services: Iterable<Pick<Row<"InventoryService">, "state">>, policy: Policy, now: Date) {

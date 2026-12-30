@@ -100,7 +100,8 @@ export type ServiceReport = z.infer<typeof serviceSchema>;
 const target = z.object({ type: z.enum(ASSET_TYPES), value: words(300) });
 /** A person or a group here: by email address, by name or by id. One that isn't found stays as a name somebody can match. */
 export const whoSchema = z.union([words(200), z.object({ person: words(200).optional(), group: words(200).optional() })]);
-const fieldValue = z.union([text(20_000), z.number(), z.boolean(), z.null(), z.array(z.union([text(2000), z.number()])).max(100), z.object({ person: words(200).optional(), group: words(200).optional() })]);
+const oneOf = z.object({ person: words(200).optional(), group: words(200).optional() });
+const fieldValue = z.union([text(20_000), z.number(), z.boolean(), z.null(), z.array(z.union([text(2000), z.number(), oneOf])).max(100), oneOf]);
 
 export const assetSchema = z.object({
   type: z.enum(ASSET_TYPES),

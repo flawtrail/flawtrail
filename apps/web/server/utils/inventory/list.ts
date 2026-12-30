@@ -1,4 +1,4 @@
-import { OWNER_FIELD, TEAM_FIELD, parseNetwork, type AssetType, type Exposure } from "@flawtrail/core/inventory";
+import { OWNER_FIELD, TEAM_FIELD, parseNetwork, providerName, type AssetType, type Exposure } from "@flawtrail/core/inventory";
 import { and, asIs, only, sql, type Where } from "@flawtrail/db";
 import type { z } from "zod";
 import type { SessionUser } from "../auth";
@@ -18,7 +18,8 @@ export interface AssetRow {
   name: string;
   hostname: string;
   exposure: Exposure;
-  exposedVia: string;
+  /** How it is known where it can be reached from: the newest that says so. */
+  why: { how: string; via: string; source: string; observedAt: string } | null;
   owner: OwnerOf | null;
   owners: number;
   /** ServiceNow: which source the owner comes from. Only for those who work here. */
@@ -34,6 +35,8 @@ export interface AssetRow {
   inheritedTags: string[];
   system: { id: string; key: string; name: string } | null;
   ports: number;
+  /** A domain: where it leads now. */
+  leadsTo: { value: string; provider: string }[];
   firstSeenAt: string | null;
   lastSeenAt: string | null;
   state: string;
@@ -71,13 +74,20 @@ export async function countAssets(user: SessionUser, customerId: string | null, 
 /** Rows for a list, in the order of these ids, which were found with inventoryScope. */
 export async function rowsOf(user: SessionUser, ids: string[]): Promise<AssetRow[]> {
   if (!ids.length) return [];
-  const [assets, ports, sources] = await Promise.all([
+  const [assets, ports, leads, exposures, sources] = await Promise.all([
     db.InventoryAsset.where((a) => a.id.in(ids))
       .select("id", "type", "key", "name", "hostname", "exposure", "exposedVia", "environment", "provider", "region", "asn", "asnName", "country", "os", "tags", "inheritedTags", "firstSeenAt", "lastSeenAt", "state", "fields", "winners")
       .include("system", (s) => s.where(systemScope(user)).select("id", "key", "name"))
       .include("contacts", (c) => c.where((x) => x.field.in(OWNERS)).orderBy((x) => x.order.asc()).select("field", "name", "sourceId").include("user", (u) => u.select("id", "name")).include("group", (g) => g.select("id", "name")))
       .all(),
     db.rows(sql`SELECT "assetId" AS id, count(*)::int AS n FROM "InventoryService" WHERE "assetId" = ANY(${ids}::text[]) AND state = 'open' GROUP BY 1`, { id: "text", n: "int" }),
+    db.rows(
+      sql`SELECT d."assetId" AS id, d.value, COALESCE(max(t.provider), '') AS provider FROM "InventoryDns" d
+        LEFT JOIN "InventoryRelation" r ON r."fromId" = d."assetId" AND r.kind = 'resolves_to' LEFT JOIN "InventoryAsset" t ON t.id = r."toId" AND t.key = d.value
+        WHERE d."assetId" = ANY(${ids}::text[]) AND d.type IN ('A', 'AAAA', 'CNAME') AND d."endedAt" IS NULL GROUP BY 1, 2 ORDER BY 2`,
+      { id: "text", value: "text", provider: "text" },
+    ),
+    db.InventoryExposure.where((e) => e.assetId.in(ids)).orderBy((e) => e.observedAt.desc()).select("assetId", "level", "how", "via", "sourceId", "observedAt").all(),
     sourceNames(user),
   ]);
   const shared = user.outside ? await sharedFields() : null;
@@ -89,17 +99,20 @@ export async function rowsOf(user: SessionUser, ids: string[]): Promise<AssetRow
     // Whoever is responsible comes before the team.
     const who = [...a.contacts].sort((x, y) => OWNERS.indexOf(x.field) - OWNERS.indexOf(y.field)).filter((c) => !shared || shared.has(c.field));
     const first = who[0];
-    const { contacts: _, winners: _w, ...rest } = a;
+    const { contacts: _, winners: _w, exposedVia, ...rest } = a;
+    const why = exposures.find((e) => e.assetId === id && e.level === a.exposure && e.via === exposedVia);
     return [{
       ...rest,
       type: a.type as AssetType,
       exposure: a.exposure as Exposure,
+      why: why ? { how: why.how, via: why.via, source: sources.get(why.sourceId)?.name ?? "", observedAt: why.observedAt.toISOString() } : null,
       fields: shared ? Object.fromEntries(Object.entries(a.fields as object).filter(([k]) => shared.has(k))) : (a.fields as Record<string, unknown>),
       system: a.system ?? null,
       owner: first ? ownerOf(first) : null,
       owners: who.filter((c) => c.field === first?.field).length,
       ownerFrom: sources.get(first?.sourceId ?? "")?.name ?? "",
       ports: open.get(id) ?? 0,
+      leadsTo: leads.filter((l) => l.id === id).map((l) => ({ value: l.value, provider: l.provider && providerName(l.provider) })),
       firstSeenAt: a.firstSeenAt?.toISOString() ?? null,
       lastSeenAt: a.lastSeenAt?.toISOString() ?? null,
     }];

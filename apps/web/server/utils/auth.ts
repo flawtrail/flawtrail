@@ -60,6 +60,8 @@ export function accountOf(u: AccountRow): SessionUser {
   const most: readonly string[] | null = agent ? AGENT_PERMISSIONS : demoOn() ? DEMO_PERMISSIONS : null;
   return {
     ...viewer,
+    // Only a key has a part of the inventory of its own.
+    inventory: undefined,
     email: u.email,
     name: u.name,
     title: u.title,

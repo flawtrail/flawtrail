@@ -174,5 +174,12 @@
     "otherFile": "This file is another theme than {{name}}. Add it as a new theme.",
     "noWord": "Your role can only download reports as PDF."
   },
-  "onlyToDownload": "This is a file to download. It can't be shown in a page."
+  "onlyToDownload": "This is a file to download. It can't be shown in a page.",
+  "inventory": {
+    "badNetwork": "That isn't a network. Write it as 10.42.0.0/16.",
+    "customerFixed": "These assets belong to different customers. Choose those of one at a time.",
+    "noAssets": "None of these assets are there any more.",
+    "changedMeanwhile": "Somebody changed this asset while you were editing. Close this and look at it again.",
+    "tooManyViews": "You have 200 saved views. Delete one first."
+  }
 }

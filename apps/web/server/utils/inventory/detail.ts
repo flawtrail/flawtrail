@@ -1,6 +1,6 @@
 import { findingRef } from "@flawtrail/core";
 import { ENVIRONMENT_FIELD, appliesTo, networkOf, providerName, type AssetType, type Exposure, type FactKey, type Who } from "@flawtrail/core/inventory";
-import { and, count, type Row } from "@flawtrail/db";
+import { always, and, count, type Row } from "@flawtrail/db";
 import { assetFields, inventoryPolicy, type ServiceData } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
 import { ownerOf, sharedFields, sourceNames, type OwnerOf } from "./list";
@@ -59,10 +59,10 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     db.InventoryService.where({ assetId: id }).orderBy([(s) => s.port.asc(), (s) => s.transport.asc()]).limit(2000).include("endpoints", (e) => e.orderBy([(x) => x.host.asc(), (x) => x.path.asc()])).all(),
     db.InventoryExposure.where({ assetId: id }).orderBy((e) => e.observedAt.desc()).all(),
     inside ? db.InventoryNote.where({ assetId: id }).orderBy((n) => n.createdAt.desc()).select("id", "serviceId", "text", "createdAt", "updatedAt", "authorId").include("author", (u) => u.select("id", "name")).all() : [],
-    db.InventoryFinding.where({ assetId: id }).where({}).select("id", "serviceId", "endpointId").include("finding", (f) => f.select("id")).all(),
+    db.InventoryFinding.where({ assetId: id }).select("id", "serviceId", "endpointId").include("finding", (f) => always(f.select("id"))).all(),
     count(db.InventoryImage.where({ assetId: id }).where(imagesFor(user))),
     inside ? count(db.InventoryChange.where({ assetId: id })) : 0,
-    db.InventoryCertificateUse.where({ assetId: id }).orderBy((u) => u.lastSeenAt.desc()).limit(500).include("certificate", (c) => c).all(),
+    db.InventoryCertificateUse.where({ assetId: id }).orderBy((u) => u.lastSeenAt.desc()).limit(500).include("certificate", (c) => always(c)).all(),
     db.InventoryDns.where({ assetId: id }).orderBy([(d) => d.type.asc(), (d) => d.value.asc()]).limit(1000).all(),
     db.InventoryRelation.where({ fromId: id }).limit(1000).all(),
     db.InventoryRelation.where({ toId: id }).limit(1000).all(),
@@ -88,7 +88,7 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     key: asset.key,
     name: asset.name,
     hostname: asset.hostname,
-    names: namesOf(asset, facts, relations, services),
+    names: await withPages(user, asset, namesOf(asset, facts, relations, services)),
     exposure: asset.exposure as Exposure,
     exposedVia: asset.exposedVia,
     exposures: exposures.map((e) => ({ id: e.id, level: e.level as Exposure, how: e.how, via: e.via, note: inside ? e.note : "", serviceId: e.serviceId, source: sources.get(e.sourceId)?.name ?? "", held: e.held, observedAt: iso(e.observedAt)! })),
@@ -100,6 +100,8 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     inheritedTags: asset.inheritedTags,
     state: asset.state,
     registered: asset.registered,
+    provider: asset.provider,
+    region: asset.region,
     firstSeenAt: iso(asset.firstSeenAt),
     lastSeenAt: iso(asset.lastSeenAt),
     stale: !!asset.lastSeenAt && !!policy.types[asset.type as AssetType]?.staleDays && Date.now() - asset.lastSeenAt.getTime() > policy.types[asset.type as AssetType]!.staleDays * 86_400_000,
@@ -135,7 +137,7 @@ export const imagesFor = (user: SessionUser) => (user.outside ? { visibility: "o
 /** The findings behind these links that this person may see. */
 async function findingsOf(user: SessionUser, ids: string[]) {
   if (!ids.length) return new Map<string, never>();
-  const rows = await db.Finding.where((f) => f.id.in(ids)).where(await findingScope(user)).select("id", "number", "title", "severity", "state", "status", "releasedAt").include("engagement", (e) => e.select("id", "code", "title")).all();
+  const rows = await db.Finding.where((f) => f.id.in(ids)).where(await findingScope(user)).select("id", "number", "title", "severity", "state", "status", "releasedAt").include("engagement", (e) => always(e.select("id", "code", "title"))).all();
   return new Map(rows.map((f) => [f.id, { id: f.id, ref: f.number ? findingRef(f.number, f.engagement.code) : null, title: f.title, severity: f.severity, state: f.state, status: f.releasedAt ? f.status : null, engagement: f.engagement }]));
 }
 
@@ -188,6 +190,14 @@ function namesOf(asset: Asset, facts: Row<"InventoryFact">[], relations: { kind:
   if (asset.hostname) add(asset.hostname, "reported", iso(asset.lastSeenAt));
   for (const f of facts) if (f.field === "names") for (const n of f.value as string[]) add(n, "reported", iso(f.observedAt));
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Those that have a page of their own, whatever they were found by. */
+async function withPages(user: SessionUser, asset: Asset, names: NameOnPage[]): Promise<NameOnPage[]> {
+  const unknown = names.filter((n) => !n.id).map((n) => n.name);
+  if (!unknown.length) return names;
+  const pages = await db.InventoryAsset.where(inventoryScope(user)).where((d) => and(d.customerId.eq(asset.customerId), d.type.eq("domain"), d.key.in(unknown), d.mergedIntoId.isNull())).select("id", "key").all();
+  return names.map((n) => ({ ...n, id: n.id ?? pages.find((p) => p.key === n.name)?.id ?? null }));
 }
 
 type Contact = { field: string; name: string; sourceId: string | null; user: { id: string; name: string } | null; group: { id: string; name: string } | null };

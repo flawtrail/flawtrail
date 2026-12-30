@@ -1,0 +1,127 @@
+<script setup lang="ts">
+import { Checkbox, Icon, Tag } from "@flawtrail/ui";
+import { isPrivate, parseIp } from "@flawtrail/core/inventory";
+
+// Hosts, domains or applications: a table where there is room for one, and cards where there isn't. A row leads to the page
+// of the asset. The arrow in front of it says how it is known where it can be reached from, and who says who owns it.
+
+const props = defineProps<{ tab: "hosts" | "domains" | "applications"; items: AssetRow[]; columns: { value: string; label: string; sort?: string }[]; sort: string; dir: "asc" | "desc"; selects: boolean }>();
+const emit = defineEmits<{ sort: [key: string]; open: [] }>();
+const chosen = defineModel<string[]>("chosen", { required: true });
+
+const said = ref(new Set<string>());
+const flip = (id: string) => void (said.value.has(id) ? said.value.delete(id) : said.value.add(id));
+const all = computed(() => props.items.length > 0 && props.items.every((a) => chosen.value.includes(a.id)));
+const some = computed(() => props.items.some((a) => chosen.value.includes(a.id)));
+const ids = computed(() => props.items.map((a) => a.id));
+const chooseAll = (on: boolean) => (chosen.value = on ? [...new Set([...chosen.value, ...ids.value])] : chosen.value.filter((id) => !ids.value.includes(id)));
+let last = -1;
+let shift = false as boolean;
+/** With Shift from the one before to this one, as in a file list. */
+function choose(i: number, on: boolean) {
+  const [a, b] = shift && last >= 0 ? [Math.min(last, i), Math.max(last, i)] : [i, i];
+  const these = ids.value.slice(a, b + 1);
+  chosen.value = on ? [...new Set([...chosen.value, ...these])] : chosen.value.filter((id) => !these.includes(id));
+  last = i;
+}
+function go(e: MouseEvent, id: string) {
+  // Marking an address to copy it isn't a press.
+  if (window.getSelection()?.toString() || (e.target as HTMLElement).closest("a,button,label,input,[role=dialog]")) return;
+  emit("open");
+  void navigateTo(`/inventory/${id}`);
+}
+
+/** portal-01 for portal-01.aster.internal: inside, the first part is what tells them apart. On the internet it is the whole name. */
+const hostOf = (a: AssetRow) => { const ip = parseIp(a.key); return a.type === "ip" && ip && !isPrivate(ip.key) ? a.hostname : a.hostname.split(".")[0]; };
+const tagsOf = (a: AssetRow) => [...new Set([...a.tags, ...a.inheritedTags])];
+const ROOM = 2;
+/** What is behind the arrow: how it can be reached, who hosts it, and where the owner comes from. */
+function known(a: AssetRow) {
+  return [
+    a.why && a.exposure !== "unknown" ? { icon: "waypoints", text: howText(a.why, a.exposure), strong: a.why.via } : null,
+    a.provider ? { icon: "cloud", text: [a.provider, a.region].filter(Boolean).join(", ") } : null,
+    a.owner && a.ownerFrom ? { icon: "plug", text: $t("inventory.list.ownerFrom", { source: a.ownerFrom }) } : null,
+    a.system ? { icon: "server", text: a.system.name } : null,
+    a.ports ? { icon: "layers", text: $t("inventory.ports.total", { count: a.ports }) } : null,
+  ].filter((x) => x !== null);
+}
+const cell = (a: AssetRow, key: string): string => {
+  if (key.startsWith("field:")) return fieldText(a.fields[key.slice(6)]);
+  if (key === "asn") return a.asn ? `AS${a.asn}` : "";
+  if (key === "ports") return a.ports ? formatNumber(a.ports) : "";
+  if (key === "system") return a.system?.name ?? "";
+  return ({ environment: a.environment, provider: a.provider, region: a.region, country: a.country, os: a.os } as Record<string, string>)[key] ?? "";
+};
+/** How much room each needs, in rem. They share what there is in these proportions, and with many of them the table scrolls sideways. */
+const ROOMS: Record<string, number> = { hostname: 8.5, leadsTo: 13.5, exposure: 10, owner: 8.5, tags: 7.5, lastSeen: 7.75, firstSeen: 7.75, ports: 6.5, asn: 6, country: 6, system: 9, environment: 8, provider: 9, region: 7 };
+/** Out on the internet a hostname is the whole name, and few have tags. */
+const outside = computed(() => props.tab === "hosts" && props.items.length > 0 && props.items.every((a) => { const ip = parseIp(a.key); return !!ip && !isPrivate(ip.key); }));
+const roomFor = (c: string) => (outside.value && c === "hostname" ? 13 : outside.value && c === "tags" ? 5 : (ROOMS[c] ?? 8));
+const nameRoom = computed(() => (props.tab === "hosts" ? 8.75 : 13));
+const room = computed(() => nameRoom.value + props.columns.reduce((n, c) => n + roomFor(c.value), 0));
+const share = (n: number) => ({ width: `${(n / (room.value + 4.75)) * 100}%` });
+const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key);
+</script>
+
+<template>
+  <div>
+    <div :class="['@max-[46rem]/page:hidden', room > 52 && 'sk-scroll overflow-x-auto rounded-lg p-px']">
+    <table class="sk-table sk-directory table-fixed [--sk-row-height:2.75rem]" :style="{ minWidth: `${room * 0.88}rem` }" :aria-label="$t(`inventory.list.tabs.${tab}`)">
+      <thead>
+        <tr>
+          <th v-if="selects" class="w-10 !pr-0"><Checkbox :model-value="all" :some="some" :aria-label="$t('inventory.list.selectPage')" @update:model-value="chooseAll" /></th>
+          <th class="w-9 !px-0"><span class="sr-only">{{ $t("inventory.list.more") }}</span></th>
+          <th :style="share(nameRoom)" :aria-sort="sort === 'address' ? (dir === 'asc' ? 'ascending' : 'descending') : undefined">
+            <InventorySort sort="address" :now="sort" :dir="dir" @sort="emit('sort', $event)">{{ $t(tab === "hosts" ? "inventory.list.address" : tab === "domains" ? "inventory.list.domain" : "inventory.list.application") }}</InventorySort>
+          </th>
+          <th v-for="c in columns" :key="c.value" :style="share(roomFor(c.value))" :aria-sort="c.sort && sort === c.sort ? (dir === 'asc' ? 'ascending' : 'descending') : undefined">
+            <InventorySort v-if="c.sort" :sort="c.sort" :now="sort" :dir="dir" @sort="emit('sort', $event)">{{ c.label }}</InventorySort>
+            <template v-else>{{ c.label }}</template>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        <template v-for="(a, i) in items" :key="a.id">
+          <tr :data-href="`/inventory/${a.id}`" :data-active="chosen.includes(a.id)" :class="said.has(a.id) ? 'bg-hover [&>td]:!border-b-0' : ''" @click="go($event, a.id)">
+            <td v-if="selects" class="!pr-0" @click.capture="shift = $event.shiftKey"><Checkbox :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" /></td>
+            <td class="!px-0">
+              <button v-if="known(a).length" type="button" class="grid size-8 place-items-center rounded-sm text-muted hover:bg-hover hover:text-ink" :aria-expanded="said.has(a.id)" :aria-label="$t('inventory.list.details', { name: a.key })" @click="flip(a.id)"><Icon name="chevron-right" :size="14" :class="['transition-transform', said.has(a.id) && 'rotate-90']" /></button>
+            </td>
+            <td class="max-w-0"><NuxtLink :to="`/inventory/${a.id}`" class="block truncate font-mono text-[0.78125rem] font-medium text-ink hover:underline" :title="a.key" @click="emit('open')">{{ nameOf(a) }}</NuxtLink></td>
+            <td v-for="c in columns" :key="c.value" class="max-w-0">
+              <span v-if="c.value === 'hostname'" class="block truncate" :title="a.hostname">{{ hostOf(a) }}</span>
+              <span v-else-if="c.value === 'leadsTo'" class="block truncate text-ink-2" :title="a.leadsTo.map((l) => l.value).join('\n')"><template v-if="a.leadsTo[0]"><span class="font-mono text-[0.78125rem]">{{ a.leadsTo[0].value }}</span><span v-if="a.leadsTo.length > 1" class="ml-1.5 text-xs text-muted">+{{ a.leadsTo.length - 1 }}</span><span v-if="a.leadsTo[0].provider" class="ml-2 text-xs text-muted">{{ a.leadsTo[0].provider }}</span></template></span>
+              <ExposureLabel v-else-if="c.value === 'exposure'" :exposure="a.exposure" />
+              <template v-else-if="c.value === 'owner'">
+                <span v-if="a.owner" class="inline-flex max-w-full items-center gap-1.5"><PersonCard v-if="a.owner.id" :person="a.owner" :size="18" /><span v-else class="truncate text-ink-2">{{ a.owner.name }}</span><span v-if="a.owners > 1" class="shrink-0 text-xs text-muted">+{{ a.owners - 1 }}</span></span>
+                <span v-else class="text-muted">{{ $t("inventory.list.unassigned") }}</span>
+              </template>
+              <span v-else-if="c.value === 'tags'" class="flex min-w-0 items-center gap-1 overflow-hidden" :title="tagsOf(a).join(', ')"><Tag v-for="t in tagsOf(a).slice(0, ROOM)" :key="t" class="min-w-0 truncate py-0.5 !text-xs">{{ t }}</Tag><span v-if="tagsOf(a).length > ROOM" class="shrink-0 text-xs text-muted">+{{ tagsOf(a).length - ROOM }}</span></span>
+              <time v-else-if="c.value === 'lastSeen' || c.value === 'firstSeen'" class="whitespace-nowrap text-muted tabular-nums" :datetime="(c.value === 'lastSeen' ? a.lastSeenAt : a.firstSeenAt) ?? undefined" :title="fullDate(c.value === 'lastSeen' ? a.lastSeenAt : a.firstSeenAt)">{{ timeAgo(c.value === "lastSeen" ? a.lastSeenAt : a.firstSeenAt) || $t("inventory.list.never") }}</time>
+              <span v-else class="block truncate text-ink-2" :title="cell(a, c.value)">{{ cell(a, c.value) }}</span>
+            </td>
+          </tr>
+          <tr v-if="said.has(a.id)" :data-active="chosen.includes(a.id)" class="bg-hover">
+            <td :colspan="columns.length + 2 + (selects ? 1 : 0)" class="!h-auto !pt-0 !pb-3" :class="selects ? '!pl-[4.75rem]' : '!pl-9'">
+              <ul class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[0.8125rem] text-ink-2">
+                <li v-for="k in known(a)" :key="k.text" class="flex min-w-0 items-center gap-1.5"><Icon :name="k.icon" :size="14" class="shrink-0 text-muted" /><span class="min-w-0 truncate">{{ k.text }}<span v-if="k.strong" class="ml-1.5 font-mono text-[0.78125rem] text-ink">{{ k.strong }}</span></span></li>
+              </ul>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+    </div>
+
+    <ul class="sk-card divide-y divide-line @[46rem]/page:hidden">
+      <li v-for="(a, i) in items" :key="a.id" :class="['flex items-start gap-3 p-3.5', chosen.includes(a.id) && 'bg-active']">
+        <Checkbox v-if="selects" class="pt-0.5" :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" />
+        <NuxtLink :to="`/inventory/${a.id}`" class="min-w-0 flex-1" @click="emit('open')">
+          <span class="flex items-baseline justify-between gap-3"><span class="min-w-0 truncate font-mono text-[0.84375rem] font-medium text-ink">{{ nameOf(a) }}</span><time class="shrink-0 text-xs text-muted" :datetime="a.lastSeenAt ?? undefined">{{ timeAgo(a.lastSeenAt) || $t("inventory.list.never") }}</time></span>
+          <span v-if="tab === 'hosts' ? a.hostname : a.leadsTo[0]" class="mt-0.5 block truncate text-sm text-ink-2">{{ tab === "hosts" ? a.hostname : a.leadsTo[0]!.value }}</span>
+          <span class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"><ExposureLabel :exposure="a.exposure" /><span class="text-muted">{{ a.owner?.name ?? $t("inventory.list.unassigned") }}</span><span v-if="tagsOf(a).length" class="flex flex-wrap gap-1"><Tag v-for="t in tagsOf(a).slice(0, 3)" :key="t" class="py-0.5">{{ t }}</Tag></span></span>
+        </NuxtLink>
+      </li>
+    </ul>
+  </div>
+</template>

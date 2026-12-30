@@ -174,5 +174,12 @@
     "otherFile": "Filen er et annet tema enn {{name}}. Legg den til som et nytt tema.",
     "noWord": "Rollen din kan bare laste ned rapporter som PDF."
   },
-  "onlyToDownload": "Dette er en fil til nedlasting. Den kan ikke vises på en side."
+  "onlyToDownload": "Dette er en fil til nedlasting. Den kan ikke vises på en side.",
+  "inventory": {
+    "badNetwork": "Det er ikke et nettverk. Skriv det som 10.42.0.0/16.",
+    "customerFixed": "Disse eiendelene hører til forskjellige kunder. Velg én kunde om gangen.",
+    "noAssets": "Ingen av disse eiendelene finnes lenger.",
+    "changedMeanwhile": "Noen endret denne eiendelen mens du redigerte. Lukk dette og se på den igjen.",
+    "tooManyViews": "Du har 200 lagrede visninger. Slett en først."
+  }
 }

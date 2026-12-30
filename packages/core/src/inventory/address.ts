@@ -19,6 +19,7 @@ export interface Network {
 }
 
 const BITS = { 4: 32, 6: 128 } as const;
+const ONE = BigInt(1);
 const hex = (n: number, width: number) => n.toString(16).padStart(width, "0");
 
 function parseV4(text: string): string | null {
@@ -85,7 +86,7 @@ export function networkOf(key: string, prefix: number): Network {
   const host = BigInt(BITS[family] - prefix);
   const first = (toBits(key) >> host) << host;
   const start = toKey(family, first);
-  return { family, prefix, first: start, last: toKey(family, first + (1n << host) - 1n), text: `${ipText(start)}/${prefix}` };
+  return { family, prefix, first: start, last: toKey(family, first + (ONE << host) - ONE), text: `${ipText(start)}/${prefix}` };
 }
 
 /** 10.42.0.0/16. What stands after the network's own bits doesn't count: 10.42.7.1/16 is the same one. A bare address isn't a network. */
@@ -103,7 +104,7 @@ export const inNetwork = (key: string, n: Pick<Network, "first" | "last">): bool
 export const within = (a: Pick<Network, "first" | "last">, b: Pick<Network, "first" | "last">): boolean => inNetwork(a.first, b) && inNetwork(a.last, b);
 
 /** How many addresses it has. */
-export const capacity = (n: Pick<Network, "family" | "prefix">): bigint => 1n << BigInt(BITS[n.family] - n.prefix);
+export const capacity = (n: Pick<Network, "family" | "prefix">): bigint => ONE << BigInt(BITS[n.family] - n.prefix);
 
 /**
  * The size of the networks one opens into when nobody has said what is in it: the next

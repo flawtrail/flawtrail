@@ -1,11 +1,11 @@
-import { sameValue, whoKey, type Who } from "@flawtrail/core/inventory";
+import { isNothing, sameValue, whoKey, type Who } from "@flawtrail/core/inventory";
 import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db, Row } from "../client";
 import { newId } from "../ids";
 import { sql } from "../sql";
 import { contactRows } from "./finder";
 import { tidyHistory } from "./history";
-import { exposureNow, inheritTags } from "./intake";
+import { domainsFollow, exposureNow, inheritTags } from "./intake";
 import { assetFields, inventoryPolicy, withRules } from "./policy";
 import { change, put } from "./put";
 import { grouped, leading, settle, valueChanges, type Fact, type Settled } from "./settle";
@@ -46,7 +46,7 @@ export async function resettle(tx: Db, assetIds: readonly string[], by: By): Pro
   for (const a of assets) {
     const { is, contacts: who } = settle(a, (f.get(a.id) ?? []) as Fact[], leads, known);
     const say = (kind: string, what: string, before: unknown, after: unknown, sourceId: string | null, at = now) =>
-      changes.push({ id: newId(), assetId: a.id, customerId: a.customerId, kind, what, before: before ?? null, after: after ?? null, sourceId: sourceId ?? by.sourceId, byId: by.byId, observedAt: at.toISOString(), at: now.toISOString() });
+      changes.push({ id: newId(), assetId: a.id, customerId: a.customerId, kind: kind === "changed" && isNothing(before) ? "filled" : kind, what, before: before ?? null, after: after ?? null, sourceId: sourceId ?? by.sourceId, byId: by.byId, observedAt: at.toISOString(), at: now.toISOString() });
     for (const x of valueChanges(a as unknown as Settled, is)) say(x.what === "tags" ? "tag" : "changed", x.what, x.before, x.after, x.sourceId, x.observedAt);
     const had = grouped(c.get(a.id) ?? [], (x) => x.field);
     for (const field of new Set([...had.keys(), ...who.keys()])) {
@@ -57,7 +57,9 @@ export async function resettle(tx: Db, assetIds: readonly string[], by: By): Pro
       cleared.push({ asset: a.id, field });
       people.push(...contactRows(a.id, field, after, who.get(field)?.sourceId ?? null).map((x) => ({ id: newId(), ...x })));
     }
-    const exposure = exposureNow(a, e.get(a.id) ?? [], s.get(a.id) ?? [], policy, now);
+    // A name that nobody said anything about follows its addresses, below.
+    const follows = a.type === "domain" && !e.get(a.id)?.length;
+    const exposure = follows ? { level: a.exposure, via: a.exposedVia } : exposureNow(a, e.get(a.id) ?? [], s.get(a.id) ?? [], policy, now);
     if (exposure.level !== a.exposure || exposure.via !== a.exposedVia) say("exposure", "exposure", { level: a.exposure, via: a.exposedVia }, exposure, null);
     const touched = changes.some((x) => x.assetId === a.id);
     rows.push({ ...is, id: a.id, exposure: exposure.level, exposedVia: exposure.via, revision: a.revision + (touched ? 1 : 0), updatedAt: (touched ? now : a.updatedAt).toISOString() });
@@ -71,6 +73,7 @@ export async function resettle(tx: Db, assetIds: readonly string[], by: By): Pro
     await put(tx, "InventoryContact", { id: "text", assetId: "text", field: "text", userId: "text", groupId: "text", name: "text", sourceId: "text", order: "integer" }, people, ["id"]);
   }
   await writeChanges(tx, changes);
+  await domainsFollow(tx, ids);
   if (policy.tags.inherit) for (const a of assets) if (a.type === "network" && changes.some((x) => x.assetId === a.id && x.kind === "tag")) await inheritTags(tx, sql`a."spaceId" = ${a.spaceId} AND a."ipKey" >= ${a.ipKey} AND a."ipLast" <= ${a.ipLast}`);
   await tidyHistory(tx, [...new Set(changes.map((x) => x.assetId as string))], policy);
 }
@@ -87,6 +90,7 @@ export const logChange = (tx: Db, a: Pick<Row<"InventoryAsset">, "id" | "custome
 /** Lets go of what a person held, for these fields: what the sources say counts again. */
 export async function release(tx: Db, assetId: string, fields: readonly string[], by: By): Promise<void> {
   await tx.InventoryFact.where((f) => and(f.assetId.eq(assetId), f.field.in([...fields]), f.held.eq(true))).deleteAndCount();
+  if (fields.includes("exposure")) await tx.InventoryExposure.where({ assetId, held: true }).deleteAndCount();
   await resettle(tx, [assetId], by);
 }
 
@@ -122,6 +126,7 @@ export async function setState(tx: Db, assets: readonly Pick<Row<"InventoryAsset
     const { "@state": _, ...rest } = (a.winners ?? {}) as Record<string, unknown>;
     return { id: a.id, state, winners: state === "active" ? rest : { ...rest, "@state": { source: by.sourceId, at: now, manual: true } }, revision: a.revision + 1, updatedAt: now };
   }));
+  await domainsFollow(tx, these.map((a) => a.id));
   await writeChanges(tx, these.map((a) => ({ id: newId(), assetId: a.id, customerId: a.customerId, kind: "state", what: "state", before: a.state, after: state, sourceId: by.sourceId, byId: by.byId, observedAt: now, at: now })));
 }
 

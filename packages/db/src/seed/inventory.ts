@@ -1,8 +1,10 @@
 import type { AssetReport, SourceRules } from "@flawtrail/core/inventory";
+import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db } from "../client";
 import { byHand, deliver, sourceFor, takeIn, type Source } from "../inventory";
 import { addInventoryDefaults } from "../inventory/policy";
 import { addAll } from "../query";
+import { sql } from "../sql";
 
 // An example of an asset inventory: Aster AS with a large internal network, addresses spread over several cloud
 // providers and a few domains; Orbit AS, whose network uses the same addresses; and Havsund Ferries, that has everything
@@ -10,6 +12,10 @@ import { addAll } from "../query";
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
+/** Minutes since the first scan. */
+const SPRING = 232 * 24 * 60;
+/** What ran there at the time. */
+const OLDER: Record<string, string> = { nginx: "1.26", OpenSSH: "9.7", PostgreSQL: "17.4", Envoy: "1.31" };
 
 export interface InventoryExamples {
   /** Known addresses in the internal network of Aster AS. */
@@ -45,6 +51,13 @@ const KINDS: { name: string; team: Team; tag: string; ports: { port: number; nam
   { name: "pc", team: "IT Ops", tag: "Office", ports: [{ port: 445, name: "microsoft-ds", product: "Windows SMB", version: "" }] },
   { name: "print", team: "IT Ops", tag: "Office", ports: [{ port: 9100, name: "jetdirect", product: "", version: "" }] },
 ];
+
+/** What stands where: servers in the data centre, desks in the offices, tills in the shops. Elsewhere there is some of everything. */
+const ZONES: Record<number, string[]> = { 1: ["web", "api", "db"], 2: ["api", "ci", "db"], 3: ["pc", "print", "pc"], 4: ["till", "print"] };
+const kindAt = (ip: string, i: number) => {
+  const zone = ZONES[Number(ip.split(".")[2]) >> 4];
+  return zone ? KINDS.find((k) => k.name === zone[i % zone.length])! : KINDS[(i * 3) % KINDS.length]!;
+};
 
 /** The addresses that are known, always the same ones, spread over the /24s the way offices and data centres fill them. */
 function addresses(hosts: number): string[] {
@@ -111,7 +124,7 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
   const inside: AssetReport[] = found.map((ip, i) => {
     const k = known.get(ip);
     if (k) return { type: "ip", value: ip, hostname: `${k.name}.aster.internal`, tags: k.tags, observedAt: at(k.seen), services: SERVICES[k.name] ?? [service(443, "https", "nginx", "1.28")] };
-    const kind = KINDS[(i * 7) % KINDS.length]!;
+    const kind = kindAt(ip, i);
     const unnamed = i % 11 === 3;
     return {
       type: "ip",
@@ -122,11 +135,14 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
       services: kind.ports.map((p) => service(p.port, p.name, p.product, p.version)),
     };
   });
+  // Some were seen in the spring too, with what ran on them then.
+  const older = inside.slice(0, 23).map((a) => ({ ...a, observedAt: at(SPRING), services: a.services!.map((s, i) => (i ? s : { ...s, version: OLDER[s.product ?? ""] ?? s.version, banner: undefined })) }));
+  await send(scanner, aster, older, { externalId: "nmap-aster-spring", fileName: "aster-spring.xml" });
   for (let i = 0; i < inside.length; i += 1000) await send(scanner, aster, inside.slice(i, i + 1000), { externalId: `nmap-aster-${i / 1000 + 1}`, fileName: "aster-internal.xml" });
   // ServiceNow says whose they are; some it doesn't have.
   const owned: AssetReport[] = found.flatMap((ip, i) => {
     const k = known.get(ip);
-    const kind = KINDS[(i * 7) % KINDS.length]!;
+    const kind = kindAt(ip, i);
     const team = k ? k.team : i % 110 === 5 ? null : kind.team;
     return team ? [{ type: "ip" as const, value: ip, externalId: `CI${String(100_000 + i)}`, team: { group: team }, observedAt: at(60), ...(k?.env && { environment: k.env }), ...(k?.name.startsWith("portal") && { system: "APORTAL" }) }] : [];
   });
@@ -161,6 +177,9 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
   ]);
   await send(person, aster, [{ type: "ip", value: "10.42.16.24", fields: { technical_contact: { person: "ingrid.lund@aster.example" } } }], { held: true });
 
+  const portal443 = await db.InventoryService.where((s) => and(s.port.eq(443), s.transport.eq("tcp"), s.asset.some((a) => and(a.customerId.eq(aster), a.key.eq("10.42.16.24"))))).select("id", "assetId").first();
+  if (portal443) await db.InventoryNote.create({ assetId: portal443.assetId, serviceId: portal443.id, authorId: o.adminId, text: "Both names serve the customer portal." });
+
   // ── Orbit AS: the same addresses, another network ──
   await send(person, orbit, [{ type: "network", value: "10.42.16.0/24", name: "Warehouse" }], { held: true });
   await send(scanner, orbit, [
@@ -174,6 +193,8 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
     aws("203.0.113.61", "tickets.havsund.example"), aws("192.0.2.77", "api.havsund.example"), aws("198.51.100.120", "", "eu-west-1"), cloud("203.0.113.44", "www.havsund.example", "cloudflare", "", 13335, "Cloudflare, Inc.", "US"),
     domain("havsund.example", "203.0.113.44"), domain("www.havsund.example", "203.0.113.44"), domain("tickets.havsund.example", "203.0.113.61"), domain("api.havsund.example", "192.0.2.77"), domain("crew.havsund.example", "198.51.100.120"),
   ], { externalId: "nmap-havsund-1", fileName: "havsund.xml" });
+  // As if it had come in when it was seen, and not all at once.
+  await db.run(sql`UPDATE "InventoryChange" SET at = "observedAt" WHERE "customerId" = ANY(${[aster, orbit, havsund]}::text[])`);
   return { assets };
 }
 

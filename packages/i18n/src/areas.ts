@@ -12,6 +12,7 @@ import type findings from "../../../locales/en/findings.json";
 import type home from "../../../locales/en/home.json";
 import type inbox from "../../../locales/en/inbox.json";
 import type insights from "../../../locales/en/insights.json";
+import type inventory from "../../../locales/en/inventory.json";
 import type library from "../../../locales/en/library.json";
 import type people from "../../../locales/en/people.json";
 import type plugins from "../../../locales/en/plugins.json";
@@ -36,6 +37,7 @@ export interface AreaTexts {
   home: typeof home;
   inbox: typeof inbox;
   insights: typeof insights;
+  inventory: typeof inventory;
   library: typeof library;
   people: typeof people;
   plugins: typeof plugins;
@@ -63,6 +65,7 @@ export const AREAS: Record<Area, string> = {
   home: "The home page and its widgets",
   inbox: "The inbox, and requests for a pentest",
   insights: "Insights",
+  inventory: "The asset inventory: networks, hosts, domains and services",
   library: "The library: templates, checklists, snippets, components, fields",
   people: "People, groups, roles and consultancies",
   plugins: "Plugins",

@@ -82,6 +82,26 @@ async function nodes(user: SessionUser, customerId: string | null, spaceId: stri
 }
 const opens = (net: Network, named: Named[]) => nextPrefix(net) !== null || named.some((n) => n.net.text !== net.text && within(n.net, net));
 
+/** What is open in the tree when a page comes: the way down to the chosen network, or the only one there is. Under the network's own key, "<space> <network>". */
+export async function openTo(user: SessionUser, customerId: string | null, spaces: SpaceNode[], chosen: { space?: string; net?: string }): Promise<Record<string, NetNode[]>> {
+  const out: Record<string, NetNode[]> = {};
+  const want = chosen.net ? parseNetwork(chosen.net) : null;
+  for (const s of spaces) {
+    let level = s.nets;
+    if (!want || (chosen.space && chosen.space !== s.id)) {
+      if (spaces.length === 1 && level.length === 1 && level[0]!.opens) out[`${s.id} ${level[0]!.net}`] = await childrenOf(user, customerId, s.id, parseNetwork(level[0]!.net)!);
+      continue;
+    }
+    // Down to the chosen one, and one step into it.
+    for (let depth = 0; depth < 12; depth++) {
+      const on = level.find((n) => within(want, parseNetwork(n.net)!));
+      if (!on?.opens) break;
+      level = out[`${s.id} ${on.net}`] = await childrenOf(user, customerId, s.id, parseNetwork(on.net)!);
+    }
+  }
+  return out;
+}
+
 /** The networks of a customer, from the top. Addresses that aren't in one that is known are together by the /16 they are in. */
 async function spacesOf(user: SessionUser, customerId: string | null): Promise<SpaceNode[]> {
   const spaces = await db.InventorySpace.where({ customerId, kind: "internal" }).orderBy([(s) => s.order.asc(), (s) => s.name.asc()]).select("id", "name").all();

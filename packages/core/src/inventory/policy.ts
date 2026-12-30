@@ -112,7 +112,9 @@ export function effectivePolicy(org: unknown, customer?: unknown): Policy {
   });
   return Object.fromEntries(parts) as Policy;
 }
-export const typePolicy = (p: Policy, type: AssetType | "service" | "endpoint"): TypePolicy => p.types[type] ?? typeSchema.parse({});
+/** Names have no hostname, and most have no tags: what they point to says more, and needs the room. */
+const USUAL: Partial<Record<string, z.input<typeof typeSchema>>> = { domain: { columns: ["exposure", "owner", "lastSeen"] }, application: { columns: ["exposure", "system", "owner", "tags", "lastSeen"] } };
+export const typePolicy = (p: Policy, type: AssetType | "service" | "endpoint"): TypePolicy => p.types[type] ?? typeSchema.parse(USUAL[type] ?? {});
 
 /** What one engagement gives, where that is less than the settings allow. */
 export const engagementGivesSchema = z.object({

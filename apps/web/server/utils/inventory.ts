@@ -1,5 +1,5 @@
 import { ASSET_STATES, ENVIRONMENT_FIELD, EXPOSURES, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, domainKey, isAssetType, parseIp, parseNetwork, type AssetType } from "@flawtrail/core/inventory";
-import { and, contains, everything, hasAll, holds, isEmpty, nothing, or, startsWith, type Row, type Where } from "@flawtrail/db";
+import { and, contains, everything, hasAll, holds, isEmpty, not, nothing, or, startsWith, type On, type Row, type Where } from "@flawtrail/db";
 import { byHand, type By } from "@flawtrail/db/inventory";
 import type { H3Event } from "h3";
 import { z } from "zod";
@@ -105,14 +105,20 @@ export function assetsWhere(customerId: string | null, f: Filters): Where<"Inven
   const types: AssetType[] = f.type?.filter(isAssetType) ?? (f.kind ? [...LIST_KINDS[f.kind]] : []);
   if (types.length) rules.push((a) => a.type.in(types));
   if (f.state !== "any") rules.push((a) => a.state.eq(f.state ?? "active"));
-  if (f.space) rules.push((a) => a.spaceId.eq(f.space!));
+  const place: Where<"InventoryAsset">[] = [];
+  if (f.space) place.push((a) => a.spaceId.eq(f.space!));
   if (f.net) {
     const n = parseNetwork(f.net);
-    rules.push(n ? within(n) : nothing);
+    place.push(n ? within(n) : nothing);
   }
-  if (f.provider) rules.push((a) => a.provider.eq(f.provider === "none" ? "" : f.provider!));
-  if (f.region !== undefined) rules.push((a) => a.region.eq(f.region === "none" ? "" : f.region!));
-  if (f.registered) rules.push((a) => a.registered.eq(domainKey(f.registered!) ?? ""));
+  if (f.provider) place.push((a) => a.provider.eq(f.provider === "none" ? "" : f.provider!));
+  if (f.region !== undefined) place.push((a) => a.region.eq(f.region === "none" ? "" : f.region!));
+  // Domains aren't in a network: those there are the ones that lead to an address in it. And the hosts of a domain are the addresses its names lead to.
+  if (place.length) rules.push(f.kind === "domains" ? (a) => a.relationsFrom.some((r) => and(...now(r), r.to.some((t) => and(...place.map((p) => p(t)))))) : (a) => and(...place.map((p) => p(a))));
+  if (f.registered) {
+    const name = domainKey(f.registered) ?? "";
+    rules.push(f.kind === "hosts" ? (a) => a.relationsTo.some((r) => and(...now(r), r.from.some((d) => and(d.type.eq("domain"), d.registered.eq(name))))) : (a) => a.registered.eq(name));
+  }
   const exposure = f.exposure?.filter((e) => (EXPOSURES as readonly string[]).includes(e));
   if (exposure?.length) rules.push((a) => a.exposure.in(exposure));
   if (f.owner?.length) {
@@ -133,7 +139,7 @@ export function assetsWhere(customerId: string | null, f: Filters): Where<"Inven
     rules.push((a) => or(holds(a.fields, { [key]: value }), typeof value === "string" ? holds(a.fields, { [key]: [value] }) : nothing()));
   }
   if (f.stale) rules.push((a) => a.lastSeenAt.lt(daysAgo(f.stale!)));
-  if (f.changed) rules.push((a) => a.changes.some((c) => and(c.at.gte(daysAgo(f.changed!)), c.kind.neq("created"))));
+  if (f.changed) rules.push((a) => a.changes.some((c) => and(c.at.gte(daysAgo(f.changed!)), isChange(c))));
   if (f.port) {
     const [port, transport] = f.port.split("/");
     rules.push((a) => a.services.some((s) => and(s.port.eq(Number(port)), s.state.eq("open"), transport ? s.transport.eq(transport) : everything())));
@@ -141,6 +147,10 @@ export function assetsWhere(customerId: string | null, f: Filters): Where<"Inven
   if (f.q) rules.push(searched(f.q));
   return (a) => and(...rules.map((r) => r(a)));
 }
+/** A name that leads to an address, and still does. */
+const now = (r: On<"InventoryRelation">) => [r.kind.eq("resolves_to"), r.endedAt.isNull()];
+/** Something was one way and is another now. That it was found, or that somebody filled in what nobody knew, isn't one. */
+export const isChange: Where<"InventoryChange"> = (c) => and(c.kind.notIn(["created", "filled"]), not(and(c.kind.eq("exposure"), holds(c.before, { level: "unknown" }))));
 export const within = (n: { first: string; last: string }): Where<"InventoryAsset"> => (a) => and(a.ipKey.gte(n.first), a.ipLast.lte(n.last));
 function fieldsIn(raw: string | undefined): Record<string, unknown> {
   try {

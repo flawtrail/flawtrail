@@ -31,7 +31,8 @@ export type ServiceState = (typeof SERVICE_STATES)[number];
 export const ASSET_STATES = ["active", "retired", "archived"] as const;
 export type AssetState = (typeof ASSET_STATES)[number];
 
-export const CHANGES = ["created", "changed", "service", "name", "relation", "certificate", "exposure", "tag", "image", "note", "finding", "merged", "separated", "state"] as const;
+/** filled: there was nothing before. That isn't a change for somebody who asks what changed. */
+export const CHANGES = ["created", "filled", "changed", "service", "name", "relation", "certificate", "exposure", "tag", "image", "note", "finding", "merged", "separated", "state"] as const;
 export type ChangeKind = (typeof CHANGES)[number];
 
 export const PROPOSALS = ["new", "value", "service", "relation", "exposure", "merge", "retire"] as const;

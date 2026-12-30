@@ -66,7 +66,8 @@ const commands = computed<CommandItem[]>(() => {
   if (can("retests.perform")) list.push(go("go-retests", "Retests", "repeat", "/retests", ["verify", "fixed"]));
   if (managesCustomers.value) list.push({ id: "new-customer", label: "New customer", icon: "building-2", group: "Create", keywords: ["create", "client", "tenant"], run: () => void navigateTo("/customers?new=1") });
   if (anyCustomer.value) list.push(go("go-customers", "Customers", "building-2", "/customers", ["clients", "tenants"]));
-  list.push(go("go-systems", "Systems", "server", "/systems", ["assets", "applications", "owners"]));
+  list.push(go("go-systems", "Systems", "server", "/systems", ["applications", "owners"]));
+  if (can("inventory.view") || can("inventory.view_all")) list.push(go("go-inventory", $t("app.menu.inventory"), "network", "/inventory", ["assets", "networks", "hosts", "ip", "domains", "ports", "subnets"]));
   list.push(
     go("go-templates", "Finding templates", "file-text", "/library/templates", ["library"]),
     go("go-checklists", "Checklists", "list-checks", "/library/checklists", ["methodology", "owasp", "library"]),

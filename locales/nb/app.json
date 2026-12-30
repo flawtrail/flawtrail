@@ -94,7 +94,8 @@
     "show": "Vis menyen",
     "toggleDark": "Bytt mellom lyst og mørkt",
     "pluginUpdate": "plugin med en nyere versjon",
-    "pluginUpdates": "plugins med en nyere versjon"
+    "pluginUpdates": "plugins med en nyere versjon",
+    "inventory": "Eiendelsoversikt"
   },
   "about": {
     "title": "Om {{name}}",
@@ -254,5 +255,16 @@
       "release": "Frigitt til eieren",
       "restore": "Gjenopprettet"
     }
+  },
+  "filter": {
+    "is": "er",
+    "clear": "Fjern filteret {{name}}",
+    "chosen_one": "{{count}} valgt",
+    "chosen_other": "{{count}} valgt",
+    "search": "Søk",
+    "searchMore_one": "{{count}} til. Søk for å finne den.",
+    "searchMore_other": "{{count}} til. Søk for å finne dem.",
+    "none": "Ingen valg.",
+    "loading": "Laster …"
   }
 }

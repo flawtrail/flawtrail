@@ -192,7 +192,31 @@
     "synced_time_away": "synced time away with {{what}}",
     "updated_profile": "updated their profile",
     "edited_inbox_report": "changed the report {{what}} in the inbox",
-    "read_section": "marked an agent's text as read in the report of {{what}}"
+    "read_section": "marked an agent's text as read in the report of {{what}}",
+    "added_asset": "added asset {{what}}",
+    "updated_asset": "changed asset {{what}}",
+    "archived_asset": "archived asset {{what}}",
+    "restored_asset": "restored asset {{what}}",
+    "deleted_asset": "deleted asset {{what}}",
+    "tagged_assets": "changed the tags of {{what}}",
+    "merged_assets": "merged asset {{what}}",
+    "separated_assets": "separated asset {{what}}",
+    "added_asset_note": "wrote a note about asset {{what}}",
+    "deleted_asset_note": "deleted a note about asset {{what}}",
+    "added_asset_image": "added a screenshot to asset {{what}}",
+    "changed_asset_image": "changed a screenshot of asset {{what}}",
+    "deleted_asset_image": "deleted a screenshot of asset {{what}}",
+    "opened_asset_original": "opened an original screenshot of asset {{what}}",
+    "imported_assets": "imported assets from {{what}}",
+    "reviewed_assets": "reviewed suggestions for the asset inventory",
+    "linked_asset": "linked a finding to asset {{what}}",
+    "unlinked_asset": "removed a finding from asset {{what}}",
+    "sent_to_inventory": "sent details to the asset inventory",
+    "used_inventory": "used the asset inventory in engagement {{what}}",
+    "created_inventory_source": "added the inventory source {{what}}",
+    "updated_inventory_source": "changed the inventory source {{what}}",
+    "deleted_inventory_source": "deleted the inventory source {{what}}",
+    "updated_inventory_settings": "changed the settings of the asset inventory"
   },
   "groups": {
     "auth": "Sign-in",
@@ -210,7 +234,8 @@
     "customer": "Customers",
     "library": "Library",
     "theme": "Themes",
-    "admin": "Administration"
+    "admin": "Administration",
+    "inventory": "Asset inventory"
   },
   "feed": {
     "someone": "Someone",

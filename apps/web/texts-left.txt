@@ -29,7 +29,6 @@ apps/web/app/components/engagement/EngAttackPathForm.vue
 apps/web/app/components/engagement/EngDocText.vue
 apps/web/app/components/engagement/EngDraftFindingDialog.vue
 apps/web/app/components/engagement/EngEvidence.vue
-apps/web/app/components/engagement/EngFilterChip.vue
 apps/web/app/components/engagement/EngFindingPicker.vue
 apps/web/app/components/engagement/EngImportDialog.vue
 apps/web/app/components/engagement/EngImportFindingsDialog.vue

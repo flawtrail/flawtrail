@@ -34,6 +34,7 @@ export type EntityType =
   | "connection"
   | "settings"
   | "asset"
+  | "inventory"
   | "passkey"
   | "webhook"
   | "synonym"

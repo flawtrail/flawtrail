@@ -1,7 +1,7 @@
 import { and, or } from "@flawtrail/db";
 import { inventoryPolicy } from "@flawtrail/db/inventory";
 import { z } from "zod";
-import { sourceNames } from "../../../../utils/inventory/list";
+import { changesOnPage } from "../../../../utils/inventory/changes";
 
 const query = z.object({ before: z.string().max(80).optional() });
 const PAGE = 50;
@@ -17,15 +17,11 @@ export default defineEventHandler(async (event) => {
     .orderBy([(c) => c.at.desc(), (c) => c.id.desc()])
     .limit(PAGE + 1)
     .all();
-  const [sources, people, policy] = await Promise.all([
-    sourceNames(user),
-    db.User.where((u) => u.id.in([...new Set(rows.flatMap((r) => (r.byId ? [r.byId] : [])))])).select("id", "name").all(),
-    inventoryPolicy(db, asset.customerId),
-  ]);
   const page = rows.slice(0, PAGE);
+  const [items, policy] = await Promise.all([changesOnPage(user, page), inventoryPolicy(db, asset.customerId)]);
   const last = page.at(-1);
   return {
-    items: page.map((c) => ({ id: c.id, kind: c.kind, what: c.what, before: c.before, after: c.after, source: sources.get(c.sourceId ?? "") ?? null, by: people.find((p) => p.id === c.byId) ?? null, observedAt: c.observedAt.toISOString(), at: c.at.toISOString() })),
+    items,
     next: rows.length > PAGE && last ? `${last.at.toISOString()} ${last.id}` : null,
     keeps: policy.history,
   };

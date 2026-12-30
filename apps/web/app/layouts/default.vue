@@ -46,7 +46,7 @@ const singleKeys = useSingleKeys();
 const area = computed(() => {
   const pages: Record<string, string> = {
     engagements: $t("app.menu.engagements"), findings: isOwner.value && !atCustomer.value ? $t("app.menu.myFindings") : $t("app.menu.findings"),
-    inbox: can("inbox.triage") ? $t("app.menu.inbox") : $t("app.menu.myReports"), systems: $t("app.menu.systems"), ask: route.path === "/ask" ? $t("app.menu.systems") : $t("app.menu.engagements"), customers: $t("app.menu.customers"), people: $t("app.menu.people"), retests: $t("app.menu.retests"), insights: $t("app.menu.insights"), activity: $t("app.menu.auditLog"),
+    inbox: can("inbox.triage") ? $t("app.menu.inbox") : $t("app.menu.myReports"), systems: $t("app.menu.systems"), inventory: $t("app.menu.inventory"), ask: route.path === "/ask" ? $t("app.menu.systems") : $t("app.menu.engagements"), customers: $t("app.menu.customers"), people: $t("app.menu.people"), retests: $t("app.menu.retests"), insights: $t("app.menu.insights"), activity: $t("app.menu.auditLog"),
     library: $t("app.menu.library"), settings: $t("app.menu.settings"), plugins: $t("app.menu.plugins"), requests: $t("app.menu.requests"),
   };
   return pages[route.path.split("/")[1] ?? ""] ?? $t("app.menu.home");
@@ -70,7 +70,7 @@ onKeyStroke(true, async (e) => {
   if (e.key === "?") shortcuts.value = true;
   else if (e.key === "g") gPending = Date.now();
   else if (Date.now() - gPending < 1200) {
-    const to = { h: "/", e: "/engagements", f: "/findings", n: "/inbox", r: "/retests", s: "/systems", i: "/insights", l: "/library/templates" }[e.key];
+    const to = { h: "/", e: "/engagements", f: "/findings", n: "/inbox", r: "/retests", s: "/systems", a: "/inventory", i: "/insights", l: "/library/templates" }[e.key];
     gPending = 0;
     if (to) await navigateTo(to);
   }
