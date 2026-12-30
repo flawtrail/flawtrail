@@ -89,3 +89,9 @@ export const DocCompare = show(
     ),
   }),
 );
+
+/** Only where a finger is used: open it on a phone, or as one in the developer tools of the browser. */
+export const TakePicture = show(
+  `<div class="grid justify-items-start gap-4"><div class="flex gap-2"><TakePicture @taken="(f) => (name = f.name)" /><TakePicture size="xs" variant="ghost" @taken="(f) => (name = f.name)" /></div><p class="text-sm text-muted">{{ name }}</p></div>`,
+  () => ({ name: ref("No picture yet") }),
+);

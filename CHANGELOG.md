@@ -6,6 +6,8 @@ need something from you, and says so here.
 
 ## Unreleased
 
+- On a phone or a tablet, **Take a picture** opens the camera where you add evidence: for a door that was open, a label on a
+  switch, or a note on a screen. The place and time that the camera writes into a photo don't get into the PDF or the Word file.
 - When you make a report theme, **Inspect** says where something on a page comes from. Press a chart, a table or a heading in the
   preview, and you see its line in the theme, its size on paper, the CSS and the data it got, and why it is on that page: what
   it needed, what was left, and which rule decided. It is in `flawtrail-theme dev` and in the VS Code extension, where the line is marked in

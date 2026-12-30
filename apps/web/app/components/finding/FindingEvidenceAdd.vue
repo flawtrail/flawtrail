@@ -123,12 +123,17 @@ async function save() {
         <span v-else class="inline-flex items-center gap-1.5 text-sm text-ink-2"><Icon name="paperclip" :size="14" />{{ file.name }}</span>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <Button v-if="canMarkUp(file)" size="xs" icon="eye-off" @click="markUp">Black out or mark up</Button>
+          <TakePicture size="xs" variant="ghost" again @taken="choose" />
           <Button size="xs" variant="ghost" @click="picker?.click()">Choose another file</Button>
         </div>
       </div>
       <div v-else class="flex flex-col items-center gap-1.5 text-sm text-muted">
-        <Icon name="image-plus" :size="20" class="text-faint" />
-        <span>Drop a screenshot or another file here, or <button type="button" class="font-medium sk-link" @click="picker?.click()">choose a file</button>.</span>
+        <div class="hidden flex-wrap justify-center gap-2 pb-1 pointer-coarse:flex">
+          <TakePicture @taken="choose" />
+          <Button size="sm" variant="secondary" icon="paperclip" @click="picker?.click()">{{ $t("findings.camera.file") }}</Button>
+        </div>
+        <Icon name="image-plus" :size="20" class="text-faint pointer-coarse:hidden" />
+        <span class="pointer-coarse:hidden">Drop a screenshot or another file here, or <button type="button" class="font-medium sk-link" @click="picker?.click()">choose a file</button>.</span>
         <span class="text-xs text-faint">Pictures and PDFs up to 25 MB. Text files such as .txt, .html, .py and .har, and network captures, up to 10 MB.</span>
       </div>
       <input ref="picker" type="file" :accept="EVIDENCE_ACCEPT" class="hidden" @change="choose(($event.target as HTMLInputElement).files?.[0])" />

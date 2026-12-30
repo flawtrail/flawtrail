@@ -3,9 +3,9 @@ import { Button, Icon, Menu, Spinner, type MenuEntry } from "@flawtrail/ui";
 import type { EvidenceForm, FindingEvidence } from "~/utils/finding-types";
 
 // The finding's evidence: what proves it. Testers paste a screenshot
-// anywhere on the page (outside a text field), drop a file here, or add an
-// HTTP exchange, tool output or plain text. One file waits in the form, where something in it
-// can be blacked out before it is uploaded; several are uploaded at once.
+// anywhere on the page (outside a text field), drop a file here, take a picture
+// with a phone, or add an HTTP exchange, tool output or plain text. One file waits in the
+// form, where something in it can be blacked out before it is uploaded; several are uploaded at once.
 // Retest evidence is shown under its retest.
 
 const props = defineProps<{ findingId: string; evidence: FindingEvidence[]; canEdit: boolean; canSeeInternal: boolean }>();
@@ -97,6 +97,7 @@ async function move(index: number, dir: -1 | 1) {
       <span v-if="items.length" class="text-xs tabular-nums text-faint">{{ items.length }}</span>
       <Spinner v-if="uploading" :size="13" />
       <span class="flex-1" />
+      <TakePicture v-if="canEdit && !adding && !me?.demo" size="xs" variant="ghost" @taken="addFiles([$event])" />
       <Menu v-if="canEdit && !adding" :items="addMenu" placement="bottom-end" width="w-60">
         <Button variant="ghost" size="xs" icon="plus">Add</Button>
       </Menu>
@@ -123,7 +124,11 @@ async function move(index: number, dir: -1 | 1) {
       @click="adding = 'http'"
     >
       <Icon name="paperclip" :size="16" class="shrink-0 text-faint" />
-      <span>{{ me?.demo ? "Add an HTTP exchange, the output of a tool or plain text. Screenshots can't be uploaded in the demo." : "Paste a screenshot anywhere on this page, drop a file here, or add an HTTP exchange or text." }}</span>
+      <span v-if="me?.demo">Add an HTTP exchange, the output of a tool or plain text. Screenshots can't be uploaded in the demo.</span>
+      <template v-else>
+        <span class="pointer-coarse:hidden">Paste a screenshot anywhere on this page, drop a file here, or add an HTTP exchange or text.</span>
+        <span class="hidden pointer-coarse:inline">{{ $t("findings.camera.none") }}</span>
+      </template>
     </button>
     <p v-else-if="!adding" class="py-1 text-sm text-faint">No evidence attached.</p>
   </section>

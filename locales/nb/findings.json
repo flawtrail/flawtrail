@@ -23,6 +23,13 @@
     "text": "Teksten i filen",
     "start": "Dette er starten av filen. Last den ned for å lese resten."
   },
+  "camera": {
+    "take": "Ta et bilde",
+    "again": "Ta et nytt bilde",
+    "file": "Velg en fil",
+    "name": "Bilde {{time}}",
+    "none": "Ta et bilde, eller legg til en fil, en HTTP-utveksling eller tekst."
+  },
   "field": {
     "title": "Tittel",
     "severity": "Alvorlighetsgrad",

@@ -23,6 +23,13 @@
     "text": "Text of the file",
     "start": "This is the start of the file. Download it to read the rest."
   },
+  "camera": {
+    "take": "Take a picture",
+    "again": "Take a new picture",
+    "file": "Choose a file",
+    "name": "Photo {{time}}",
+    "none": "Take a picture, or add a file, an HTTP exchange or text."
+  },
   "field": {
     "title": "Title",
     "severity": "Severity",

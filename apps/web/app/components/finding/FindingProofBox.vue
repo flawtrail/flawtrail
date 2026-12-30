@@ -123,6 +123,7 @@ function remove(p: ProofItem) {
         @paste="onPaste"
       />
       <div class="flex items-center px-2 pb-2">
+        <TakePicture size="xs" variant="ghost" :disabled="disabled" @taken="addFiles([$event])" />
         <Button size="xs" variant="ghost" icon="paperclip" :disabled="disabled" @click="picker?.click()">Choose files</Button>
         <input ref="picker" type="file" multiple :accept="EVIDENCE_ACCEPT" class="hidden" tabindex="-1" aria-hidden="true" @change="choose" />
       </div>

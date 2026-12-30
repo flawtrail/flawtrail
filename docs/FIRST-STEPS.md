@@ -85,7 +85,7 @@ others. If the text comes from another customer, read it for names first.
 
 1. Set the severity, or let the CVSS calculator suggest it.
 2. Say what is wrong, what it leads to, how to repeat it, and how to fix it.
-3. Add evidence: paste a screenshot or an HTTP request, or write what you saw as plain
+3. Add evidence: paste a screenshot or an HTTP request, take a picture with your phone, or write what you saw as plain
    text. *Black out or mark up* removes a password from a picture for good, and crops it.
 
 A request or response is changed where it stands: click in the text and type. One that

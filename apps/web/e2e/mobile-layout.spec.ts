@@ -91,3 +91,29 @@ test("system findings and deadline details are readable inside the page", async 
   await expect(summary.locator("details").nth(1).getByText("Median days")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+test("a phone's camera takes a picture as evidence, for a door that was open", async ({ page, playwright, baseURL }) => {
+  const api = await apiAs(playwright, baseURL!, "admin");
+  const base = `/engagements/${(await engagementIds(api))["PT-26-016"]}/findings`;
+  const made = await api.post(`/api${base}`, { data: { title: `The door to the server room is open ${Date.now()}`, severity: "medium" } });
+  const { id } = (await made.json()) as { id: string };
+  try {
+    await page.goto(`${base}/${id}`);
+    const region = page.getByRole("region", { name: "Evidence" });
+    // One press away on the finding, without the form first.
+    const picker = page.waitForEvent("filechooser");
+    await region.getByRole("button", { name: "Take a picture", exact: true }).tap();
+    const camera = await picker;
+    expect(await camera.element().getAttribute("capture")).toBe("environment");
+    expect(await camera.element().getAttribute("accept")).toBe("image/*");
+    // A phone calls every picture image.jpg.
+    await camera.setFiles({ name: "image.jpg", mimeType: "image/jpeg", buffer: Buffer.from(await page.screenshot({ type: "jpeg" })) });
+    await expect(region.getByRole("textbox", { name: "Caption" }).first()).toHaveValue(/^Photo \d\d\.\d\d\.\d\d$/);
+    await expectNoHorizontalOverflow(page);
+    await region.getByRole("button", { name: "Add evidence" }).tap();
+    await expect(region.getByRole("img")).toBeVisible();
+  } finally {
+    await api.delete(`/api/findings/${id}`);
+    await api.dispose();
+  }
+});
