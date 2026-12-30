@@ -179,7 +179,11 @@ export function places(): Places {
 /** How full the disk with the uploads is. Null when they are in a bucket, or when nobody can tell. */
 export async function disk(): Promise<{ free: number; total: number } | null> {
   if (s3Settings(process.env)) return null;
-  const at = await statfs(uploadsRoot()).catch(() => null);
+  const missing = (e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? undefined : null);
+  let dir = uploadsRoot();
+  let at = await statfs(dir).catch(missing);
+  // The folder is made with the first upload. Until then it is the disk of the folder it will be in.
+  while (at === undefined && dirname(dir) !== dir) at = await statfs((dir = dirname(dir))).catch(missing);
   return at && at.blocks > 0 ? { free: at.bavail * at.bsize, total: at.blocks * at.bsize } : null;
 }
 

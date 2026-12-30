@@ -1,4 +1,8 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Permission } from "@flawtrail/core";
 import { closeDb } from "@flawtrail/db";
 import { addImage, addInventoryDefaults, byHand, takeIn } from "@flawtrail/db/inventory";
@@ -19,6 +23,12 @@ vi.stubGlobal("requirePermission", async (e: Asking, p: Permission) => {
 const PNG = Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001", "hex");
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)("storage", () => {
+  let made: string;
+  beforeAll(async () => {
+    made = await mkdtemp(join(tmpdir(), "storage-"));
+    // As in a new installation: the first upload makes the folder.
+    process.env.UPLOADS_DIR = join(made, "data", "uploads");
+  });
   beforeEach(async () => {
     await emptied();
     await addInventoryDefaults(db);
@@ -27,12 +37,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("storage", () => {
     await db.User.create({ id: "ada", email: "ada@fjord.example", name: "Ada", roleId: "admin" });
     await db.User.create({ id: "rita", email: "rita@fjord.example", name: "Rita", roleId: "reader" });
   });
-  afterAll(() => closeDb());
+  afterAll(async () => {
+    await closeDb();
+    await rm(made, { recursive: true, force: true });
+  });
 
   it("is for whoever manages the settings, and a demo keeps quiet about its server", async () => {
     await expect(ask("storage.get", { as: "rita" })).rejects.toMatchObject({ statusCode: 403 });
     const use = await ask("storage.get", { as: "ada" });
     expect(use.parts.map((p: { key: string }) => p.key)).toContain("inventory");
+    expect(existsSync(join(made, "data"))).toBe(false);
     expect(use.disk).toMatchObject({ total: expect.any(Number), free: expect.any(Number) });
     vi.stubEnv("DEMO", "true");
     try {
