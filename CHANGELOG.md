@@ -4,12 +4,15 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
-## Unreleased
+## 0.1.3
 
 - On a phone or a tablet, **Take a picture** opens the camera where you add evidence: for a door that was open, a label on a
   switch, or a note on a screen. The place and time that the camera writes into a photo don't get into the PDF or the Word file.
 - More fits on a phone. You change a finding's severity where you read it, and **Details** takes you to the rest. Targets in the
-  scope are text until you press one, and the triage list, the list of engagements and the top of a finding take less room.
+  scope are text until you press one, the search shows whole titles, and the triage list, the list of engagements and the top of
+  a finding take less room.
+- A message on a phone stands above the panel that opens from below, so it no longer covers what you just did.
+- The spelling check knows the names of the customer, the systems and the people of an engagement.
 - The colour picker keeps its size while you drag, also when it warns about the contrast.
 - When you make a report theme, **Inspect** says where something on a page comes from. Press a chart, a table or a heading in the
   preview, and you see its line in the theme, its size on paper, the CSS and the data it got, and why it is on that page: what
