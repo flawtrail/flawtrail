@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { asIs, count, db, json, sql, there } from "@flawtrail/db";
 import {
-  addInventoryDefaults, allPolicies, changeField, deleteField, deleteInventoryOf, fieldImpact, fieldUse, inventoryPolicy, orderFields, policyImpact, queueInventoryTidy, readFieldInput, savePolicy, setState, sourceFor, takeIn, tidyInventory,
+  addInventoryDefaults, allPolicies, changeField, deleteField, deleteInventoryOf, thinInventoryOf, fieldImpact, fieldUse, inventoryPolicy, orderFields, policyImpact, queueInventoryTidy, readFieldInput, savePolicy, setState, sourceFor, takeIn, tidyInventory,
   asField, byHand, type Delivery, type Source,
 } from "@flawtrail/db/inventory";
 import { partOf, type AssetFieldInput, type AssetReport, type PolicyPart, type SourceKind, type SourceRules } from "@flawtrail/core/inventory";
@@ -372,5 +372,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the inventory's settings", () =
     expect(await part(null, "findings")).toMatchObject({ mode: "off", customers: [] });
     expect(await part(null, "engagements")).toMatchObject({ mode: "review", customers: [orbit] });
     expect([...(await allPolicies(db)).keys()]).toEqual([orbit]);
+  });
+
+  it("deletes a great many assets a part at a time, and leaves the last part to go with the customer", async () => {
+    const left = (customerId: string) => count(db.InventoryAsset.where({ customerId }));
+    await give(Array.from({ length: 11 }, (_, i) => ({ type: "ip" as const, value: `10.42.16.${i + 1}`, services: [{ port: 443 }] })));
+    await give([{ type: "ip", value: "10.42.16.1" }], { customerId: orbit });
+    const all = await left(aster);
+    // Few enough: nothing goes before the customer does.
+    expect(await thinInventoryOf(db, aster, 10_000, all)).toEqual({ gone: 0, left: all, more: false });
+    // No time: it says how many there still are.
+    expect(await thinInventoryOf(db, aster, 0, 4)).toEqual({ gone: 0, left: all, more: true });
+    const r = await thinInventoryOf(db, aster, 10_000, 4);
+    expect(r).toEqual({ gone: all - r.left, left: await left(aster), more: false });
+    expect(r.left).toBeLessThanOrEqual(4);
+    expect(r.left).toBeGreaterThan(0);
+    expect(await db.transaction((tx) => deleteInventoryOf(tx, aster))).toBe(r.left);
+    expect([await left(aster), await left(orbit)]).toEqual([0, 1]);
   });
 });

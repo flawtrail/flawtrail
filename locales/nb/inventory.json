@@ -1253,6 +1253,7 @@
     "movedTo": "«{{name}}» er nå nummer {{place}} av {{of}}",
     "asnName": "ASN-navn",
     "customer": {
+      "deleting": "{{done}} av {{total}} eiendeler er slettet. Avbryter du, blir resten værende.",
       "deletes_one": "Eiendelsoversikten slettes også: {{count}} eiendel, med historikk, notater og skjermbilder. Det kan ikke angres.",
       "deletes_other": "Eiendelsoversikten slettes også: {{count}} eiendeler, med historikk, notater og skjermbilder. Det kan ikke angres."
     },

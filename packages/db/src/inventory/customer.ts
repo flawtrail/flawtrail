@@ -1,7 +1,30 @@
 import type { Db } from "../client";
+import { count } from "../query";
 import { sql } from "../sql";
 import { lockInventory } from "./edit";
 import { followSettings } from "./settings";
+
+/** So many assets go in one step. Each has a good deal hanging on it, and others wait for the inventory meanwhile. */
+export const DELETE_AT_ONCE = 5000;
+
+/**
+ * Deletes assets of a customer who has a great many, a step at a time, until so few are left that they can go together
+ * with the customer, or until the time is up. Then somebody asks again.
+ */
+export async function thinInventoryOf(db: Db, customerId: string, ms: number, atOnce = DELETE_AT_ONCE): Promise<{ gone: number; left: number; more: boolean }> {
+  const until = Date.now() + ms;
+  for (let gone = 0; ; ) {
+    const left = await count(db.InventoryAsset.where({ customerId }));
+    if (left <= atOnce || Date.now() >= until) return { gone, left, more: left > atOnce };
+    gone += await db.transaction(
+      async (tx) => {
+        await lockInventory(tx, customerId);
+        return tx.run(sql`DELETE FROM "InventoryAsset" WHERE id IN (SELECT id FROM "InventoryAsset" WHERE "customerId" = ${customerId} ORDER BY id LIMIT ${atOnce})`);
+      },
+      { timeout: 60_000 },
+    );
+  }
+}
 
 /**
  * The whole inventory of a customer, for when the customer is deleted: its networks and assets with everything on them,

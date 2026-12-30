@@ -198,6 +198,7 @@
     "archived_asset": "arkiverte eiendelen {{what}}",
     "restored_asset": "tok tilbake eiendelen {{what}}",
     "deleted_asset": "slettet eiendelen {{what}}",
+    "deleted_assets": "slettet eiendeler for {{what}}",
     "tagged_assets": "endret taggene på {{what}}",
     "merged_assets": "slo sammen eiendelen {{what}}",
     "separated_assets": "skilte ut eiendelen {{what}}",

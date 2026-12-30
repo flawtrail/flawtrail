@@ -218,6 +218,7 @@ export const ACTIVITY = {
   archived_asset: { label: "archived asset", icon: "archive", group: "inventory" },
   restored_asset: { label: "restored asset", icon: "archive-restore", group: "inventory" },
   deleted_asset: { label: "deleted asset", icon: "trash-2", group: "inventory" },
+  deleted_assets: { label: "deleted assets of", icon: "trash-2", group: "inventory" },
   tagged_assets: { label: "changed the tags of", icon: "tags", group: "inventory" },
   merged_assets: { label: "merged asset", icon: "git-merge", group: "inventory" },
   separated_assets: { label: "separated asset", icon: "split", group: "inventory" },

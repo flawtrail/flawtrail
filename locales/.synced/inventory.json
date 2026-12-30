@@ -1253,6 +1253,7 @@
     "movedTo": "“{{name}}” is now number {{place}} of {{of}}",
     "asnName": "ASN name",
     "customer": {
+      "deleting": "{{done}} of {{total}} assets are deleted. If you cancel, the rest stay.",
       "deletes_one": "Its asset inventory is deleted too: {{count}} asset, with history, notes and screenshots. This can't be undone.",
       "deletes_other": "Its asset inventory is deleted too: {{count}} assets, with history, notes and screenshots. This can't be undone."
     },

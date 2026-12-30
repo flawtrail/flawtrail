@@ -198,6 +198,7 @@
     "archived_asset": "archived asset {{what}}",
     "restored_asset": "restored asset {{what}}",
     "deleted_asset": "deleted asset {{what}}",
+    "deleted_assets": "deleted assets of {{what}}",
     "tagged_assets": "changed the tags of {{what}}",
     "merged_assets": "merged asset {{what}}",
     "separated_assets": "separated asset {{what}}",

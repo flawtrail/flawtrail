@@ -39,7 +39,7 @@ const heading = useId();
 
     <LoadingText v-if="file.doing === 'send'" class="border-t border-line px-4 py-3">{{ $t("inventory.import.sending") }}</LoadingText>
     <div v-else-if="file.doing" class="border-t border-line px-4 py-3">
-      <LoadingText>{{ $t(file.doing === "import" ? "inventory.import.importing" : "inventory.import.looking") }}<span v-if="state?.total" class="tabular-nums">{{ $t("inventory.import.far", { done: formatNumber(state.done), total: formatNumber(state.total) }) }}</span></LoadingText>
+      <LoadingText><span class="tabular-nums">{{ $t(file.doing === "import" ? "inventory.import.importing" : "inventory.import.looking") }}<template v-if="state?.total">{{ $t("inventory.import.far", { done: formatNumber(state.done), total: formatNumber(state.total) }) }}</template></span></LoadingText>
       <div v-if="state?.total" class="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken" role="progressbar" :aria-valuenow="share" aria-valuemin="0" aria-valuemax="100" :aria-label="file.name"><div class="h-full rounded-full bg-accent transition-[width]" :style="{ width: `${share}%` }" /></div>
       <p v-if="file.doing === 'import' && state?.job" class="mt-2 text-xs text-muted">{{ $t("inventory.import.leave") }}</p>
     </div>
