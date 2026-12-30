@@ -66,7 +66,13 @@
     "connectionNoThemes": "This connection can't make or edit report themes. Ask the user to connect you again and turn on Make and edit report themes.",
     "giverMayNotDesign": "Whoever gave you access to report themes can't manage them any more, so you can't either. Ask somebody who can.",
     "youMayNotDesign": "You can't manage report themes yourself, so you can't let an app or an API key do it.",
-    "notForConsultancies": "This agent belongs to somebody from a consultancy, so it can't edit report themes. Choose another owner."
+    "notForConsultancies": "This agent belongs to somebody from a consultancy, so it can't edit report themes. Choose another owner.",
+    "noInventory": "This API key can't add to the asset inventory. Create one with the permission Add to the asset inventory in Settings.",
+    "noInventoryRead": "This API key can't read the asset inventory. Create one with the permission Read the asset inventory in Settings.",
+    "connectionNoInventory": "This connection can't open the asset inventory. Ask the user to connect you again and choose the asset inventory.",
+    "giverMayNotInventory": "Whoever gave you access to the asset inventory can't do that there any more, so you can't either. Ask somebody who can.",
+    "youMayNotInventory": "You can't do this in the asset inventory yourself, so you can't let an app or an API key do it.",
+    "chooseInventory": "Choose whose asset inventory the API key opens."
   },
   "secondStep": {
     "onAlready": "Two-factor authentication is already on.",

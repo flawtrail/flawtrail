@@ -111,7 +111,9 @@
       "imports": "import scans",
       "engagements": "create engagements",
       "report": "edit the report",
-      "themes": "make and edit report themes"
+      "themes": "make and edit report themes",
+      "inventory": "add to the asset inventory",
+      "inventory_read": "read the asset inventory"
     },
     "worksIn": "The key works in {{where}}.",
     "worksInAll": "The key works in every engagement {{name}} can write in.",
@@ -171,7 +173,11 @@
     "themesHelp": "All of your organisation's report themes, whatever engagements you select. What it changes is a draft until a person publishes it. Off unless you turn it on.",
     "youMayNotDesign": "You can't manage report themes yourself.",
     "notForConsultancies": "{{name}} works for a consultancy, so their agents can't edit your report themes.",
-    "worksOnThemes": "The key works on report themes, and in no engagement."
+    "worksOnThemes": "The key works on report themes, and in no engagement.",
+    "inventory": "Add to the asset inventory",
+    "inventoryHelp": "Networks, hosts, domains, services and screenshots, for the customers you choose. It can't read what is there. Off unless you turn it on.",
+    "inventory_read": "Read the asset inventory",
+    "inventory_readHelp": "Everything you can see there, for the customers you choose. Off unless you turn it on."
   },
   "agents": {
     "about": "Let AI agents, scanners and scripts work in Flawtrail. What an agent submits waits in triage until a person accepts it.",

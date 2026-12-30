@@ -37,6 +37,9 @@ export const groupScope = (user: SessionUser) => rules.groupScope(user);
 export const ownerRoleOn = (user: SessionUser, systemId: string) => rules.ownerRoleOn(db, user.id, systemId);
 export const { aiMayRead, needsNoTeam, isClosedEngagement, letIn, wall, staffFor, peopleFor, groupsFor, groupsWith, membersFor, isContact, contactsAt, lookedAfterBy, givenTo } = rules;
 export const systemScope = (user: SessionUser) => rules.systemScope(user);
+export const inventoryScope = (user: SessionUser) => rules.inventoryScope(user);
+export const inventoryCustomers = (user: SessionUser) => rules.inventoryCustomers(user);
+export const inInventory = (user: SessionUser, customerId: string | null) => rules.inInventory(user, customerId);
 export const inboxScope = (user: SessionUser) => rules.inboxScope(user);
 
 /** Why nobody can change it now, or null when that has nothing to do with locking it away. */

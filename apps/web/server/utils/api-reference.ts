@@ -618,6 +618,8 @@ export const TOKEN_NEEDS: Record<ApiEndpoint["needs"], string> = {
   imports: "Needs the permission Import scans.",
   engagements: "Needs the permission Create engagements.",
   themes: "Needs the permission Make and edit report themes.",
+  inventory: "Needs the permission Add to the asset inventory.",
+  inventory_read: "Needs the permission Read the asset inventory.",
 };
 
 export const API_ERRORS: { status: number; meaning: string }[] = [
@@ -636,6 +638,7 @@ export const API_SCOPES = {
   submit: "Submit findings, evidence, notes, log entries and scans. Findings go to triage. Can also create engagements, if the user can create them and gives access to all engagements.",
   report: "Change findings that others wrote, until they go to review. The user turns this on when they connect the app.",
   themes: "Make and edit the organisation's report themes, as drafts that a person publishes. The user turns this on when they connect the app, if they can manage themes.",
+  inventory: "Read the asset inventory of the customers the user chooses, or add to it. The user turns this on when they connect the app.",
   direct: "Write as the user, if they allow it: findings become their own drafts, and evidence can be added to findings they can edit.",
 };
 

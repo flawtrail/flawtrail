@@ -71,7 +71,7 @@ const works = (c: Connection, { everybody }: ConnectionRules): boolean =>
   !c.endedAt && (!c.expiresAt || c.expiresAt > new Date()) && c.agent.isActive && c.user.isActive && c.user.kind === "human" && may(accountOf(c.user), everybody);
 
 /** What it may do besides reading. Only one that was let in to everything makes engagements. */
-const rightsOf = (c: Connection): TokenRight[] => (c.scope === "write" ? ["findings", ...(c.report ? ["report" as const] : []), "log", "imports", ...(c.everywhere ? ["engagements" as const] : []), ...(c.themes ? ["themes" as const] : [])] : []);
+const rightsOf = (c: Connection): TokenRight[] => (c.scope === "write" ? ["findings", ...(c.report ? ["report" as const] : []), "log", "imports", ...(c.everywhere ? ["engagements" as const] : []), ...(c.themes ? ["themes" as const] : []), ...(c.inventory === "write" ? ["inventory" as const] : []), ...(c.inventory ? ["inventory_read" as const] : [])] : c.inventory ? ["inventory_read"] : []);
 
 /** The agent it acts as, held to what the person can do. */
 function callerOf(c: Connection, { aiBlockedLabels }: ConnectionRules): SessionUser {
@@ -79,14 +79,14 @@ function callerOf(c: Connection, { aiBlockedLabels }: ConnectionRules): SessionU
   const agent = accountOf(c.agent);
   // Whoever may no longer write findings has no name to write them in.
   const direct = c.direct && c.resource === "v1" && c.scope === "write" && can(person, "findings.write");
-  return {
+  return inInventories(c.inventoryOf, {
     ...agent,
     permissions: agent.permissions.filter((p) => p !== "imports.run" || can(person, "imports.run")),
     tokenId: c.id,
     rights: rightsOf(c),
     givenBy: person,
     actsFor: { ...person, via: "app", app: c.clientName, everywhere: c.everywhere, engagementIds: c.engagementIds, direct, endsAt: c.expiresAt, aiBlockedLabels: direct ? null : aiBlockedLabels },
-  };
+  });
 }
 
 /** Whose name it writes in, when they chose "Write in my name": theirs, as they are now. What it does is recorded with the app beside it. Null: its own, as an agent. */

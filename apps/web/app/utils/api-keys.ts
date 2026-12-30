@@ -22,7 +22,7 @@ export interface KeyEngagement {
 }
 
 /** The most that most keys need. Creating engagements, changing what others wrote and report themes are for somebody to turn on. */
-const RARE: readonly TokenRight[] = ["engagements", "report", "themes"];
+const RARE: readonly TokenRight[] = ["engagements", "report", "themes", "inventory", "inventory_read"];
 export const usualRights = (may: readonly TokenRight[] = TOKEN_RIGHTS): TokenRight[] => may.filter((r) => !RARE.includes(r));
 
 /** Whether a key is of use when no engagement is selected: it makes them, or works on report themes. */

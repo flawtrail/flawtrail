@@ -111,7 +111,9 @@
       "imports": "importere skanninger",
       "engagements": "opprette oppdrag",
       "report": "redigere rapporten",
-      "themes": "opprette og redigere rapporttemaer"
+      "themes": "opprette og redigere rapporttemaer",
+      "inventory": "legge til i eiendelsoversikten",
+      "inventory_read": "lese eiendelsoversikten"
     },
     "worksIn": "Nøkkelen virker i {{where}}.",
     "worksInAll": "Nøkkelen virker i alle oppdrag {{name}} kan skrive i.",
@@ -171,7 +173,11 @@
     "themesHelp": "Alle rapporttemaene i organisasjonen, uansett hvilke oppdrag du velger. Det den endrer, er et utkast til et menneske publiserer det. Av hvis du ikke slår det på.",
     "youMayNotDesign": "Du kan ikke administrere rapporttemaer selv.",
     "notForConsultancies": "{{name}} jobber i et konsulentselskap, så agentene deres kan ikke redigere rapporttemaene deres.",
-    "worksOnThemes": "Nøkkelen virker på rapporttemaer, og ikke i noe oppdrag."
+    "worksOnThemes": "Nøkkelen virker på rapporttemaer, og ikke i noe oppdrag.",
+    "inventory": "Legge til i eiendelsoversikten",
+    "inventoryHelp": "Nettverk, verter, domener, tjenester og skjermbilder, for kundene du velger. Den kan ikke lese det som er der. Av til du slår den på.",
+    "inventory_read": "Lese eiendelsoversikten",
+    "inventory_readHelp": "Alt du kan se der, for kundene du velger. Av til du slår den på."
   },
   "agents": {
     "about": "La AI-agenter, skannere og skript arbeide i Flawtrail. Det en agent sender inn, venter i triage til et menneske godtar det.",

@@ -1,0 +1,168 @@
+import { ASSET_STATES, ENVIRONMENT_FIELD, EXPOSURES, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, domainKey, isAssetType, parseIp, parseNetwork, type AssetType } from "@flawtrail/core/inventory";
+import { and, contains, everything, hasAll, holds, isEmpty, nothing, or, startsWith, type Row, type Where } from "@flawtrail/db";
+import { byHand, type By } from "@flawtrail/db/inventory";
+import type { H3Event } from "h3";
+import { z } from "zod";
+import type { SessionUser } from "./auth";
+
+// The asset inventory for a request: who may do what, and which assets a page asks for. Who sees which assets is decided
+// in packages/db/src/access.ts, and what goes in is worked out in packages/db/src/inventory.
+
+export const seesInventory = (user: SessionUser): boolean => !!user.inventory || can(user, "inventory.view") || can(user, "inventory.view_all");
+/** What this person can do there. Everything is checked again where it is done. */
+export const inventoryMay = (user: SessionUser) => ({
+  edit: can(user, "inventory.edit") && !user.outside,
+  review: can(user, "inventory.review") && !user.outside,
+  originals: can(user, "inventory.originals") && !user.outside,
+  manage: can(user, "inventory.manage") && !user.outside && !user.customers,
+  /** Notes, sources and what a source sent are for those who work here. */
+  inside: !user.outside,
+});
+export type InventoryMay = ReturnType<typeof inventoryMay>;
+
+export async function requireInventory(event: H3Event, need?: keyof InventoryMay): Promise<SessionUser> {
+  const user = await requireUser(event);
+  if (!seesInventory(user) && !(need === "manage" && inventoryMay(user).manage)) throw sayError(403, "role");
+  if (need && !inventoryMay(user)[need]) throw sayError(403, "role");
+  return user;
+}
+
+/** An asset they can see, or 404. One that was merged leads to the one it became. */
+export async function requireAsset(event: H3Event, id: string, need?: keyof InventoryMay): Promise<{ user: SessionUser; asset: Row<"InventoryAsset"> }> {
+  const user = await requireInventory(event, need);
+  const asset = await db.InventoryAsset.where({ id }).where(inventoryScope(user)).first();
+  if (!asset) notFound("That asset");
+  return { user, asset };
+}
+
+/** Whose inventory: the id of a customer, or "own". 404 when they aren't let in to it. */
+export async function requireInventoryOf(user: SessionUser, customer: string): Promise<string | null> {
+  const customerId = customer === OWN_INVENTORY ? null : customer;
+  if (!inInventory(user, customerId)) notFound("That inventory");
+  if (customerId && !(await db.Customer.where({ id: customerId }).where(inventoryCustomers(user)).select("id").first())) notFound("That customer");
+  return customerId;
+}
+
+/** In whose name something is done by hand. */
+export const byPerson = async (user: SessionUser): Promise<By> => ({ byId: user.id, sourceId: (await byHand(db)).id });
+
+// ── What a list shows ──
+
+/** The tabs of the list, and what is in them. */
+export const LIST_KINDS = { hosts: ["ip", "host", "device"], networks: ["network"], domains: ["domain"], applications: ["application"] } as const satisfies Record<string, AssetType[]>;
+export type ListKind = keyof typeof LIST_KINDS;
+export const SORTS = ["seen", "first", "address", "hostname", "exposure", "owner", "environment", "provider"] as const;
+
+const list = (max: number) =>
+  z
+    .string()
+    .max(max * 80)
+    .transform((s) => [...new Set(s.split(",").map((x) => x.trim()).filter(Boolean))].slice(0, max));
+/** The filters of the list. The same ones are in the page's address, in a saved view and in what changes many at once. */
+export const filterSchema = z.object({
+  kind: z.enum(Object.keys(LIST_KINDS) as [ListKind, ...ListKind[]]).optional(),
+  type: list(8).optional(),
+  /** A network of its own, by id, and a range in it. */
+  space: z.string().max(64).optional(),
+  net: z.string().max(60).optional(),
+  /** Public addresses: who hosts them and where. "none": nobody knows. */
+  provider: z.string().max(80).optional(),
+  region: z.string().max(80).optional(),
+  /** Domains: under which one. */
+  registered: z.string().max(253).optional(),
+  exposure: list(4).optional(),
+  /** user:<id>, group:<id>, name:<text> or none. */
+  owner: list(20).optional(),
+  tag: list(20).optional(),
+  environment: list(20).optional(),
+  system: z.string().max(64).optional(),
+  /** field:<key>=<value>, as JSON: { key: value } */
+  fields: z.string().max(2000).optional(),
+  state: z.enum([...ASSET_STATES, "any"]).optional(),
+  /** Not seen for so many days, and changed in the last so many. */
+  stale: z.coerce.number().int().min(1).max(3650).optional(),
+  changed: z.coerce.number().int().min(1).max(3650).optional(),
+  /** Has an open port: 443, or 443/udp. */
+  port: z.string().regex(/^\d{1,5}(?:\/(?:tcp|udp|sctp))?$/).optional(),
+  q: z.string().trim().max(200).optional(),
+});
+export type Filters = z.output<typeof filterSchema>;
+export const listSchema = filterSchema.extend({
+  customer: z.string().min(1).max(64),
+  sort: z.enum(SORTS).default("seen"),
+  dir: z.enum(["asc", "desc"]).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  per: z.coerce.number().int().min(10).max(200).default(50),
+});
+
+/** Owner on a list is whoever answers for it, or the team that does. */
+export const OWNERS = [OWNER_FIELD, TEAM_FIELD];
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
+
+/** Assets of one inventory that fit these filters. Together with inventoryScope, never without. */
+export function assetsWhere(customerId: string | null, f: Filters): Where<"InventoryAsset"> {
+  const rules: Where<"InventoryAsset">[] = [(a) => and(a.customerId.eq(customerId), a.mergedIntoId.isNull())];
+  const types: AssetType[] = f.type?.filter(isAssetType) ?? (f.kind ? [...LIST_KINDS[f.kind]] : []);
+  if (types.length) rules.push((a) => a.type.in(types));
+  if (f.state !== "any") rules.push((a) => a.state.eq(f.state ?? "active"));
+  if (f.space) rules.push((a) => a.spaceId.eq(f.space!));
+  if (f.net) {
+    const n = parseNetwork(f.net);
+    rules.push(n ? within(n) : nothing);
+  }
+  if (f.provider) rules.push((a) => a.provider.eq(f.provider === "none" ? "" : f.provider!));
+  if (f.region !== undefined) rules.push((a) => a.region.eq(f.region === "none" ? "" : f.region!));
+  if (f.registered) rules.push((a) => a.registered.eq(domainKey(f.registered!) ?? ""));
+  const exposure = f.exposure?.filter((e) => (EXPOSURES as readonly string[]).includes(e));
+  if (exposure?.length) rules.push((a) => a.exposure.in(exposure));
+  if (f.owner?.length) {
+    const of = (kind: string) => f.owner!.filter((o) => o.startsWith(`${kind}:`)).map((o) => o.slice(kind.length + 1));
+    const [users, groups, names] = [of("user"), of("group"), of("name")];
+    rules.push((a) =>
+      or(
+        users.length || groups.length || names.length ? a.contacts.some((c) => and(c.field.in(OWNERS), or(c.userId.in(users), c.groupId.in(groups), c.name.in(names)))) : nothing(),
+        f.owner!.includes("none") ? a.contacts.none((c) => c.field.in(OWNERS)) : nothing(),
+      ),
+    );
+  }
+  for (const tag of f.tag ?? []) rules.push((a) => (tag === "none" ? and(isEmpty(a.tags), isEmpty(a.inheritedTags)) : or(hasAll(a.tags, [tag]), hasAll(a.inheritedTags, [tag]))));
+  if (f.environment?.length) rules.push((a) => a.environment.in(f.environment!.map((e) => (e === "none" ? "" : e))));
+  if (f.system) rules.push((a) => (f.system === "none" ? a.systemId.isNull() : a.systemId.eq(f.system!)));
+  for (const [key, value] of Object.entries(fieldsIn(f.fields))) {
+    // One of several choices, or the only one.
+    rules.push((a) => or(holds(a.fields, { [key]: value }), typeof value === "string" ? holds(a.fields, { [key]: [value] }) : nothing()));
+  }
+  if (f.stale) rules.push((a) => a.lastSeenAt.lt(daysAgo(f.stale!)));
+  if (f.changed) rules.push((a) => a.changes.some((c) => and(c.at.gte(daysAgo(f.changed!)), c.kind.neq("created"))));
+  if (f.port) {
+    const [port, transport] = f.port.split("/");
+    rules.push((a) => a.services.some((s) => and(s.port.eq(Number(port)), s.state.eq("open"), transport ? s.transport.eq(transport) : everything())));
+  }
+  if (f.q) rules.push(searched(f.q));
+  return (a) => and(...rules.map((r) => r(a)));
+}
+export const within = (n: { first: string; last: string }): Where<"InventoryAsset"> => (a) => and(a.ipKey.gte(n.first), a.ipLast.lte(n.last));
+function fieldsIn(raw: string | undefined): Record<string, unknown> {
+  try {
+    const v: unknown = raw && JSON.parse(raw);
+    return v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^[a-z][a-z0-9_]{0,40}$/.test(k) && ["string", "number", "boolean"].includes(typeof x)).slice(0, 10)) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** An address, a network, the beginning of an address, or a part of a name. */
+export function searched(q: string): Where<"InventoryAsset"> {
+  const ip = parseIp(q);
+  if (ip) return (a) => or(a.key.eq(ip.text), and(a.type.eq("network"), a.ipKey.lte(ip.key), a.ipLast.gte(ip.key)));
+  const net = q.includes("/") ? parseNetwork(q) : null;
+  if (net) return within(net);
+  if (/^[\d.]+$/.test(q) || /^[\da-f]*:[\da-f:]*$/i.test(q)) return (a) => startsWith(a.key, q.toLowerCase());
+  return (a) => or(contains(a.names, q), contains(a.name, q), contains(a.hostname, q), contains(a.key, q));
+}
+
+/** The views that are always there. Their names are in locales. */
+export const USUAL_VIEWS: Record<string, Record<string, string>> = { exposed: { kind: "hosts", exposure: "exposed" }, unassigned: { kind: "hosts", owner: "none" }, changed: { kind: "hosts", changed: "7" } };
+
+/** What the lists and forms call the built-in ones: environment has a column of its own on the asset. */
+export const COLUMN_OF: Record<string, "environment"> = { [ENVIRONMENT_FIELD]: "environment" };

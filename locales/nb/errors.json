@@ -66,7 +66,13 @@
     "connectionNoThemes": "Tilkoblingen kan ikke opprette eller redigere rapporttemaer. Be brukeren om å koble deg til på nytt og slå på Opprette og redigere rapporttemaer.",
     "giverMayNotDesign": "Den som ga deg tilgang til rapporttemaene, kan ikke administrere dem lenger, så da kan ikke du heller. Spør noen som kan.",
     "youMayNotDesign": "Du kan ikke administrere rapporttemaer selv, så du kan ikke la en app eller en API-nøkkel gjøre det.",
-    "notForConsultancies": "Denne agenten tilhører noen i et konsulentselskap, så den kan ikke redigere rapporttemaer. Velg en annen eier."
+    "notForConsultancies": "Denne agenten tilhører noen i et konsulentselskap, så den kan ikke redigere rapporttemaer. Velg en annen eier.",
+    "noInventory": "API-nøkkelen kan ikke legge til i eiendelsoversikten. Opprett en med tillatelsen Legge til i eiendelsoversikten i Innstillinger.",
+    "noInventoryRead": "API-nøkkelen kan ikke lese eiendelsoversikten. Opprett en med tillatelsen Lese eiendelsoversikten i Innstillinger.",
+    "connectionNoInventory": "Tilkoblingen kan ikke åpne eiendelsoversikten. Be brukeren om å koble deg til på nytt og velge eiendelsoversikten.",
+    "giverMayNotInventory": "Den som ga deg tilgang til eiendelsoversikten, kan ikke gjøre dette der lenger, så da kan ikke du heller. Spør noen som kan.",
+    "youMayNotInventory": "Du kan ikke gjøre dette i eiendelsoversikten selv, så du kan ikke la en app eller en API-nøkkel gjøre det.",
+    "chooseInventory": "Velg hvilken eiendelsoversikt API-nøkkelen åpner."
   },
   "secondStep": {
     "onAlready": "Totrinnsinnlogging er allerede på.",
