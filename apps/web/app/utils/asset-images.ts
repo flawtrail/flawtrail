@@ -46,9 +46,6 @@ export async function sendImage(assetId: string, file: File, about: Record<strin
   return $fetch<{ id: string; already: boolean }>(`/api/inventory/assets/${assetId}/images`, { method: "POST", body: form });
 }
 
-/** What a file is about, from its name: customer-portal_sign-in.png. */
-export const captionFrom = (fileName: string): string => fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 120);
-
 /**
  * Blacks something out in a picture that is there already. Everybody sees the new copy from then on. Whoever may see
  * originals starts from the original again; for the others what is hidden stays hidden.

@@ -16,8 +16,11 @@ const items = computed(() => [...(data.value?.items ?? []), ...older.value]);
 const busy = ref(false);
 async function more() {
   busy.value = true;
+  const first = data.value;
   try {
     const page = await api<Page>(url, { query: { ...query.value, before: next.value }, errorTitle: $t("inventory.list.failed") });
+    // Somebody chose something else meanwhile.
+    if (data.value !== first) return;
     older.value.push(...page.items);
     next.value = page.next;
   } catch {
