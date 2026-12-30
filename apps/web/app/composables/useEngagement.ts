@@ -101,3 +101,8 @@ export function useEngagement() {
   const engagement = computed(() => ctx.engagement.value!);
   return { engagement, refresh: ctx.refresh };
 }
+
+/** Who and what its texts are about: the customer, the company that tests, the team, the systems and their owners. */
+export function engagementNames(e: EngagementDetail): string[] {
+  return [e.customer, e.vendor, ...e.team, ...e.systems, ...e.systems.flatMap((s) => s.owners)].flatMap((x) => (x?.name ? [x.name] : []));
+}

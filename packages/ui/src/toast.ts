@@ -4,12 +4,21 @@ import { createToaster } from "@ark-ui/vue/toast";
 const EDGE = "1rem";
 export const toaster = createToaster({ placement: "bottom-end", overlap: true, gap: 10, max: 4, offsets: { top: EDGE, left: EDGE, right: EDGE, bottom: `var(--sk-toast-bottom, ${EDGE})` } });
 
-/** Messages are above a bar with the button that saves ([data-save-bar]) when it is where they would be, or above the buttons of the dialog in front. For when the bar comes or goes. */
+/** What a message needs above a sheet to be read there. */
+const ROOM = 160;
+
+/**
+ * Messages are above a bar with the button that saves ([data-save-bar]) when it is where they would be, above the buttons of the
+ * dialog in front, or above a sheet from below ([data-bottom-sheet]) that leaves room for them. For when one of these comes or goes.
+ */
 export function clearSaveBar() {
   if (typeof document === "undefined") return;
-  const bar = [...document.querySelectorAll("[data-save-bar]")].at(-1)?.getBoundingClientRect();
-  const fromBottom = bar ? innerHeight - bar.top : 0;
-  if (bar && fromBottom > 0 && innerHeight - bar.bottom < 120) document.documentElement.style.setProperty("--sk-toast-bottom", `${Math.round(fromBottom) + 8}px`);
+  const front = [...document.querySelectorAll<HTMLElement>("[data-save-bar], [data-bottom-sheet]")].at(-1);
+  // A sheet slides in, so its height says where it will be.
+  const sheet = front?.dataset.bottomSheet !== undefined;
+  const at = front?.getBoundingClientRect();
+  const fromBottom = !front || !at ? 0 : sheet ? front.offsetHeight : innerHeight - at.top;
+  if (at && fromBottom > 0 && (sheet ? innerHeight - fromBottom >= ROOM : innerHeight - at.bottom < 120)) document.documentElement.style.setProperty("--sk-toast-bottom", `${Math.round(fromBottom) + 8}px`);
   else document.documentElement.style.removeProperty("--sk-toast-bottom");
 }
 

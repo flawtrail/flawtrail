@@ -92,7 +92,17 @@ test("an agent writes a section that somebody has open, and they read it before 
     await hydrated(page);
     await expect(dialog.getByText("Agents changed 1 section that nobody has marked as read.")).toBeVisible();
     await dialog.getByRole("button", { name: /^Deliver version/ }).click();
-    await expect(page.getByText("Delivered version 1", { exact: true })).toBeVisible();
+    const message = page.locator(".sk-toast", { hasText: "Delivered version 1" });
+    await expect(message).toBeVisible();
+    // On a phone the versions open from below, and the message stands above them.
+    if (isMobile(page)) {
+      const panel = page.getByRole("dialog", { name: "Report panel" });
+      await expect(panel).toBeVisible();
+      await expect.poll(async () => {
+        const [above, below] = [await message.boundingBox(), await panel.boundingBox()];
+        return !!above && !!below && above.y >= 0 && above.y + above.height <= below.y;
+      }).toBe(true);
+    }
     await expect(section("Executive summary").getByText(/^Changed by/)).toHaveCount(0);
 
     // Now it is for people again.

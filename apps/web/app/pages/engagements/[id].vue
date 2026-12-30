@@ -56,11 +56,11 @@ const next = computed(() => {
   if (lock.value.away || !e.value.access.canManage && !e.value.access.canDeliver) return null;
   switch (e.value.status) {
     case "planned":
-      return e.value.access.canManage ? { label: "Start testing", status: "active", icon: "play" } : null;
+      return e.value.access.canManage ? { label: "Start testing", short: "Start", status: "active", icon: "play" } : null;
     case "active":
-      return e.value.access.canManage ? { label: "Move to reporting", status: "reporting", icon: "file-text" } : null;
+      return e.value.access.canManage ? { label: "Move to reporting", short: "To reporting", status: "reporting", icon: "file-text" } : null;
     case "reporting":
-      return e.value.access.canDeliver ? { label: "Deliver report", to: `${base.value}/report?deliver=1`, icon: "send" } : null;
+      return e.value.access.canDeliver ? { label: "Deliver report", short: "Deliver", to: `${base.value}/report?deliver=1`, icon: "send" } : null;
     default:
       return null;
   }
@@ -183,9 +183,12 @@ function toggleNavigation() {
           <template v-if="next">
             <LinkButton v-if="'to' in next && next.to" :to="next.to" :variant="stepVariant" size="sm" :icon="next.icon" :aria-label="next.label" :class="overview && 'max-sm:flex-1'">
               <span :class="!overview && 'max-sm:hidden'">{{ next.label }}</span>
-              <span v-if="!overview" class="sm:hidden">Deliver</span>
+              <span v-if="!overview" class="sm:hidden">{{ next.short }}</span>
             </LinkButton>
-            <Button v-else :variant="stepVariant" size="sm" :icon="next.icon" :class="overview && 'max-sm:flex-1'" @click="setStatus((next as { status: string }).status)">{{ next.label }}</Button>
+            <Button v-else :variant="stepVariant" size="sm" :icon="next.icon" :aria-label="next.label" :class="overview && 'max-sm:flex-1'" @click="setStatus((next as { status: string }).status)">
+              <span :class="!overview && 'max-sm:hidden'">{{ next.label }}</span>
+              <span v-if="!overview" class="sm:hidden">{{ next.short }}</span>
+            </Button>
           </template>
           <Menu v-if="menu.length" :items="menu" placement="bottom-end" width="15rem">
             <Button variant="ghost" size="sm" icon="ellipsis" square class="max-sm:size-9" aria-label="More actions" />

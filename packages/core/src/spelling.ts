@@ -12,6 +12,17 @@ export const spellingRequestSchema = z.object({
   language: languageSchema,
 });
 
+const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** For the names a text is about (a customer, a system, a colleague): whether every word of a marked place is in one of them. "Mossgate's" counts. */
+export function namesKnown(names: Iterable<string>): (marked: string) => boolean {
+  const known = new Set([...names].flatMap(wordsOf));
+  return (marked) => {
+    const words = wordsOf(marked.replace(/['’]s\b/gi, ""));
+    return words.length > 0 && words.every((w) => known.has(w));
+  };
+}
+
 export const SPELLING_KINDS = ["spelling", "grammar", "style"] as const;
 export type SpellingKind = (typeof SPELLING_KINDS)[number];
 

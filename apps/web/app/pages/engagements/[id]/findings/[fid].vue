@@ -50,7 +50,7 @@ const peers = computed(() => {
 const sync = computed(() => (provider.value ? saveState(provider.value) : null));
 
 // ── Editor environment ──────────────────────────────────────────────
-const spelling = useSpelling();
+const spelling = useSpelling(() => engagementNames(engagement.value));
 const activeField = ref<NarrativeField>("description");
 const fieldRefs: Partial<Record<NarrativeField, { openAi: () => void; goToTodo: (n: number) => Promise<void> } | null>> = {};
 const discussion = ref<{ start: (d: ThreadDraft) => void } | null>(null);

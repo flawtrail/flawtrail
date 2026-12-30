@@ -1,4 +1,4 @@
-import type { SpellingIssue } from "@flawtrail/core";
+import { namesKnown, type SpellingIssue } from "@flawtrail/core";
 import type { SpellingEnv } from "@flawtrail/editor";
 import { toast, type MenuEntry } from "@flawtrail/ui";
 import { useLocalStorage } from "@vueuse/core";
@@ -8,9 +8,10 @@ const MAX_IGNORED = 1000;
 /**
  * Spelling and grammar checks in the editors: `env` for provideEditorEnv and
  * the entry that turns them on and off. The switch and the ignored words stay
- * in this browser, separately for each person who signs in here.
+ * in this browser, separately for each person who signs in here. `names`: those
+ * the text is about (the customer, the systems, the team), which aren't mistakes.
  */
-export function useSpelling() {
+export function useSpelling(names: () => string[] = () => []) {
   const { me, user } = useMe();
   const saved = useLocalStorage(`flawtrail-spelling:${user.value?.id ?? ""}`, { on: true, ignored: [] as string[] }, { mergeDefaults: true });
   const languages = computed(() => me.value?.spelling?.languages ?? []);
@@ -29,7 +30,11 @@ export function useSpelling() {
   const env: SpellingEnv = {
     languages,
     on,
-    check: async (text, language, signal) => (await $fetch<{ issues: SpellingIssue[] }>("/api/spelling", { method: "POST", body: { text, language }, signal, retry: 0 })).issues,
+    check: async (text, language, signal) => {
+      const { issues } = await $fetch<{ issues: SpellingIssue[] }>("/api/spelling", { method: "POST", body: { text, language }, signal, retry: 0 });
+      const known = namesKnown(names());
+      return issues.filter((i) => i.kind !== "spelling" || !known(text.slice(i.offset, i.offset + i.length)));
+    },
     ignored: computed(() => new Set(saved.value.ignored)),
     ignore,
   };

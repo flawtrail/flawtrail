@@ -148,8 +148,10 @@ test("one button is filled at a time: the engagement's next step, or what one is
     [`${active}/findings`, "Move to reporting", "New finding"],
   ] as const) {
     await page.goto(path);
-    // It stays where it is, whatever it looks like.
-    await expect(page.locator(".eng-header").getByText(step, { exact: true }).or(page.locator(".eng-header").getByLabel(step)).first(), path).toBeInViewport({ ratio: 1 });
+    // It stays where it is, whatever it looks like. Only above a finding on a phone it makes room for the finding's own buttons.
+    const next = page.locator(".eng-header").getByText(step, { exact: true }).or(page.locator(".eng-header").getByLabel(step)).first();
+    if (isMobile(page) && path.includes("/findings/")) await expect(next, path).toBeHidden();
+    else await expect(next, path).toBeInViewport({ ratio: 1 });
     await expect.poll(async () => (await filled()).map((name) => name.startsWith(button)), { message: path }).toEqual([true]);
     await expectNoHorizontalOverflow(page);
   }

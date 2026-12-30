@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 import { Dialog } from "@ark-ui/vue/dialog";
 import { X } from "@lucide/vue";
 import { $t } from "@flawtrail/i18n/say";
 import { useLayer } from "../layers";
+import { clearSaveBar } from "../toast";
 
 const props = withDefaults(defineProps<{
   side?: "right" | "left" | "bottom";
@@ -17,6 +18,15 @@ const props = withDefaults(defineProps<{
 });
 const open = defineModel<boolean>("open", { default: false });
 const layer = useLayer(open);
+// Messages stand above one from below, also when what it shows has arrived and it is higher.
+const body = useTemplateRef<HTMLElement>("body");
+watch([open, body], (_, __, stop) => {
+  clearSaveBar();
+  if (props.side !== "bottom" || !open.value || !body.value) return;
+  const sizes = new ResizeObserver(clearSaveBar);
+  sizes.observe(body.value);
+  stop(() => sizes.disconnect());
+}, { flush: "post" });
 const placement = computed(() =>
   props.side === "bottom"
     ? "inset-x-0 bottom-0 max-h-[85dvh] rounded-t-lg sk-sheet-bottom"
@@ -31,7 +41,7 @@ const placement = computed(() =>
     <Teleport to="body">
       <Dialog.Backdrop :style="{ zIndex: layer }" class="sk-fade fixed inset-0 bg-[var(--sk-scrim)]" />
       <Dialog.Positioner :style="{ zIndex: layer }" class="fixed inset-0 pointer-events-none">
-        <Dialog.Content :aria-label="title ? undefined : label" :class="['pointer-events-auto fixed flex max-w-full flex-col bg-panel shadow-float outline-none', placement]">
+        <Dialog.Content :data-bottom-sheet="side === 'bottom' && open ? '' : undefined" :aria-label="title ? undefined : label" :class="['pointer-events-auto fixed flex max-w-full flex-col bg-panel shadow-float outline-none', placement]">
           <div v-if="side === 'bottom'" class="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-line-strong" />
           <div v-if="title" class="flex min-h-12 shrink-0 items-center gap-2 border-b border-line px-4 py-1.5">
             <Dialog.Title class="flex-1 text-sm font-semibold [overflow-wrap:anywhere]">{{ title }}</Dialog.Title>
@@ -39,7 +49,7 @@ const placement = computed(() =>
               <X :size="16" />
             </Dialog.CloseTrigger>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto"><slot /></div>
+          <div ref="body" class="min-h-0 flex-1 overflow-y-auto"><slot /></div>
         </Dialog.Content>
       </Dialog.Positioner>
     </Teleport>

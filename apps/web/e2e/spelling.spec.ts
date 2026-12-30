@@ -20,9 +20,9 @@ test("mistakes are marked, corrected and ignored, and checking can be turned off
     const marks = description.locator(".sk-ed-issue");
     await expect(description).toHaveAttribute("spellcheck", "false");
     await description.click();
-    await page.keyboard.type("The aplication at portal.example is vulnerable to SSRF. This is a issue for Fjordkraftverk.");
+    await page.keyboard.type("The aplication at portal.example is vulnerable to SSRF. This is a issue for Fjordkraftverk. Ask Ingrid Solberg.");
 
-    // The mistakes, not the security term, and the host name is never sent.
+    // The mistakes, not the security term or the name of somebody in the team, and the host name is never sent.
     await expect(marks).toHaveText(["aplication", "a", "Fjordkraftverk"]);
     expect(sent.join()).not.toContain("portal.example");
 

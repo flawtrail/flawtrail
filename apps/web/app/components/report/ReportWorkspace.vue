@@ -344,7 +344,7 @@ async function removeComment(commentId: string) {
 }
 
 // ── Editor environment ──────────────────────────────────────────────
-const spelling = useSpelling();
+const spelling = useSpelling(() => engagementNames(engagement.value));
 provideEditorEnv({
   components: registry,
   themeName: computed(() => data.value!.theme),

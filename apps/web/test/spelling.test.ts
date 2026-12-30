@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { namesKnown } from "@flawtrail/core";
 import { isPentestTerm } from "../server/utils/pentest-vocabulary";
 import { spellingEndpoint, spellingIssues } from "../server/utils/spelling";
 
@@ -49,6 +50,15 @@ describe("the vocabulary", () => {
   it("knows terms in any case, with plurals, possessives and compounds", () => {
     for (const w of ["SSRF", "IDORs", "WAF's", "WAF’s", "Nmap", "kerberoastable", "XSS/CSRF", "OWASP", "CWE", "CVSS", "OAuth", "JWTs"]) expect(isPentestTerm(w), w).toBe(true);
     for (const w of ["aplication", "teh", "s", "", "SSRF-teh"]) expect(isPentestTerm(w), w).toBe(false);
+  });
+});
+
+describe("the names a text is about", () => {
+  it("aren't mistakes, whole or in part, in any case and with an s", () => {
+    const known = namesKnown(["Mossgate Museum", "Åse Lunde-Vik", "pay-api.example"]);
+    for (const w of ["Mossgate", "Mossgate's", "MOSSGATE’S", "Mossgate Museum", "Åse", "Lunde-Vik", "Vik"]) expect(known(w), w).toBe(true);
+    for (const w of ["Mosgate", "Mossgat", "Museum aplication", "", "'s"]) expect(known(w), w).toBe(false);
+    expect(namesKnown([])("Mossgate")).toBe(false);
   });
 });
 

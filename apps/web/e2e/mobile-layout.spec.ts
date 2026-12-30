@@ -167,6 +167,19 @@ test("targets are text until one is pressed, and the triage sheet says the title
   await expectNoHorizontalOverflow(page);
 });
 
+test("the engagement's next step is short beside its title", async ({ page, playwright, baseURL }) => {
+  const api = await apiAs(playwright, baseURL!, "admin");
+  const id = (await engagementIds(api))["PT-26-016"]!;
+  await api.dispose();
+  await page.goto(`/engagements/${id}/report`);
+  const step = page.getByRole("button", { name: "Move to reporting" });
+  await expect(step).toHaveText(/To reporting\s*$/);
+  await expect(step.getByText("Move to reporting")).toBeHidden();
+  await expect(step).toBeInViewport({ ratio: 1 });
+  await page.goto(`/engagements/${id}`);
+  await expect(step.getByText("Move to reporting")).toBeVisible();
+});
+
 test("a search shows whole titles, with what they are about below", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Search workspace" }).tap();
