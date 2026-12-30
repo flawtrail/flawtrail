@@ -113,6 +113,7 @@ const dates = computed(() => {
   return `${s ? f(s) : "?"} – ${en ? formatDate(en, { day: "numeric", month: "short", year: "numeric" }) : "?"}`;
 });
 const lead = computed(() => e.value.team.find((m) => m.role === "lead"));
+const noTopBar = inject<Ref<boolean>>("full-bleed", ref(false));
 const fullBleed = computed(() => route.path.startsWith(`${base.value}/report`) || route.path.startsWith(`${base.value}/plugins/`) || /\/findings\/[^/]+$/.test(route.path));
 // Keep the selected tab in view on phones. Secondary pages share the
 // fourth slot with Report and remain reachable from the overflow menu.
@@ -148,7 +149,7 @@ function toggleNavigation() {
   <div v-if="data" class="flex h-full flex-col">
     <header class="eng-header @container/eng shrink-0 border-b border-line bg-panel">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 xl:px-9" :class="[!fullBleed && overview && 'sm:pt-5', !overview && 'lg:py-2', inFinding && 'max-sm:pt-2 max-sm:pb-0']">
-        <button v-if="route.meta.fullBleed" type="button" class="sk-icon-button -ml-2" aria-label="Toggle navigation" @click="toggleNavigation">
+        <button v-if="noTopBar" type="button" class="sk-icon-button -ml-2" aria-label="Toggle navigation" @click="toggleNavigation">
           <Icon name="panel-left" :size="18" />
         </button>
         <div class="min-w-0 flex-1" :class="overview && 'max-sm:basis-2/3'">

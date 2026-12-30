@@ -10,6 +10,8 @@ const route = useRoute();
 const sidebarPref = useCookie<"open" | "closed">("sk-sidebar", { default: () => "open", sameSite: "lax" });
 const mobileOpen = ref(false);
 const fullBleed = computed(() => route.meta.fullBleed === true);
+// What a page shows instead of the top bar comes and goes with it, in one step.
+provide("full-bleed", fullBleed);
 const sidebarOpen = computed(() => (fullBleed.value ? sidebarPref.value === "open" && route.meta.keepSidebar === true : sidebarPref.value === "open"));
 const forced = useState<boolean | null>("sidebar-forced", () => null);
 const visible = computed(() => forced.value ?? sidebarOpen.value);

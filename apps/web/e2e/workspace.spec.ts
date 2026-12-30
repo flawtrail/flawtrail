@@ -72,7 +72,8 @@ test("report focus mode keeps the live section and restores the workspace", asyn
     const more = tabs.getByRole("button", { name: "More engagement tabs" });
     await more.click();
     await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
-    await expect(tabs.getByRole("link", { name: "Settings" })).toBeVisible();
+    // The report has no bar above it, so the tabs move when the next page is there.
+    await expect(page.getByRole("heading", { name: "Details", exact: true })).toBeVisible();
     await more.click();
     await page.getByRole("menuitem", { name: "Report", exact: true }).click();
     await expect(title).toBeVisible();
