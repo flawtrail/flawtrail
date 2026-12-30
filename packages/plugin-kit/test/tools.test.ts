@@ -100,6 +100,8 @@ describe("a tool in plugin.json", () => {
 describe("what a tool may do", () => {
   it("leaves decisions to somebody who presses a button", () => {
     for (const kind of ["panel", "widget", "check", "review"] as const) expect(refusedInKind(kind, "triage.accept")).toMatch(/somebody's decision/);
+    // Looking something up can cost money, and opening a page is no reason for it.
+    expect(refusedInKind("panel", "inventory.report")).toMatch(/press a button/);
     expect(refusedInKind("widget", "inbox.list")).toBeNull();
     expect(refusedInKind("call", "inbox.dismiss")).toBeNull();
     expect(refusedInKind("schedule", "triage.accept")).toBeNull();

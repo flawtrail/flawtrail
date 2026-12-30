@@ -1,0 +1,38 @@
+{
+  "id": "servicenow-cmdb",
+  "name": "ServiceNow CMDB",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.2.0",
+  "description": "Reads configuration items from ServiceNow into the asset inventory: owner, support group, environment and whether they are still in use. It only reads.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/servicenow-cmdb",
+  "icon": "database",
+  "category": "tools",
+  "permissions": ["write:inventory"],
+  "hosts": ["{site}"],
+  "settings": [
+    { "key": "site", "label": "Instance address", "type": "url", "required": true, "placeholder": "https://your-instance.service-now.com", "help": "The address of the instance itself, not of a portal in front of it." },
+    {
+      "key": "signIn",
+      "label": "How to sign in",
+      "type": "select",
+      "options": [
+        { "value": "password", "label": "User name and password" },
+        { "value": "key", "label": "API key" }
+      ],
+      "default": "password"
+    },
+    { "key": "user", "label": "User name", "type": "text", "placeholder": "flawtrail.cmdb", "help": "Only with a password. An API key belongs to a user already." },
+    { "key": "secret", "label": "Password or API key", "type": "secret", "required": true, "hosts": ["{site}"], "help": "Of an account that can only read the classes below. Not the one that makes tickets." },
+    { "key": "classes", "label": "Classes", "type": "textarea", "required": true, "default": "cmdb_ci_server", "help": "One on each line, by name. A class brings those under it too. Add = host, device, application or domain when Flawtrail should take it for something else: u_checkout = device." },
+    { "key": "filter", "label": "Only those that match", "type": "text", "placeholder": "operational_status=1^companyISNOTEMPTY", "help": "An encoded query, as you copy it from a list in ServiceNow. Leave it empty for all of them." },
+    { "key": "customers", "label": "Companies and customers", "type": "textarea", "placeholder": "Aster = Aster AS", "help": "One on each line: the company in ServiceNow, and the customer's name in Flawtrail. Items of other companies are left out. Leave it empty when everything belongs to the one customer that was chosen for this source." },
+    { "key": "company", "label": "Field with the company", "type": "text", "default": "company", "help": "Another field when yours says it elsewhere, such as department or u_customer." },
+    { "key": "retired", "label": "What counts as retired", "type": "textarea", "default": "operational_status = 6, Retired\ninstall_status = 7, Retired\nlife_cycle_stage = End of Life", "help": "One field on each line, with the values as they are stored or shown and commas between them." }
+  ],
+  "schedules": [{ "id": "sync", "label": "Sync", "every": "15m" }],
+  "views": [{ "id": "sync", "title": "Sync", "icon": "database", "place": "settings", "about": "How much a sync reads from ServiceNow, and how the last one went." }],
+  "settingsCalls": ["overview", "start", "stop"]
+}

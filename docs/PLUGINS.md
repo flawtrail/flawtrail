@@ -29,6 +29,10 @@ on how to set it up.
 | [Letterbox](../plugins/letterbox/README.md) | Brings the reports from [your own page for vulnerability reports](VDP.md) into the inbox, decrypted, and lets you reply and edit the page | Your page's server |
 | [Bug bounty](../plugins/bounty/README.md) | For hunters: keeps the scope of a programme up to date in its engagement, follows your own reports on HackerOne and Bugcrowd, and helps you and your agents submit the next one | HackerOne, Bugcrowd |
 | [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
+| [Censys](../plugins/censys/README.md) | Asset inventory: what Censys sees on your public addresses, such as open ports, software and certificates. Uses credits | Censys; it gets only the addresses |
+| [Shodan](../plugins/shodan/README.md) | Asset inventory: the same with what Shodan sees | Shodan; it gets only the addresses |
+| [ipapi](../plugins/ipapi/README.md) | Asset inventory: whose network a public address is in, and in which country | ipapi.is; it gets only the addresses |
+| [ServiceNow CMDB](../plugins/servicenow-cmdb/README.md) | Asset inventory: brings servers, applications and who owns them from your CMDB. It never writes there | Your ServiceNow |
 | [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
 | [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh, OpenVAS / Greenbone, Qualys, InsightVM / Nexpose, Acunetix, Invicti / Netsparker, Nikto, Prowler, ScoutSuite and PingCastle, and [any CSV file](../plugins/scanners/README.md#any-other-csv-file) that you describe | Nothing |
 | [BloodHound](../plugins/bloodhound/README.md) | Turns BloodHound data into findings and attack paths | Nothing |
@@ -44,6 +48,30 @@ on how to set it up.
    lists: the plugin can't go beyond them.
 3. **Allow and install.** If it needs settings, such as an address and a token,
    it stays off until they are filled in.
+
+## Plugins for the asset inventory
+
+A plugin that brings assets is a source, under **Settings → Asset inventory → Sources**. It
+**starts with nobody's assets**: choose there whose it may look up or bring, how often it syncs, and
+what counts at once and what waits for review. Pausing it there stops it.
+
+Nothing is looked up before somebody starts the first sync on the plugin's own page, which says first
+how many addresses it is and how many lookups are left today. Only public addresses are asked about.
+
+## API keys from the environment
+
+The operator can give the official plugins their API keys in the server's environment instead of in
+Settings:
+
+| Variable | For |
+|---|---|
+| `CENSYS_API_KEY`, `CENSYS_ORG_ID` | Censys |
+| `SHODAN_API_KEY` | Shodan |
+| `IPAPI_API_KEY` | ipapi, which also works without one |
+
+The plugin's settings then say **From the environment**, with the variable's name, and never the key.
+A key that somebody fills in there goes first. Only official plugins get these, and no plugin can ask
+for any other variable.
 
 ## Keys of a plugin
 
@@ -232,6 +260,7 @@ works, but plugins don't run.
 | `PLUGIN_HOST_URL` | Where the web app finds the plugin host. Compose sets it. |
 | `PLUGIN_HOST_CONCURRENCY` | How many plugins run at the same time (4) |
 | `PLUGIN_ALLOWED_HOSTS` | Systems on your own network that plugins may contact, such as `jira.internal,gitlab.internal:8443`. Each still has to be approved. |
+| `CENSYS_API_KEY`, `CENSYS_ORG_ID`, `SHODAN_API_KEY`, `IPAPI_API_KEY` | [API keys for official plugins](#api-keys-from-the-environment) |
 | `PLUGIN_FOLDER` | A folder with plugins of your own. A relative path starts at Flawtrail's folder. Compose mounts it read-only; there it has to start with `./` or `/`. |
 | `PLUGIN_CATALOG_URL` | `off` for no signed list at all, or the address of another one instead of the public list |
 | `PLUGIN_CATALOG_KEYS` | The public keys that may sign that other list (base64, separated by commas) |

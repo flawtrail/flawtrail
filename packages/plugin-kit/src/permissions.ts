@@ -10,6 +10,7 @@ export const PLUGIN_PERMISSIONS = {
   "read:drafts": "Read findings that are still in triage or QA",
   "read:evidence": "Read evidence: requests, responses, tool output, plain text and screenshots",
   "read:report": "Read the text of reports",
+  "read:inventory": "Read which public addresses and domains of the customers you choose it may look up, never notes, people or private addresses",
   "write:remediation": "Set tickets and remediation status, and request retests",
   "write:comments": "Comment on findings",
   "write:notes": "Write in the journal of an engagement",
@@ -20,6 +21,7 @@ export const PLUGIN_PERMISSIONS = {
   "write:inbox": "Report findings to the shared inbox, and follow or dismiss its own reports there",
   "write:templates": "Add finding templates",
   "write:away": "Update people's time away, matched by email address",
+  "write:inventory": "Add to the asset inventory of the customers you choose, as far as its rules there allow",
 } as const;
 
 export type PluginPermission = keyof typeof PLUGIN_PERMISSIONS;
@@ -52,6 +54,9 @@ export const PLUGIN_METHODS = {
   "inbox.attach": ["write:inbox"],
   "inbox.dismiss": ["write:inbox"],
   "templates.add": ["write:templates"],
+  "inventory.source": ["write:inventory"],
+  "inventory.targets": ["read:inventory", "write:inventory"],
+  "inventory.report": ["write:inventory"],
   "storage.get": [],
   "storage.set": [],
   "storage.add": [],

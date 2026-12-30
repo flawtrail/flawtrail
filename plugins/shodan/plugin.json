@@ -1,0 +1,27 @@
+{
+  "id": "shodan",
+  "name": "Shodan",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.2.0",
+  "description": "What the internet can see of your addresses, from Shodan: open ports, software, certificates and names.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/shodan",
+  "icon": "radar",
+  "category": "intelligence",
+  "permissions": ["read:inventory", "write:inventory"],
+  "hosts": ["api.shodan.io"],
+  "settings": [
+    { "key": "apiKey", "label": "API key", "type": "secret", "required": true, "env": "SHODAN_API_KEY", "help": "From your account on shodan.io. Stored encrypted, and never shown again." },
+    { "key": "perDay", "label": "Lookups a day at most", "type": "number", "default": 1000, "min": 1, "max": 100000, "help": "They use no query credits, and Shodan answers one a second. The day starts at midnight UTC." },
+    { "key": "freshDays", "label": "Look an address up again after (days)", "type": "number", "default": 7, "min": 1, "max": 365, "help": "An address isn't looked up again before its last answer is this old." }
+  ],
+  "schedules": [{ "id": "sync", "label": "Sync", "every": "15m" }],
+  "actions": [{ "id": "lookUp", "label": "Look up in Shodan", "icon": "radar", "places": ["asset"], "assets": ["ip"], "who": "edit" }],
+  "importers": [
+    { "id": "export", "label": "Shodan", "accepts": "JSON that was downloaded from Shodan", "extensions": [".json", ".jsonl", ".ndjson"], "gives": "assets", "detect": { "contains": ["\"_shodan\""] } }
+  ],
+  "views": [{ "id": "lookups", "title": "Lookups", "icon": "radar", "place": "settings", "about": "How many addresses a sync looks up, and how the last one went." }],
+  "settingsCalls": ["overview", "start", "stop"]
+}

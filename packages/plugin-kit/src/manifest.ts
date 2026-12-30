@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ALL_PLUGIN_EVENTS, PLUGIN_EVENTS } from "./events.ts";
 import { ALL_PLUGIN_PERMISSIONS } from "./permissions.ts";
+import { INVENTORY_LOOKUPS } from "./inventory.ts";
 import { TOOL_NAME_MAX, toolName, toolSchema } from "./tools.ts";
 
 // plugin.json: who made the plugin, what it asks for and where it appears.
@@ -14,7 +15,7 @@ export const PLUGIN_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** Words Flawtrail uses in its own addresses under /api/plugins. */
 const RESERVED = new Set(["catalog", "checks", "hooks", "inspect", "jobs", "new", "policy", "refresh", "repositories", "ui", "updates"]);
 /** What the names of Flawtrail's own tools for agents start with. A plugin's tool can't pass for one of them. */
-export const CORE_TOOL_WORDS: ReadonlySet<string> = new Set(["add", "cancel", "check", "create", "get", "import", "list", "log", "preview", "read", "remove", "report", "submit", "update", "write", "flawtrail"]);
+export const CORE_TOOL_WORDS: ReadonlySet<string> = new Set(["add", "cancel", "check", "create", "get", "import", "list", "log", "preview", "read", "remove", "report", "search", "submit", "update", "write", "flawtrail"]);
 
 const line = (max: number) => z.string().trim().min(1).max(max);
 const id = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/, "Start with a small letter; then only letters and digits (createTicket).");
@@ -30,16 +31,24 @@ const link = z.url({ protocol: /^https$/, error: "Use an address that starts wit
  */
 const host = z.string().regex(/^(?:\{[a-z][a-zA-Z0-9]{0,39}\}|(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9])$/, "Use a host like api.example.com, *.example.com, or {setting}.");
 
+/**
+ * What a setting can take from the server's environment while it is empty. Whoever writes a plugin can only choose
+ * among these, so no plugin asks for the server's own secrets, and only Flawtrail's own plugins are given one
+ * (environment.ts in the web app).
+ */
+export const ENVIRONMENT_NAMES = ["CENSYS_API_KEY", "CENSYS_ORG_ID", "SHODAN_API_KEY", "IPAPI_API_KEY"] as const;
+const env = z.enum(ENVIRONMENT_NAMES, "Flawtrail doesn't hand out this environment variable.").optional();
+
 const field = { key: id, label: line(80), help: z.string().max(300).optional(), placeholder: z.string().max(120).optional() };
 export const settingSchema = z.discriminatedUnion("type", [
-  z.strictObject({ ...field, type: z.literal("text"), required: z.boolean().default(false), default: z.string().max(500).optional() }),
+  z.strictObject({ ...field, type: z.literal("text"), required: z.boolean().default(false), default: z.string().max(500).optional(), env }),
   z.strictObject({ ...field, type: z.literal("textarea"), required: z.boolean().default(false), default: z.string().max(5000).optional() }),
   z.strictObject({ ...field, type: z.literal("url"), required: z.boolean().default(false), default: z.string().max(500).optional() }),
   z.strictObject({ ...field, type: z.literal("number"), required: z.boolean().default(false), default: z.number().optional(), min: z.number().optional(), max: z.number().optional() }),
   z.strictObject({ ...field, type: z.literal("boolean"), default: z.boolean().default(false) }),
   z.strictObject({ ...field, type: z.literal("select"), options: z.array(z.strictObject({ value: line(80), label: line(80) })).min(1).max(40), default: z.string().max(80) }),
   // Never handed to the plugin: Flawtrail adds it to requests to these hosts.
-  z.strictObject({ ...field, type: z.literal("secret"), required: z.boolean().default(false), hosts: z.array(host).max(10).optional() }),
+  z.strictObject({ ...field, type: z.literal("secret"), required: z.boolean().default(false), hosts: z.array(host).max(10).optional(), env }),
   // A whole address that is itself the secret (an incoming webhook).
   z.strictObject({ ...field, type: z.literal("secretUrl"), required: z.boolean().default(false), hosts: z.array(host).min(1).max(10) }),
   // Keys that Flawtrail makes and keeps. The plugin encrypts, decrypts and signs with them (flawtrail.keys) and never sees them.
@@ -89,6 +98,8 @@ export const manifestSchema = z
           archive: z.boolean().optional(),
           /** People make formats of their own in the plugin's screen. It stores each under this word, a colon and an id (formats.ts), and they are offered in place of the importer itself. */
           formats: id.optional(),
+          /** For a file about assets: it is offered where files go into the asset inventory, and not among the scans. */
+          gives: z.literal("assets").optional(),
         }),
       )
       .max(20)
@@ -103,7 +114,9 @@ export const manifestSchema = z
           label: line(60),
           icon: icon.default("blocks"),
           /** Left out: only under the plugin's own panels and widgets, when one offers it. */
-          places: z.array(z.enum(["finding", "engagement", "palette"])).default([]),
+          places: z.array(z.enum(["finding", "engagement", "palette", "asset"])).default([]),
+          /** On the page of an asset: for which kinds. Left out: for all that the plugin can look up. */
+          assets: z.array(z.enum(INVENTORY_LOOKUPS)).min(1).optional(),
           /** Whose button it is. view: whoever sees the record. edit: who may write it. remediate: who may track the fix (owners, fixers and leads). */
           who: z.enum(["view", "edit", "remediate"]).default("edit"),
           confirm: z.string().max(300).optional(),
@@ -181,6 +194,7 @@ export const manifestSchema = z
     });
     m.importers.forEach((x, i) => {
       if (!x.formats) return;
+      if (x.gives) say(["importers", i, "formats"], "An importer for assets can't have formats of people's own.");
       if (x.archive) say(["importers", i, "formats"], "An importer that takes a ZIP can't have formats of people's own.");
       if (m.importers.some((o, k) => k < i && o.formats === x.formats)) say(["importers", i, "formats"], `"${x.formats}" is used twice.`);
     });
@@ -208,6 +222,8 @@ export const manifestSchema = z
     });
     m.actions.forEach((a, i) => {
       if (!a.places.length && !m.panels.length && !m.widgets.length) say(["actions", i, "places"], "Say where the button is, or offer it in a panel or a widget.");
+      if (a.places.includes("asset") && !m.permissions.includes("read:inventory")) say(["actions", i, "places"], "A button on the page of an asset needs the permission read:inventory.");
+      if (a.assets && !a.places.includes("asset")) say(["actions", i, "assets"], "Only a button on the page of an asset is for some kinds of asset.");
     });
     if (m.tools.length && CORE_TOOL_WORDS.has(m.id.split("-")[0]!)) say(["id"], `Tools that start with "${m.id.split("-")[0]}" are Flawtrail's own. Choose another id.`);
     m.tools.forEach((t, i) => {
@@ -220,6 +236,9 @@ export const manifestSchema = z
       }
       if (t.who === "remediate" && !t.input.some((f) => f.type === "finding" && !f.optional)) say(["tools", i, "who"], "Whoever fixes a finding can only say yes to a tool that is about one: give it a finding.");
       for (const type of ["finding", "engagement"] as const) if (t.input.filter((f) => f.type === type).length > 1) say(["tools", i, "input"], `A tool is about one ${type}, so it takes one.`);
+    });
+    m.importers.forEach((x, i) => {
+      if (x.gives && !m.permissions.includes("write:inventory")) say(["importers", i, "gives"], "An importer for assets needs the permission write:inventory.");
     });
     if (m.permissions.includes("read:drafts") && !m.permissions.includes("read:findings")) say(["permissions"], "read:drafts also needs read:findings.");
     m.schedules.forEach((s, i) => {

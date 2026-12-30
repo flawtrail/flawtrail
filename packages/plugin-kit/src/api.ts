@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { PluginEventName } from "./events.ts";
+import type { InventoryAsset, InventoryLookup, InventoryReported, InventorySource, InventoryTarget } from "./inventory.ts";
 import type { actionResult, checkResult, exportResult, hookResult, importResult, panelResult, PluginEvidence, PluginIssue, PluginReport, reviewResult, widgetResult } from "./results.ts";
 import type { Target } from "./scope.ts";
 import type { SettingValue } from "./settings.ts";
@@ -8,6 +9,7 @@ import type { RequestState, ToolInput } from "./tools.ts";
 // The types plugin authors work with. `definePlugin` gives every handler its
 // types; the second argument is always `flawtrail`, the way back into Flawtrail.
 
+export type * from "./inventory.ts";
 type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type RemediationStatus = "open" | "in_progress" | "ready_for_retest" | "resolved" | "risk_accepted" | "false_positive";
 
@@ -207,8 +209,11 @@ export interface FetchOptions {
    * How to sign in, by the keys of secrets in the plugin's settings. Flawtrail
    * fills them in; the plugin never sees them. `before` is what the header has
    * in front of the secret, for "Authorization: Token …" and the like.
+   * `query` puts it in the address, for a system that takes its key nowhere
+   * else. Such an address ends up in more logs on their side, so use one of the
+   * others where there is a choice.
    */
-  auth?: { bearer: string } | { basic: [user: string, secret: string] } | { header: [name: string, secret: string, before?: string] };
+  auth?: { bearer: string } | { basic: [user: string, secret: string] } | { header: [name: string, secret: string, before?: string] } | { query: [name: string, secret: string] };
   /** Seconds to wait, up to 30, or 100 for bytes. */
   timeout?: number;
 }
@@ -378,6 +383,22 @@ export interface Flawtrail {
     /** The plugin's own reports. With `finding`, the ones that became that finding or were added to it. With `report`, only that one. */
     list(o?: { finding?: string; report?: { rule: string; group?: string } } & Paging): Promise<Page<InboxReport>>;
   };
+  /** The asset inventory, as far as an administrator let the plugin in under Settings, Asset inventory. */
+  readonly inventory: {
+    /** What an administrator decided about it. The customers are those that whoever started this can see too. */
+    source(): Promise<InventorySource>;
+    /**
+     * What it may look up elsewhere: public addresses and domain names of its customers, up to 1,000 at a time. What is
+     * private never comes along, and neither does anything else that Flawtrail knows about it. `asset`: only this one.
+     */
+    targets(o?: { customer?: string; asset?: string; types?: InventoryLookup[]; limit?: number; after?: string }): Promise<Page<InventoryTarget>>;
+    /**
+     * Tells the inventory of one customer about up to 1,000 assets. The source is always this plugin, and what it may
+     * change and what waits for a yes is for an administrator to say. `run`: what you call this delivery. The same one
+     * again changes nothing, so a turn that was cut off can be repeated.
+     */
+    report(r: { customer: string; run: string; assets: InventoryAsset[] }): Promise<InventoryReported>;
+  };
   readonly templates: {
     add(
       templates: { title: string; category?: string; severity?: Severity; cvss?: string; cwe?: string; description?: string; impact?: string; steps?: string; recommendation?: string; references?: string[]; tags?: string[]; language?: string }[],
@@ -472,6 +493,8 @@ export interface PluginEvent {
 export interface PlaceInput {
   engagementId: string | null;
   findingId: string | null;
+  /** An asset in the inventory, one of those that `inventory.targets` gives. */
+  assetId: string | null;
 }
 
 export interface ImportInput {

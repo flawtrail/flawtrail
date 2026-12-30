@@ -1,0 +1,30 @@
+{
+  "id": "censys",
+  "name": "Censys",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.2.0",
+  "description": "What the internet can see of your addresses, from Censys: open ports, software, certificates and names.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/censys",
+  "icon": "radar",
+  "category": "intelligence",
+  "permissions": ["read:inventory", "write:inventory"],
+  "hosts": ["api.platform.censys.io"],
+  "settings": [
+    { "key": "apiKey", "label": "API key", "type": "secret", "required": true, "env": "CENSYS_API_KEY", "help": "A personal access token from platform.censys.io. Stored encrypted, and never shown again." },
+    { "key": "organisation", "label": "Organisation ID", "type": "text", "env": "CENSYS_ORG_ID", "help": "From your organisation's settings in Censys. Leave it empty for a free account." },
+    { "key": "perDay", "label": "Lookups a day at most", "type": "number", "default": 25, "min": 1, "max": 100000, "help": "Each one uses a credit. A free account has 100 credits a month. The day starts at midnight UTC." },
+    { "key": "freshDays", "label": "Look an address up again after (days)", "type": "number", "default": 30, "min": 1, "max": 365, "help": "An address isn't looked up again before its last answer is this old." }
+  ],
+  "schedules": [{ "id": "sync", "label": "Sync", "every": "15m" }],
+  "actions": [
+    { "id": "lookUp", "label": "Look up in Censys", "icon": "radar", "places": ["asset"], "assets": ["ip"], "who": "edit", "confirm": "Censys is told this address, and it uses one of your credits there." }
+  ],
+  "importers": [
+    { "id": "export", "label": "Censys", "accepts": "JSON with hosts from the Censys Platform", "extensions": [".json", ".jsonl", ".ndjson"], "gives": "assets", "detect": { "contains": ["\"autonomous_system\"", "\"service_count\"", "\"host_v1\""] } }
+  ],
+  "views": [{ "id": "lookups", "title": "Lookups", "icon": "radar", "place": "settings", "about": "How many addresses a sync looks up, what that costs, and how the last one went." }],
+  "settingsCalls": ["overview", "start", "stop"]
+}

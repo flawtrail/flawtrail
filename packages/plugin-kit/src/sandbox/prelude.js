@@ -63,6 +63,7 @@
     notes: group("notes", ["add"]),
     triage: group("triage", ["add", "accept"]),
     inbox: group("inbox", ["add", "list", "attach", "dismiss"]),
+    inventory: group("inventory", ["source", "targets", "report"]),
     templates: group("templates", ["add"]),
     storage: group("storage", ["get", "set", "add", "delete", "list"]),
     secrets: group("secrets", ["has", "matches", "sign", "verify"]),
