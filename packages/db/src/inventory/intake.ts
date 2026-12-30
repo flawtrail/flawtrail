@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import {
-  ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, assetSchema, canonical, clean, cleanText, domainKey, exposureOf, hostKey, hostingOf, instantOf, isDomain, isNothing, isPrivate,
+  ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, applyMapping, assetSchema, canonical, clean, cleanText, domainKey, exposureOf, hostKey, hostingOf, instantOf, isDomain, isNothing, isPrivate,
   isWho, mappingSchema, mayFill, modeOf, noCounts, parseIp, parseNetwork, portRanges, providerKey, readField, sameValue,
-  type AssetField, type AssetRead, type AssetType, type CertificateReport, type ChangeKind, type FieldRead, type IntakeCounts, type IntakeResult, type Mode, type Policy, type ProposalKind, type ProposalReason,
+  type AssetField, type AssetList, type AssetRead, type AssetType, type CertificateReport, type ChangeKind, type FieldRead, type IntakeCounts, type IntakeResult, type Mode, type Policy, type ProposalKind, type ProposalReason,
   type RelationKind, type ServiceReport, type Who,
 } from "@flawtrail/core/inventory";
 import { registeredDomain } from "@flawtrail/core/inventory/domains";
@@ -30,7 +30,7 @@ export interface Delivery {
   customerId: string | null;
   /** The network its private addresses are in, by name. */
   network?: string;
-  assets: readonly unknown[];
+  assets: AssetList;
   /** Who typed it or chose the file. */
   byId?: string | null;
   runId?: string | null;
@@ -39,19 +39,36 @@ export interface Delivery {
   /** For what doesn't say when it was seen. */
   observedAt?: Date;
   /** Where a copy came from, so that it doesn't go back there as news. */
-  origin?: { findingId?: string; engagementId?: string };
+  origin?: { findingId?: string; engagementId?: string; /** Which one it was then. */ revision?: string };
   /** Works everything out and writes nothing. */
   preview?: boolean;
   /** Somebody looked at it already: nothing waits for a decision again. */
   approved?: boolean;
+  /** Of a preview, for a few assets: also says what would be kept and what would wait. */
+  explain?: boolean;
   onProgress?: (done: number, counts: IntakeCounts) => Promise<void> | void;
 }
 export interface Taken {
   counts: IntakeCounts;
   results: IntakeResult[];
+  would: Would[];
+}
+/** What a delivery would do to one asset (Delivery.explain). */
+export interface Would {
+  asset: { id: string | null; type: string; key: string };
+  /** What the source says of a field, what counts now, and what would count then. */
+  values: { field: string; says: unknown; before: unknown; after: unknown }[];
+  services: string[];
+  exposures: { level: string; via: string }[];
+  /** What its history would say, apart from values. */
+  history: { kind: string; what: string; before: unknown; after: unknown }[];
+  /** What somebody would have to decide about it first. */
+  waits: { kind: string; what: string; says: unknown }[];
 }
 
 const AT_ONCE = 400;
+/** They are known by a name, and a name can change. */
+const NAMED: readonly string[] = ["host", "device", "application"];
 /** Networks at home and at work that nobody registered: never a customer's domain. */
 const INSIDE = /\.(?:local|localdomain|internal|intranet|lan|home|corp|private|arpa|test|invalid|localhost)$/;
 export const sha = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -96,30 +113,30 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
   const results: IntakeResult[] = [];
   const counts = noCounts();
   const now = d.observedAt ?? new Date();
-  const wanted: Wanted[] = [];
-  d.assets.forEach((raw, at) => {
-    const read = readOne(raw, at, d, now);
-    if ("result" in read) results.push(read);
-    else wanted.push(read);
-  });
-  counts.rejected = results.length;
-
-  // The same asset twice in one delivery: the second meets what the first one made.
-  const rounds: Wanted[][] = [];
+  // The same asset twice in one delivery: the second meets what the first one made. Only their places are kept here, and
+  // each is read again when its turn comes: a large scan would be in memory twice otherwise.
+  const rounds: number[][] = [];
   const nth = new Map<string, number>();
-  for (const w of wanted) {
-    const key = `${w.type} ${w.network ?? ""} ${w.key}`;
+  for (let at = 0; at < d.assets.length; at++) {
+    const read = readOne(d.assets.at(at), at, d, now);
+    if ("result" in read) {
+      results.push(read);
+      continue;
+    }
+    const key = `${read.type} ${read.network ?? ""} ${read.key}`;
     const n = nth.get(key) ?? 0;
     nth.set(key, n + 1);
-    (rounds[n] ??= []).push(w);
+    (rounds[n] ??= []).push(at);
   }
+  counts.rejected = results.length;
   const made = new Set<string>();
+  const would: Would[] = [];
   const known = await context(db, d);
   for (const round of rounds) {
     for (let i = 0; i < round.length; i += AT_ONCE) {
-      const part = round.slice(i, i + AT_ONCE);
+      const part = round.slice(i, i + AT_ONCE).map((at) => readOne(d.assets.at(at), at, d, now) as Wanted);
       const some = d.preview
-        ? await new Chunk(db, d, known, part, made).plan()
+        ? await new Chunk(db, d, known, part, made, would).plan()
         : await db.transaction(
             async (tx) => {
               // One at a time for each customer: two sources that see the same new address at once would both make it.
@@ -137,14 +154,14 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
     }
   }
   results.sort((a, b) => a.at - b.at);
-  return { counts, results };
+  return { counts, results, would };
 }
 
 function readOne(raw: unknown, at: number, d: Delivery, now: Date): Wanted | IntakeResult {
   const read = assetSchema.safeParse(raw);
   const value = (raw as { value?: unknown } | null)?.value;
   const what = typeof value === "string" && value ? value.slice(0, 200) : `Number ${at + 1}`;
-  const no = (why: string): IntakeResult => ({ at, what, result: "rejected", why: [why] });
+  const no = (why: string): IntakeResult => ({ at, what, result: "rejected", why: [why], unread: true });
   if (!read.success) return no(read.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "The asset"}: ${i.message}`).join("; "));
   const r = read.data;
   const id = identify(r.type, r.value);
@@ -159,14 +176,17 @@ function readOne(raw: unknown, at: number, d: Delivery, now: Date): Wanted | Int
 
 /** What stays the same for the whole delivery. */
 async function context(db: Db, d: Delivery) {
-  const [policy, defs, sources, finder, manual] = await Promise.all([
+  const mapping = mappingSchema.catch({ fields: [], people: [] }).parse(d.source.mapping ?? {});
+  const [policy, all, sources, finder, manual] = await Promise.all([
     inventoryPolicy(db, d.customerId),
-    assetFields(db),
+    assetFields(db, { archived: true }),
     db.InventorySource.all(),
-    finderFor(db, d.customerId, mappingSchema.catch({ fields: [], people: [] }).parse(d.source.mapping ?? {})),
+    finderFor(db, d.customerId, mapping),
     byHand(db),
   ]);
-  return { policy, defs: new Map(defs.map((f) => [f.key, f])), leads: leading(sources.map(withRules)), finder, manual, mapping: mappingSchema.catch({ fields: [], people: [] }).parse(d.source.mapping ?? {}) };
+  const map = (list: AssetField[]) => new Map(list.map((f) => [f.key, f]));
+  // Nothing new goes into a field in the archive. What is in it is still people or groups, or a value.
+  return { policy, defs: map(all.filter((f) => !f.archivedAt)), kept: map(all), leads: leading(sources.map(withRules)), finder, manual, mapping };
 }
 type Known = Awaited<ReturnType<typeof context>>;
 
@@ -231,14 +251,25 @@ class Chunk {
   private uses = new Map<string, Row<"InventoryCertificateUse">[]>();
   private relations = new Map<string, Row<"InventoryRelation">>();
   private externals = new Map<string, string>();
+  /** Those that became part of another one, by "<space> <type> <key>". */
+  private readonly merged = new Map<string, string>();
+  /** The one it is about by its own name, when that became part of another one (merge.ts). */
+  private as: string | undefined;
+  /** Which asset each became, when that is another one than itself. */
+  private readonly final = new Map<string, string>();
+  /** Which network somebody chose, for an address that is in several: "<type> <key>" → its id. */
+  private readonly chosen = new Map<string, string>();
+  /** What was waiting for one of these to be here. */
+  private readonly answered = { keys: [] as string[], domains: [] as string[], fields: [] as { asset: string; field: string; at: string }[] };
 
   constructor(
     private readonly db: Db,
     private readonly d: Delivery,
     private readonly known: Known,
     private readonly wanted: Wanted[],
-    /** What a preview would have made by now. */
+    /** What this delivery made by now, or would have made, and what it asked about all of it. */
     private readonly made: Set<string>,
+    private readonly would: Would[] = [],
   ) {}
 
   private get source() {
@@ -254,9 +285,26 @@ class Chunk {
     const results = this.wanted.map((w) => this.one(w));
     this.link();
     this.settleAll();
+    if (this.d.explain) this.would.push(...[...this.drafts.values()].filter((x) => this.said.has(x)).map((x) => this.explain(x)));
     const keys = [...this.out.proposals.keys()];
     if (keys.length) this.proposals = new Map((await this.db.InventoryProposal.where((p) => p.key.in(keys)).all()).map((p) => [p.key, p]));
     return results.map((r) => r());
+  }
+
+  /** The assets that the report is about, apart from those it only leads to. */
+  private readonly said = new Set<Draft>();
+  private explain(draft: Draft): Would {
+    const { row } = draft;
+    const known = (v: unknown) => (isNothing(v) ? null : v);
+    const fields = [...new Set(draft.facts.filter((f) => f.dirty && f.field !== "names" && f.sourceId === this.source.id).map((f) => f.field))];
+    return {
+      asset: { id: draft.isNew ? null : row.id, type: row.type, key: row.key },
+      values: fields.map((field) => ({ field, says: draft.facts.find((f) => f.field === field && f.dirty)!.value, before: known(this.current({ row, facts: draft.was }, field)), after: known(this.current(draft, field)) })),
+      services: [...draft.services.values()].filter((s) => s.dirty).map(portName),
+      exposures: draft.exposures.filter((e) => e.dirty).map(({ level, via }) => ({ level, via })),
+      history: this.out.changes.filter((c) => c.assetId === row.id && !["created", "filled", "changed"].includes(String(c.kind))).map((c) => ({ kind: String(c.kind), what: String(c.what), before: c.before, after: c.after })),
+      waits: [...this.out.proposals.values()].filter((p) => p.assetId === row.id).map((p) => ({ kind: String(p.kind), what: String(p.what), says: p.suggested })),
+    };
   }
 
   // ── Reading ──
@@ -282,6 +330,10 @@ class Chunk {
       db.InventoryAsset.where(of).where({ type: "domain", mergedIntoId: null }).distinct("registered").select("registered").all(),
     ]);
     this.registered = new Set(open.map((o) => o.registered));
+    if (this.wanted.some((w) => w.network === undefined)) {
+      const answers = await db.InventoryProposal.where({ ...of, sourceId: this.source.id, reason: "ambiguous", state: "accepted" }).where((p) => p.what.in([...new Set(this.wanted.map((w) => w.key))])).select("what", "spaceId", "suggested").all();
+      for (const a of answers) if (a.spaceId) this.chosen.set(`${(a.suggested as { type?: string }).type} ${a.what}`, a.spaceId);
+    }
     for (const e of called) this.externals.set(e.externalId, e.assetId);
     const rows = new Map(named.map((a) => [a.id, a]));
     // What was merged is found as the one it became, however often that happened.
@@ -298,8 +350,9 @@ class Chunk {
     for (const a of rows.values()) {
       const to = final(a.id);
       if (to) this.ids.set(`${a.spaceId} ${a.type} ${a.key}`, to.id);
+      if (a.mergedIntoId) this.merged.set(`${a.spaceId} ${a.type} ${a.key}`, a.id);
+      if (to) this.final.set(a.id, to.id);
     }
-    for (const [k, id] of this.externals) this.externals.set(k, final(id)?.id ?? id);
     for (const a of rows.values()) if (!a.mergedIntoId) this.known.finder.assets.set(a.key, a.id), this.known.finder.assets.set(a.id, a.id);
 
     const all = [...new Set([...rows.values()].flatMap((a) => final(a.id)?.id ?? []))];
@@ -348,12 +401,13 @@ class Chunk {
     const what = w.key;
     const asked: Chunk["asked"] = [];
     this.asked = asked;
+    this.as = undefined;
     const say = (result: IntakeResult["result"]) => () => ({ at: w.at, what, result, why: w.why });
     // What was decided before is only known once all questions are.
     const wait = () => {
       const open = asked.filter((q) => this.asks(q.key));
       w.why.push(...new Set(open.map((q) => q.why)));
-      return open.length > 0;
+      return open.some((q) => !q.aside);
     };
     const found = this.find(w);
     if ("spaces" in found) {
@@ -373,10 +427,13 @@ class Chunk {
       }
       draft = this.create(w.type, w.key, w.report.name || w.report.value.trim(), found.space, w.ip, w.observedAt);
     }
+    this.said.add(draft);
+    this.as = found.as;
+    this.answered.keys.push(this.question("new", `${found.space.key} ${w.type} ${w.key}`, null));
     const { id } = draft.row;
     const again = this.d.preview && this.made.has(`${found.space.key} ${w.type} ${w.key}`);
     if (draft.isNew) this.made.add(`${found.space.key} ${w.type} ${w.key}`);
-    if (w.report.externalId) this.out.externals.set(w.report.externalId, { id: newId(), assetId: id, sourceId: this.source.id, scope: this.d.customerId ?? "own", externalId: w.report.externalId });
+    if (w.report.externalId) this.out.externals.set(w.report.externalId, { id: newId(), assetId: found.as ?? id, sourceId: this.source.id, scope: this.d.customerId ?? "own", externalId: w.report.externalId });
     this.retire(draft, w);
     const record = this.record(draft, w);
     this.values(draft, w, record);
@@ -385,8 +442,8 @@ class Chunk {
     this.names(draft, w);
     this.relate(draft, w);
     const seen = later(draft.row.lastSeenAt, w.observedAt);
-    // Writing about something isn't seeing it.
-    if ((!this.d.held || draft.isNew) && (seen !== draft.row.lastSeenAt || earlier(draft.row.firstSeenAt, w.observedAt) !== draft.row.firstSeenAt)) {
+    // Writing about something isn't seeing it, and neither is finding it in a register.
+    if (((!this.d.held && w.report.seen !== false) || draft.isNew) && (seen !== draft.row.lastSeenAt || earlier(draft.row.firstSeenAt, w.observedAt) !== draft.row.firstSeenAt)) {
       draft.row = { ...draft.row, lastSeenAt: seen, firstSeenAt: earlier(draft.row.firstSeenAt, w.observedAt) };
       draft.seen = true;
     }
@@ -396,21 +453,29 @@ class Chunk {
     };
   }
 
-  private find(w: Wanted): { space: Space & { isNew?: boolean }; id?: string } | { spaces: Space[] } {
+  private find(w: Wanted): { space: Space & { isNew?: boolean }; id?: string; as?: string } | { spaces: Space[] } {
     const byName = w.report.externalId ? this.externals.get(w.report.externalId) : undefined;
     // An address is what it is. What has a name can get another one, and stays the same machine.
-    const called = byName && ["host", "device", "application"].includes(w.type) ? this.drafts.get(byName) : undefined;
-    if (called?.row.type === w.type) return { space: [...this.spaces.values()].find((s) => s.id === called.row.spaceId)!, id: called.row.id };
-    const at = (space: Space) => this.ids.get(`${space.id} ${w.type} ${w.key}`);
+    const called = byName && NAMED.includes(w.type) ? this.drafts.get(this.final.get(byName) ?? byName) : undefined;
+    const name = (space: Space) => `${space.id} ${w.type} ${w.key}`;
+    if (called && (called.row.type === w.type || byName !== called.row.id)) {
+      const space = [...this.spaces.values()].find((s) => s.id === called.row.spaceId)!;
+      return { space, id: called.row.id, as: byName !== called.row.id ? byName : this.ids.get(name(space)) === called.row.id ? this.merged.get(name(space)) : undefined };
+    }
+    const at = (space: Space) => this.ids.get(name(space));
     if (w.network !== undefined) {
       const space = this.space(w.network);
-      return { space, id: at(space) };
+      return { space, id: at(space), as: this.merged.get(name(space)) };
     }
     const inside = [...this.spaces.values()].filter((s) => s.kind === "internal");
     if (!inside.length) return { space: this.space(DEFAULT_NETWORK) };
     const there = inside.filter((s) => at(s));
-    if (there.length === 1) return { space: there[0]!, id: at(there[0]!) };
+    if (there.length === 1) return { space: there[0]!, id: at(there[0]!), as: this.merged.get(name(there[0]!)) };
+    // Two networks that were found to have the same machine there.
+    if (there.length && new Set(there.map(at)).size === 1) return { space: there[0]!, id: at(there[0]!), as: this.merged.get(name(there[0]!)) };
     if (inside.length === 1) return { space: inside[0]! };
+    const chosen = (there.length ? there : inside).find((s) => s.id === this.chosen.get(`${w.type} ${w.key}`));
+    if (chosen) return { space: chosen, id: at(chosen), as: this.merged.get(name(chosen)) };
     return { spaces: there.length ? there : inside };
   }
 
@@ -423,7 +488,7 @@ class Chunk {
     const draft: Draft = { row, isNew: true, touched: true, seen: true, facts: [], was: [], services: new Map(), exposures: [], relink: true };
     this.drafts.set(row.id, draft);
     this.ids.set(`${space.id} ${type} ${key}`, row.id);
-    if (type === "domain") this.registered.add(row.registered);
+    if (type === "domain") this.registered.add(row.registered), this.answered.domains.push(key);
     this.changed(draft, "created", "", null, { name: row.name }, at);
     // What a field starts with loses against whatever anybody says about it.
     for (const f of this.known.defs.values()) {
@@ -437,16 +502,17 @@ class Chunk {
     this.out.changes.push({ id: newId(), assetId: draft.row.id, customerId: this.d.customerId, kind: kind === "changed" && isNothing(before) ? "filled" : kind, what, before: before ?? null, after: after ?? null, sourceId, byId: this.d.byId ?? null, runId: this.d.runId ?? null, observedAt: iso(at), at: iso(this.receivedAt) });
   }
 
-  /** The questions that the asset at hand leads to. */
-  private asked: { key: string; why: string }[] = [];
+  /** The questions that the asset at hand leads to. `aside`: it is about something else, so this one doesn't wait for the answer. */
+  private asked: { key: string; why: string; aside?: true }[] = [];
   /** Decided against: it doesn't come back. Decided for, and different again since: then it is a new question. */
   private asks(key: string): boolean {
-    return !["dismissed", "kept"].includes(this.proposals.get(key)?.state ?? "open");
+    return !["dismissed", "kept", "corrected"].includes(this.proposals.get(key)?.state ?? "open");
   }
+  private question = (kind: ProposalKind, about: string, suggested: unknown) => sha(canonical([kind, this.source.id, this.d.customerId, about, suggested])).slice(0, 40);
   /** Puts it before somebody. */
   private propose(kind: ProposalKind, reason: ProposalReason, p: { what: string; suggested: unknown; current?: unknown; assetId?: string; spaceId?: string; observedAt: Date; about: string }, why: string) {
     // A new asset is one question, whatever else the source says about it by then.
-    const key = sha(canonical([kind, this.source.id, this.d.customerId, p.about, kind === "new" ? null : p.suggested])).slice(0, 40);
+    const key = this.question(kind, p.about, kind === "new" ? null : p.suggested);
     this.out.proposals.set(key, {
       id: newId(), key, sourceId: this.source.id, runId: this.d.runId ?? null, customerId: this.d.customerId, spaceId: p.spaceId ?? null, assetId: p.assetId ?? null, kind, what: p.what, current: p.current ?? null, suggested: p.suggested, reason,
       state: "open", findingId: this.d.origin?.findingId ?? null, engagementId: this.d.origin?.engagementId ?? null, observedAt: iso(p.observedAt), createdAt: iso(this.receivedAt),
@@ -463,6 +529,8 @@ class Chunk {
   private retire(draft: Draft, w: Wanted) {
     const { row } = draft;
     if (w.report.retired) {
+      // Only its other name or address is gone.
+      if (this.as) return void w.why.push(`It is part of ${row.key} here, which stays`);
       if (row.state !== "active" || (row.lastSeenAt && row.lastSeenAt > w.observedAt)) return;
       const mode = this.mode(this.source.may.creates);
       if (mode === "review") this.propose("retire", "retired", { what: row.key, suggested: { state: "retired" }, current: { state: row.state }, assetId: row.id, observedAt: w.observedAt, about: `${row.id} ${row.revision}` }, "That it is gone waits for approval");
@@ -495,8 +563,9 @@ class Chunk {
     // Only for one that is new, when a person writes it: what they change by hand is what they say, and no more.
     const guess = w.type === "ip" && !host?.provider && (!this.d.held || draft.isNew) ? [r.hostname, ...(r.names ?? [])].map((n) => (n ? hostingOf(n.toLowerCase()) : null)).find(Boolean) : null;
     const given: Record<string, unknown> = {
-      ...(["host", "device", "application"].includes(w.type) && { name: r.name ?? (draft.isNew ? undefined : r.value.trim()) }),
-      ...(w.type === "network" && { name: r.name }),
+      // What another one was called before it became part of this one isn't what this one is called.
+      ...(NAMED.includes(w.type) && !this.as && { name: r.name ?? (draft.isNew || w.key === draft.row.key ? undefined : r.value.trim()) }),
+      ...(w.type === "network" && !this.as && { name: r.name }),
       hostname: r.hostname && (hostKey(r.hostname) ? r.hostname.trim().replace(/\.$/, "") : r.hostname.trim()),
       os: r.os,
       provider: host?.provider !== undefined && (host.provider || this.d.held) ? providerKey(host.provider) : guess?.provider,
@@ -507,13 +576,9 @@ class Chunk {
       ...(r.owner !== undefined && { [OWNER_FIELD]: r.owner }),
       ...(r.team !== undefined && { [TEAM_FIELD]: r.team }),
     };
-    const own = { ...r.fields };
-    for (const m of mapping.fields) {
-      if (!(m.from in own)) continue;
-      const v = own[m.from];
-      delete own[m.from];
-      given[m.to] = typeof v === "string" && Object.hasOwn(m.values, v) ? m.values[v] : v;
-    }
+    // Without what is secret: a field isn't a way around that.
+    const { fields: own } = applyMapping(r.fields ?? {}, mapping.fields.length && r.record ? clean(r.record.data).value : null, mapping);
+    if (typeof own.provider === "string") own.provider = providerKey(own.provider);
     Object.assign(given, own);
 
     for (const [field, raw] of Object.entries(given)) {
@@ -526,7 +591,7 @@ class Chunk {
         continue;
       }
       if (def && !this.d.held && !mayFill(def, this.source.kind as never)) continue;
-      if (def && !appliesTo(def, w.type)) continue;
+      if (def && !appliesTo(def, draft.row.type as AssetType)) continue;
       let read: FieldRead;
       if (field === "system") {
         const id = typeof raw === "string" ? finder.system(raw) : null;
@@ -535,6 +600,8 @@ class Chunk {
       if ("error" in read) w.why.push(read.error);
       else this.value(draft, w, field, read.value, record, read.warning);
     }
+    // It comes in without it, and whoever looks at the delivery sees what is missing.
+    if (draft.isNew) for (const def of defs.values()) if (def.required && appliesTo(def, w.type) && !draft.facts.some((f) => f.field === def.key && !isNothing(f.value))) w.why.push(`${def.label} has to be filled in`);
     if (r.tags) {
       const tags = [...new Set(r.tags)];
       const mode = this.mode(this.source.may.tags);
@@ -548,6 +615,7 @@ class Chunk {
   private value(draft: Draft, w: Wanted, field: string, value: unknown, record: string | null, warning?: string) {
     const mode = this.mode(modeOf(this.source.may, field));
     if (mode === "never") return;
+    this.answered.fields.push({ asset: draft.row.id, field, at: iso(w.observedAt)! });
     const now = this.current(draft, field);
     const label = this.known.defs.get(field)?.label ?? field;
     const ask = (reason: ProposalReason) =>
@@ -566,8 +634,8 @@ class Chunk {
   }
 
   /** What counts for a field right now, in this delivery. */
-  private current(draft: Draft, field: string): unknown {
-    const { is, contacts } = settle(draft.row, draft.facts, this.known.leads, this.known.defs);
+  private current(draft: { row: Asset; facts: readonly Fact[] }, field: string): unknown {
+    const { is, contacts } = settle(draft.row, draft.facts, this.known.leads, this.known.kept);
     if (contacts.has(field)) return contacts.get(field)!.value;
     return field === "system" ? is.systemId : field === "tags" ? is.tags : COLUMN_FACTS.includes(field) ? is[field as "hostname"] : is.fields[field];
   }
@@ -577,9 +645,12 @@ class Chunk {
     const sourceId = o.sourceId ?? this.source.id;
     const held = o.held ?? this.d.held ?? false;
     const before = draft.facts.find((f) => f.field === field && f.sourceId === sourceId);
+    // Two that were merged both go on being seen. What the source says about the one that stayed counts, and not each of them by turns.
+    const as = o.sourceId ? undefined : this.as;
+    if (before && as && field !== "names" && !held && (before.origin as { as?: string } | null)?.as !== as) return false;
     if (before && !held && (before.observedAt > o.at || (before.observedAt.getTime() === o.at.getTime() && !sameValue(before.value, value) && canonical(before.value) > canonical(value)))) return false;
     if (before && before.held === held && before.observedAt.getTime() === o.at.getTime() && sameValue(before.value, value)) return true;
-    const next = { id: before?.id ?? newId(), field, sourceId, value, held, observedAt: o.at, origin: this.d.origin ?? null, byId: this.d.byId ?? null, recordId: null, dirty: true };
+    const next = { id: before?.id ?? newId(), field, sourceId, value, held, observedAt: o.at, origin: as ? { ...this.d.origin, as } : (this.d.origin ?? null), byId: this.d.byId ?? null, recordId: null, dirty: true };
     draft.facts = [...draft.facts.filter((f) => f !== before), next];
     return true;
   }
@@ -587,10 +658,12 @@ class Chunk {
   // ── Services ──
 
   private services(draft: Draft, w: Wanted, record: string | null) {
-    const list = w.report.services ?? [];
+    const r = w.report;
+    const list = r.services ?? [];
     const mode = this.mode(this.source.may.sees);
     if (mode === "never") return;
     if (mode === "review") {
+      if (r.names?.length || r.dns?.length || r.relations?.length || r.certificates?.length) w.why.push(`Names, DNS records, certificates and links from ${this.source.name} are left out as long as what it sees waits for approval`);
       for (const s of list) {
         const there = draft.services.get(portName(s));
         if (there && there.state === s.state && (!s.product || there.product === s.product) && (!s.version || there.version === s.version)) continue;
@@ -601,9 +674,12 @@ class Chunk {
     for (const s of list) this.service(draft, w, s, record);
     for (const c of w.report.certificates ?? []) this.certificate(draft, null, c, w.observedAt);
     for (const transport of ["tcp", "udp"] as const) {
+      const here = new Set(list.filter((s) => s.transport === transport).map((s) => s.port));
+      // A scan of one of its addresses says nothing about what is open on the other.
+      if (this.as || ![...draft.services.values()].some((s) => s.transport === transport && s.state === "open" && !here.has(s.port))) continue;
+      // Read only now: a scan says the same thousand ports again for each address.
       const ranges = portRanges(w.report.scanned?.[transport] ?? "");
       if (!ranges) continue;
-      const here = new Set(list.filter((s) => s.transport === transport).map((s) => s.port));
       for (const s of draft.services.values()) {
         if (s.transport !== transport || s.state !== "open" || here.has(s.port) || s.lastSeenAt >= w.observedAt || !ranges.some(([a, b]) => s.port >= a && s.port <= b)) continue;
         this.changed(draft, "service", portName(s), { state: s.state }, { state: "missing" }, w.observedAt);
@@ -633,8 +709,8 @@ class Chunk {
       ...(s.fingerprints?.length && { fingerprints: s.fingerprints.map(({ kind, value }) => ({ kind, value })) }),
     };
     const isLater = !before || at >= before.lastSeenAt;
-    // A port scan without a name doesn't take away the name that a better one found.
-    const pick = (k: "name" | "product" | "version") => (before && (!isLater || before.held || !said[k]) ? (k === "version" && isLater && !before.held && said.product && said.product !== before.product ? "" : before[k]) : said[k]);
+    // A port scan without a name, or with only a guess, doesn't take away the name that a better one found.
+    const pick = (k: "name" | "product" | "version") => (before && (!isLater || before.held || !said[k] || (k === "name" && s.guessed && before.name)) ? (k === "version" && isLater && !before.held && said.product && said.product !== before.product ? "" : before[k]) : said[k]);
     const next = {
       id: before?.id ?? newId(), assetId: draft.row.id, transport: s.transport, port: s.port,
       state: isLater ? s.state : before.state, name: pick("name"), product: pick("product"), version: pick("version"),
@@ -710,7 +786,7 @@ class Chunk {
         if (!draft.exposures.some((x) => x.level === e.level && x.via === via)) this.propose("exposure", "not_trusted", { what: via || e.level, suggested: { ...e, via, observedAt: undefined }, current: { level: draft.row.exposure, via: draft.row.exposedVia }, assetId: draft.row.id, observedAt: at, about: draft.row.id }, "From where it can be reached waits for approval");
         continue;
       }
-      const key = `${draft.row.id}:${this.source.id}:${service?.id ?? ""}:${via}`;
+      const key = `${draft.row.id}:${this.source.id}:${service?.id ?? ""}:${via}${this.as ? `|${this.as}` : ""}`;
       const old = draft.exposures.find((x) => x.key === key);
       if (old && old.observedAt >= at && !this.d.held) continue;
       draft.exposures = [...draft.exposures.filter((x) => x !== old), { id: old?.id ?? newId(), assetId: draft.row.id, serviceId: service?.id ?? null, sourceId: this.source.id, key, level: e.level, how: e.how ?? (via ? "gateway" : "direct"), via, note: short(e.note, 500), held: !!this.d.held, observedAt: at, byId: this.d.byId ?? null, dirty: true }];
@@ -764,6 +840,11 @@ class Chunk {
     if (!id && !this.registered.has(above)) {
       if (hostingOf(name) || INSIDE.test(name) || this.source.may.creates === "never" || (this.source.may.types.length && !this.source.may.types.includes("domain"))) return;
       this.propose("new", "incomplete", { what: above, suggested: { type: "domain", value: above, observedAt: w.exactAt }, current: { seenAs: name, on: to.row.key }, spaceId: pub.isNew ? undefined : pub.id, observedAt: w.observedAt, about: `${pub.key} domain ${above}` }, `Is ${above} a domain of this customer?`);
+      // One question, however many addresses lead to it: only the first of them mentions it.
+      const question = `question ${above}`;
+      if (this.made.has(question)) this.asked.pop();
+      else this.asked.at(-1)!.aside = true;
+      this.made.add(question);
       return;
     }
     const mode = this.mode(this.source.may.creates);
@@ -807,7 +888,7 @@ class Chunk {
     for (const draft of this.drafts.values()) {
       const { row } = draft;
       if (draft.facts.some((f) => f.dirty) || draft.isNew) {
-        const { is, contacts } = settle(row, draft.facts, this.known.leads, this.known.defs);
+        const { is, contacts } = settle(row, draft.facts, this.known.leads, this.known.kept);
         if (!draft.isNew) for (const c of valueChanges(row as unknown as Settled, is)) this.changed(draft, c.what === "tags" ? "tag" : "changed", c.what, c.before, c.after, c.observedAt, c.sourceId);
         for (const [field, c] of contacts) {
           if (!draft.facts.some((f) => f.field === field && f.dirty)) continue;
@@ -830,8 +911,8 @@ class Chunk {
   }
   /** Who was in the field before this delivery. */
   private contactsNow(draft: Draft, field: string): Who[] {
-    const w = settle(draft.row, draft.was, this.known.leads, this.known.defs).contacts.get(field);
-    return isWho(this.known.defs.get(field)?.type ?? "") ? (w?.value ?? []) : [];
+    const w = settle(draft.row, draft.was, this.known.leads, this.known.kept).contacts.get(field);
+    return isWho(this.known.kept.get(field)?.type ?? "") ? (w?.value ?? []) : [];
   }
 
   // ── Writing ──
@@ -866,9 +947,13 @@ class Chunk {
       ["assetId", "transport", "port"], ["state", "name", "product", "version", "tls", "data", "held", "sourceId", "firstSeenAt", "lastSeenAt"],
     );
     await put(db, "InventoryEndpoint", { id: "text", serviceId: "text", host: "text", path: "text", kind: "text", data: "jsonb", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp" }, [...out.endpoints.values()], ["serviceId", "host", "path", "kind"], ["data", "sourceId", "firstSeenAt", "lastSeenAt"]);
-    await put(db, "InventoryObservation", { id: "text", assetId: "text", serviceId: "text", sourceId: "text", runId: "text", kind: "text", hash: "text", data: "jsonb", firstAt: "timestamp", lastAt: "timestamp", exactAt: "text", times: "integer", receivedAt: "timestamp" }, out.observations, ["sourceId", "hash", "firstAt"]);
-    const withRecord = out.observations.filter((o) => o.recordHash);
-    if (withRecord.length) await db.run(sql`UPDATE "InventoryObservation" o SET "recordId" = r.id FROM unnest(${withRecord.map((o) => o.id as string)}::text[], ${withRecord.map((o) => o.recordHash as string)}::text[]) AS x(id, hash) JOIN "InventoryRecord" r ON r."sourceId" = ${this.source.id} AND r.hash = x.hash WHERE o.id = x.id`);
+    // The same record from before keeps its id, so which one it is, is only known now.
+    const hashes = [...new Set(out.observations.flatMap((o) => (o.recordHash as string | null) ?? []))];
+    const kept = new Map(hashes.length ? (await db.InventoryRecord.where((r) => and(r.sourceId.eq(this.source.id), r.hash.in(hashes))).select("id", "hash").all()).map((r) => [r.hash, r.id]) : []);
+    await put(
+      db, "InventoryObservation", { id: "text", assetId: "text", serviceId: "text", sourceId: "text", runId: "text", recordId: "text", kind: "text", hash: "text", data: "jsonb", firstAt: "timestamp", lastAt: "timestamp", exactAt: "text", times: "integer", receivedAt: "timestamp" },
+      out.observations.map(({ recordHash, ...o }) => ({ ...o, recordId: kept.get(recordHash as string) ?? null })), ["sourceId", "hash", "firstAt"],
+    );
     await change(db, "InventoryObservation", { lastAt: "timestamp", exactAt: "text", times: "integer", runId: "text" }, [...new Map(out.seenAgain.map((o) => [o.id, o])).values()]);
 
     await put(db, "InventoryCertificate", { id: "text", key: "text", customerId: "text", sha256: "text", subject: "text", issuer: "text", names: "text[]", serial: "text", notBefore: "timestamp", notAfter: "timestamp", chain: "text[]", data: "jsonb", createdAt: "timestamp" }, [...out.certificates.values()], ["key"]);
@@ -891,7 +976,16 @@ class Chunk {
   }
 
   private async writeProposals() {
+    // Whether it should be here isn't a question once it is. What this source says about it comes in on its own from now on.
+    const { keys, domains, fields } = this.answered;
+    if (keys.length) await this.db.run(sql`UPDATE "InventoryProposal" SET state = 'outdated' WHERE state = 'open' AND key = ANY(${keys}::text[]) AND reason = 'not_trusted'`);
+    if (domains.length) await this.db.run(sql`UPDATE "InventoryProposal" SET state = 'outdated' WHERE state = 'open' AND kind = 'new' AND reason = 'incomplete' AND "customerId" IS NOT DISTINCT FROM ${this.d.customerId} AND what = ANY(${domains}::text[])`);
     const all = [...this.out.proposals.values()];
+    // What a source says now about a field takes the place of what it said before, whether that has to be asked or not.
+    if (fields.length) {
+      await this.db.run(sql`UPDATE "InventoryProposal" p SET state = 'outdated' FROM unnest(${fields.map((f) => f.asset)}::text[], ${fields.map((f) => f.field)}::text[], ${fields.map((f) => f.at)}::timestamp[]) AS x(asset, field, at)
+        WHERE p.state = 'open' AND p.kind = 'value' AND p."sourceId" = ${this.source.id} AND p."assetId" = x.asset AND p.what = x.field AND p."observedAt" <= x.at AND p.key <> ALL(${all.map((q) => q.key as string)}::text[])`);
+    }
     if (!all.length) return;
     const again = all.filter((p) => this.asks(p.key as string));
     if (!again.length) return;
@@ -900,11 +994,11 @@ class Chunk {
       { id: "text", key: "text", sourceId: "text", runId: "text", customerId: "text", spaceId: "text", assetId: "text", kind: "text", what: "text", current: "jsonb", suggested: "jsonb", reason: "text", state: "text", findingId: "text", engagementId: "text", observedAt: "timestamp", createdAt: "timestamp" },
       again, ["key"], ["runId", "spaceId", "current", "suggested", "reason", "state", "observedAt"], ["current"],
     );
-    // A newer suggestion for the same field takes the place of the one before.
-    const values = again.filter((p) => p.kind === "value" || p.kind === "exposure");
-    if (values.length) {
-      await this.db.run(sql`UPDATE "InventoryProposal" p SET state = 'outdated' FROM unnest(${values.map((v) => v.assetId as string)}::text[], ${values.map((v) => v.what as string)}::text[], ${values.map((v) => v.key as string)}::text[]) AS x(asset, what, key)
-        WHERE p.state = 'open' AND p."sourceId" = ${this.source.id} AND p."assetId" = x.asset AND p.what = x.what AND p.kind = 'value' AND p.key <> x.key AND p.key <> ALL(${values.map((v) => v.key as string)}::text[])`);
+    // The same for tags, ports and ways to reach it, which are asked about by what they are.
+    const others = again.filter((p) => p.assetId && ["value", "exposure", "service"].includes(p.kind as string));
+    if (others.length) {
+      await this.db.run(sql`UPDATE "InventoryProposal" p SET state = 'outdated' FROM unnest(${others.map((v) => v.assetId as string)}::text[], ${others.map((v) => v.what as string)}::text[], ${others.map((v) => v.kind as string)}::text[], ${others.map((v) => v.observedAt as string)}::timestamp[]) AS x(asset, what, kind, at)
+        WHERE p.state = 'open' AND p."sourceId" = ${this.source.id} AND p."assetId" = x.asset AND p.what = x.what AND p.kind = x.kind AND p."observedAt" <= x.at AND p.key <> ALL(${others.map((v) => v.key as string)}::text[])`);
     }
   }
 
@@ -934,7 +1028,7 @@ class Chunk {
 
 const ASSET = {
   id: "text", spaceId: "text", customerId: "text", type: "text", key: "text", name: "text", hostname: "text", names: "text", ipKey: "text", ipLast: "text", prefix: "integer", registered: "text", exposure: "text", exposedVia: "text", environment: "text", systemId: "text",
-  provider: "text", region: "text", asn: "integer", asnName: "text", country: "text", os: "text", tags: "text[]", inheritedTags: "text[]", fields: "jsonb", winners: "jsonb", firstSeenAt: "timestamp", lastSeenAt: "timestamp", state: "text", revision: "integer", createdById: "text", createdAt: "timestamp", updatedAt: "timestamp",
+  provider: "text", region: "text", asn: "float8", asnName: "text", country: "text", os: "text", tags: "text[]", inheritedTags: "text[]", fields: "jsonb", winners: "jsonb", firstSeenAt: "timestamp", lastSeenAt: "timestamp", state: "text", revision: "integer", createdById: "text", createdAt: "timestamp", updatedAt: "timestamp",
 } as const;
 
 /**

@@ -125,7 +125,7 @@
     "script": "Skript",
     "claudeHelp": "Kjør dette i en terminal på maskinen der du bruker Claude Code.",
     "mcpHelp": "Til innstillingsfilen i Cursor, VS Code og de fleste andre verktøy som bruker MCP. Hold filen utenfor Git.",
-    "scriptHelp": "Kommandolinjeverktøyet og bibliotekene for Python og Go leser disse to variablene. Den siste linjen viser oppdragene nøkkelen kan åpne.",
+    "scriptHelp": "Kommandolinjeverktøyet og bibliotekene for Python og Go leser disse to variablene. Den siste linjen viser hva nøkkelen kan gjøre.",
     "notForAi": "Nøkkelen virker med REST-API-et. For Claude Code og andre AI-agenter logger du inn fra appen eller oppretter en agent, så det de sender inn, venter i triage.",
     "reach": {
       "owner": "Alle oppdrag {{name}} kan skrive i",
@@ -138,7 +138,9 @@
       "unseen_other": "{{count}} oppdrag du ikke kan åpne",
       "own": "Bare oppdrag den oppretter",
       "none": "Ingen oppdrag lenger",
-      "themes": "Bare rapporttemaer, ingen oppdrag"
+      "themes": "Bare rapporttemaer, ingen oppdrag",
+      "noEngagements": "Ingen oppdrag",
+      "inventory": "Eiendelsoversikten til {{whose}}."
     },
     "canDo": "Kan {{what}}.",
     "of": "{{key}}, for {{person}}",
@@ -175,9 +177,31 @@
     "notForConsultancies": "{{name}} jobber i et konsulentselskap, så agentene deres kan ikke redigere rapporttemaene deres.",
     "worksOnThemes": "Nøkkelen virker på rapporttemaer, og ikke i noe oppdrag.",
     "inventory": "Legge til i eiendelsoversikten",
-    "inventoryHelp": "Nettverk, verter, domener, tjenester og skjermbilder, for kundene du velger. Den kan ikke lese det som er der. Av til du slår den på.",
+    "inventoryHelp": "Nettverk, verter, domener, tjenester og skjermbilder, for kundene du velger. Av til du slår den på.",
     "inventory_read": "Lese eiendelsoversikten",
-    "inventory_readHelp": "Alt du kan se der, for kundene du velger. Av til du slår den på."
+    "inventory_readHelp": "Alt du kan se der, for kundene du velger. Av til du slår den på.",
+    "inventories": "Eiendelsoversikt",
+    "allCustomers": "Alle kunder",
+    "someCustomers": "Valgte kunder",
+    "allCustomersHelp": "Alle kunder du kan åpne, også nye, og organisasjonens egen.",
+    "allYourCustomersHelp": "Alle kunder du kan åpne, også nye.",
+    "findCustomer": "Finn en kunde",
+    "noCustomerMatches": "Ingen kunder passer.",
+    "noInventories": "Det finnes ingen eiendelsoversikt du kan åpne.",
+    "needsInventory": "Velg hvem sin eiendelsoversikt den åpner.",
+    "blind": "Den kan bare legge til eiendeler. Den kan ikke lese oversikten eller legge til skjermbilder, og får ikke vite hva som var der fra før.",
+    "opensInventory": "Den åpner eiendelsoversikten til {{whose}}.",
+    "whose": {
+      "all": "alle kunder",
+      "own": "organisasjonen selv",
+      "none": "ingen kunder lenger",
+      "beyond_one": "{{count}} du ikke kan åpne",
+      "beyond_other": "{{count}} du ikke kan åpne"
+    },
+    "worksInNone": "Nøkkelen virker ikke i noe oppdrag.",
+    "youMayNotAdd": "Du kan ikke endre eiendelsoversikten selv.",
+    "youMayNotReadInventory": "Du kan ikke åpne eiendelsoversikten selv.",
+    "noInventoryForConsultancies": "{{name}} jobber i et konsulentselskap, så agentene deres kan ikke åpne eiendelsoversikten."
   },
   "agents": {
     "about": "La AI-agenter, skannere og skript arbeide i Flawtrail. Det en agent sender inn, venter i triage til et menneske godtar det.",
@@ -226,6 +250,7 @@
     "isActive": "{{name}} er aktiv",
     "isActiveAbout": "API-nøklene og tilkoblingene virker igjen.",
     "isOff": "{{name}} er deaktivert",
-    "cantDesign": "Den kan ikke redigere rapporttemaer nå, fordi den som opprettet nøkkelen, ikke kan administrere dem lenger. Opprett en ny nøkkel."
+    "cantDesign": "Den kan ikke redigere rapporttemaer nå, fordi den som opprettet nøkkelen, ikke kan administrere dem lenger. Opprett en ny nøkkel.",
+    "cantInventory": "Den kan ikke åpne eiendelsoversikten nå, fordi den som opprettet nøkkelen, ikke kan det lenger. Opprett en ny nøkkel."
   }
 }

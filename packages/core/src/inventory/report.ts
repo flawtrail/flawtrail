@@ -82,6 +82,8 @@ export const serviceSchema = z.object({
   state: z.enum(SERVICE_STATES).default("open"),
   /** https, ssh */
   name: words(100).optional(),
+  /** The name is only what usually runs on this port: nobody asked the service. It never takes the place of a name that was seen. */
+  guessed: z.boolean().optional(),
   product: words(200).optional(),
   version: words(100).optional(),
   tls: z.boolean().optional(),
@@ -113,6 +115,8 @@ export const assetSchema = z.object({
   /** The network it is in, where the same addresses are used in several. */
   network: words(120).optional(),
   observedAt: instant.optional(),
+  /** false: it comes from a register, such as who an address belongs to, and doesn't say that it is in use. */
+  seen: z.boolean().optional(),
   hostname: words(253).optional(),
   /** Other names it is known by, or that lead to it. */
   names: z.array(words(253)).max(INVENTORY_LIMITS.names).optional(),
@@ -146,7 +150,7 @@ export const assetSchema = z.object({
   /** Which ports were looked at. Those among them that aren't in `services` are missing now, and only then. */
   scanned: z.object({ tcp: words(20_000).optional(), udp: words(20_000).optional() }).optional(),
   certificates: z.array(certificateSchema).max(200).optional(),
-  dns: z.array(z.object({ type: z.string().trim().toUpperCase().max(10), value: words(4000), ttl: z.number().int().min(0).optional(), observedAt: instant.optional(), endedAt: instant.optional() })).max(500).optional(),
+  dns: z.array(z.object({ type: z.string().trim().toUpperCase().max(10), value: words(4000), ttl: z.number().int().min(0).max(2_147_483_647).optional(), observedAt: instant.optional(), endedAt: instant.optional() })).max(500).optional(),
   relations: z.array(z.object({ kind: z.enum(RELATIONS), to: target, observedAt: instant.optional() })).max(500).optional(),
   /** It isn't there any more, as far as the source knows. */
   retired: z.boolean().optional(),
@@ -155,6 +159,12 @@ export const assetSchema = z.object({
 });
 export type AssetReport = z.input<typeof assetSchema>;
 export type AssetRead = z.output<typeof assetSchema>;
+
+/** The assets of a delivery: an ordinary array, or one that is packed (formats/packed.ts). */
+export interface AssetList {
+  readonly length: number;
+  at(index: number): unknown;
+}
 
 /** What a call or a file says about itself. The assets are read one by one, so that one that is wrong doesn't stop the others. */
 export const reportSchema = z.object({
@@ -183,6 +193,8 @@ export interface IntakeResult {
   result: keyof IntakeCounts;
   /** Why something waits or was left out, each in a sentence. */
   why: string[];
+  /** It was wrong in itself, so what is said about it tells nothing about what is in the inventory. */
+  unread?: true;
 }
 
 /** "1-1000,8080" as ranges. Null: it can't be read, so nothing is taken for missing. */

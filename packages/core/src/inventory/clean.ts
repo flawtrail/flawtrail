@@ -28,6 +28,8 @@ const HEADER_LINE = /^((?:set-)?cookie2?|(?:proxy-)?authorization|x-[\w-]*(?:tok
 
 /** One text without what is secret. */
 export function cleanText(raw: string): { text: string; removed: boolean } {
+  // "443", "nginx": every pattern needs one of these signs, or a key of at least 14 characters. A large scan has a million of them.
+  if (raw.length < 14 && !/[\s:=$\0]/.test(raw)) return { text: raw, removed: false };
   // PostgreSQL has no place for this one.
   const text = raw.replaceAll("\0", "\uFFFD").replace(HEADER_LINE, `$1$2${REMOVED}`);
   const { text: bare, found } = withoutSecrets(text);

@@ -1,4 +1,4 @@
-import { effectivePolicy, readRules, reaches, usualRules, type AssetField, type AssetFieldType, type Policy, type SourceKind, type SourceRules, type ThingType } from "@flawtrail/core/inventory";
+import { BY_HAND, effectivePolicy, readRules, reaches, usualRules, type AssetField, type AssetFieldType, type Policy, type SourceKind, type SourceRules, type ThingType } from "@flawtrail/core/inventory";
 import type { Db, Row } from "../client";
 import { newId } from "../ids";
 import { addAll, count, json } from "../query";
@@ -31,7 +31,7 @@ export async function sourceFor(db: Db, kind: SourceKind, key: string, name: str
   await addAll(db, "InventorySource", [{ id: newId(), kind, key, name, rules: json({ ...usualRules(kind), ...more }) }], { skip: true });
   return withRules((await db.InventorySource.where({ key }).first())!);
 }
-export const byHand = (db: Db) => sourceFor(db, "manual", "manual", "Entered by hand");
+export const byHand = (db: Db) => sourceFor(db, "manual", "manual", BY_HAND);
 
 const FIELDS: { key: string; label: string; type: AssetFieldType; options?: string[]; filterable?: boolean; builtIn?: boolean; help?: string; multiple?: boolean }[] = [
   { key: "asset_owner", label: "Asset owner", type: "person", filterable: true, builtIn: true, help: "Who answers for it. It doesn't give them access." },

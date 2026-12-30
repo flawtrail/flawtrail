@@ -65,7 +65,7 @@ export async function resettle(tx: Db, assetIds: readonly string[], by: By): Pro
     rows.push({ ...is, id: a.id, exposure: exposure.level, exposedVia: exposure.via, revision: a.revision + (touched ? 1 : 0), updatedAt: (touched ? now : a.updatedAt).toISOString() });
   }
   await change(tx, "InventoryAsset", {
-    name: "text", hostname: "text", names: "text", environment: "text", systemId: "text", provider: "text", region: "text", asn: "integer", asnName: "text", country: "text", os: "text", tags: "text[]", fields: "jsonb", winners: "jsonb",
+    name: "text", hostname: "text", names: "text", environment: "text", systemId: "text", provider: "text", region: "text", asn: "float8", asnName: "text", country: "text", os: "text", tags: "text[]", fields: "jsonb", winners: "jsonb",
     exposure: "text", exposedVia: "text", revision: "integer", updatedAt: "timestamp",
   }, rows);
   if (cleared.length) {
@@ -122,13 +122,32 @@ export async function tagAssets(tx: Db, assetIds: readonly string[], o: { add: s
 export async function setState(tx: Db, assets: readonly Pick<Row<"InventoryAsset">, "id" | "customerId" | "state" | "winners" | "revision">[], state: "active" | "archived" | "retired", by: By): Promise<void> {
   const now = new Date().toISOString();
   const these = assets.filter((a) => a.state !== state);
+  if (!these.length) return;
   await change(tx, "InventoryAsset", { state: "text", winners: "jsonb", revision: "integer", updatedAt: "timestamp" }, these.map((a) => {
     const { "@state": _, ...rest } = (a.winners ?? {}) as Record<string, unknown>;
     return { id: a.id, state, winners: state === "active" ? rest : { ...rest, "@state": { source: by.sourceId, at: now, manual: true } }, revision: a.revision + 1, updatedAt: now };
   }));
   await domainsFollow(tx, these.map((a) => a.id));
+  await networksCount(tx, these.map((a) => a.id));
   await writeChanges(tx, these.map((a) => ({ id: newId(), assetId: a.id, customerId: a.customerId, kind: "state", what: "state", before: a.state, after: state, sourceId: by.sourceId, byId: by.byId, observedAt: now, at: now })));
 }
 
-/** For good, with all that hangs on them. Files of pictures go with the next tidying up. */
-export const deleteAssets = (tx: Db, ids: readonly string[]) => tx.InventoryAsset.where((a) => a.id.in([...ids])).deleteAndCount();
+/** The tags of a network in the archive don't count for what is in it any more, and those of one that is back do. */
+export async function networksCount(tx: Db, ids: readonly string[]): Promise<void> {
+  const networks = await tx.InventoryAsset.where((a) => and(a.id.in([...ids]), a.type.eq("network"))).select("customerId", "spaceId", "ipKey", "ipLast").all();
+  if (!networks.length || !(await inventoryPolicy(tx, networks[0]!.customerId)).tags.inherit) return;
+  for (const n of networks) await inheritTags(tx, sql`a."spaceId" = ${n.spaceId} AND a."ipKey" >= ${n.ipKey} AND a."ipLast" <= ${n.ipLast}`);
+}
+
+/** These and all that became part of them, however long ago. */
+export async function partsOf(db: Db, ids: readonly string[]): Promise<string[]> {
+  const rows = await db.rows(sql`WITH RECURSIVE down AS (SELECT id FROM "InventoryAsset" WHERE id = ANY(${[...ids]}::text[]) UNION SELECT a.id FROM "InventoryAsset" a JOIN down ON a."mergedIntoId" = down.id) SELECT id FROM down`, { id: "text" });
+  return rows.map((r) => r.id);
+}
+/** For good, with all that hangs on them and what was merged into them: that would be back otherwise. Files of pictures go with the next tidying up. */
+export async function deleteAssets(tx: Db, ids: readonly string[]): Promise<number> {
+  const all = await partsOf(tx, ids);
+  await tx.InventoryMerge.where((m) => m.goneId.in(all)).deleteAndCount();
+  await tx.InventoryAsset.where((a) => a.id.in(all)).deleteAndCount();
+  return ids.length;
+}

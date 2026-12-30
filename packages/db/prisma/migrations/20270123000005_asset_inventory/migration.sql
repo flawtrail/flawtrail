@@ -1,7 +1,7 @@
 BEGIN;
 
 CREATE TABLE "InventoryAsset" (
-  "asn" int4,
+  "asn" float8,
   "asnName" text DEFAULT '' NOT NULL,
   "country" text DEFAULT '' NOT NULL,
   "createdAt" timestamp(3) DEFAULT (now()) NOT NULL,
@@ -348,9 +348,11 @@ CREATE TABLE "InventorySnapshot" (
   "approvedById" text,
   "assetId" text,
   "assetName" text DEFAULT '' NOT NULL,
+  "declined" jsonb,
   "engagementId" text NOT NULL,
   "field" text NOT NULL,
   "id" text NOT NULL,
+  "kind" text DEFAULT 'taken' NOT NULL,
   "observedAt" timestamp(3) NOT NULL,
   "revision" int4 NOT NULL,
   "sourceName" text DEFAULT '' NOT NULL,
@@ -772,7 +774,7 @@ ALTER TABLE "InventoryImage"
 ADD CONSTRAINT "InventoryImage_redactedId_fkey"
 FOREIGN KEY ("redactedId")
 REFERENCES "Asset" ("id")
-ON DELETE SET NULL
+ON DELETE RESTRICT
 ON UPDATE CASCADE;
 
 ALTER TABLE "InventoryImage"
@@ -963,6 +965,10 @@ FOREIGN KEY ("userId")
 REFERENCES "User" ("id")
 ON DELETE CASCADE
 ON UPDATE CASCADE;
+
+-- Nothing new gets into an engagement that is locked away (locked_engagements).
+CREATE TRIGGER "InventorySnapshot_not_locked" BEFORE INSERT OR UPDATE OF "engagementId" ON "InventorySnapshot" FOR EACH ROW EXECUTE FUNCTION "refuseRowOfLocked"();
+CREATE TRIGGER "InventoryProposal_not_locked" BEFORE INSERT OR UPDATE OF "engagementId" ON "InventoryProposal" FOR EACH ROW EXECUTE FUNCTION "refuseRowOfLocked"();
 
 -- Who sees it is up to each role (Settings, Asset inventory, Access). These have it from the start: whoever manages
 -- everything, those who lead tests, and testers in the house. Consultants, owners and customers don't.

@@ -94,7 +94,8 @@
     "show": "Show sidebar",
     "toggleDark": "Toggle light and dark mode",
     "pluginUpdate": "plugin with a newer version",
-    "pluginUpdates": "plugins with a newer version"
+    "pluginUpdates": "plugins with a newer version",
+    "inventory": "Asset inventory"
   },
   "about": {
     "title": "About {{name}}",
@@ -254,5 +255,16 @@
       "release": "Released to the owner",
       "restore": "Restored"
     }
+  },
+  "filter": {
+    "is": "is",
+    "clear": "Clear the {{name}} filter",
+    "chosen_one": "{{count}} chosen",
+    "chosen_other": "{{count}} chosen",
+    "search": "Search",
+    "searchMore_one": "{{count}} more. Search to find it.",
+    "searchMore_other": "{{count}} more. Search to find them.",
+    "none": "No options.",
+    "loading": "Loading…"
   }
 }

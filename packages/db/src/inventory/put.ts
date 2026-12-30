@@ -4,7 +4,7 @@ import { asIs, joined, sql } from "../sql";
 // Adding or changing thousands of rows in one statement: they go as one Json text, and PostgreSQL makes
 // rows of it. addAll() (query.ts) can't change those that are there.
 
-export type Column = "text" | "text[]" | "jsonb" | "boolean" | "integer" | "timestamp";
+export type Column = "text" | "text[]" | "jsonb" | "boolean" | "integer" | "float8" | "timestamp";
 type Columns = Readonly<Record<string, Column>>;
 
 const named = (name: string) => asIs(`"${name}"`);

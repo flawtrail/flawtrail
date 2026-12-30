@@ -111,7 +111,9 @@
       "imports": "import scans",
       "engagements": "create engagements",
       "report": "edit the report",
-      "themes": "make and edit report themes"
+      "themes": "make and edit report themes",
+      "inventory": "add to the asset inventory",
+      "inventory_read": "read the asset inventory"
     },
     "worksIn": "The key works in {{where}}.",
     "worksInAll": "The key works in every engagement {{name}} can write in.",
@@ -123,7 +125,7 @@
     "script": "Script",
     "claudeHelp": "Run this in a terminal on the computer where you use Claude Code.",
     "mcpHelp": "For the settings file of Cursor, VS Code and most other tools that use MCP. Keep that file out of Git.",
-    "scriptHelp": "The command-line tool and the libraries for Python and Go read these two variables. The last line lists the engagements the key can open.",
+    "scriptHelp": "The command-line tool and the libraries for Python and Go read these two variables. The last line shows what the key can do.",
     "notForAi": "This key works with the REST API. For Claude Code and other AI agents, sign in from the app or create an agent, so that what they submit waits in triage.",
     "reach": {
       "owner": "All engagements {{name}} can write in",
@@ -136,7 +138,9 @@
       "unseen_other": "{{count}} engagements that you can't open",
       "own": "Only engagements it creates",
       "none": "No engagements any more",
-      "themes": "Only report themes, no engagements"
+      "themes": "Only report themes, no engagements",
+      "noEngagements": "No engagements",
+      "inventory": "Asset inventory of {{whose}}."
     },
     "canDo": "Can {{what}}.",
     "of": "{{key}}, for {{person}}",
@@ -171,7 +175,33 @@
     "themesHelp": "All of your organisation's report themes, whatever engagements you select. What it changes is a draft until a person publishes it. Off unless you turn it on.",
     "youMayNotDesign": "You can't manage report themes yourself.",
     "notForConsultancies": "{{name}} works for a consultancy, so their agents can't edit your report themes.",
-    "worksOnThemes": "The key works on report themes, and in no engagement."
+    "worksOnThemes": "The key works on report themes, and in no engagement.",
+    "inventory": "Add to the asset inventory",
+    "inventoryHelp": "Networks, hosts, domains, services and screenshots, for the customers you choose. Off unless you turn it on.",
+    "inventory_read": "Read the asset inventory",
+    "inventory_readHelp": "Everything you can see there, for the customers you choose. Off unless you turn it on.",
+    "inventories": "Asset inventory",
+    "allCustomers": "All customers",
+    "someCustomers": "Selected customers",
+    "allCustomersHelp": "Every customer you can open, including new ones, and your organisation's own.",
+    "allYourCustomersHelp": "Every customer you can open, including new ones.",
+    "findCustomer": "Find a customer",
+    "noCustomerMatches": "No customer matches.",
+    "noInventories": "There is no asset inventory that you can open.",
+    "needsInventory": "Select whose asset inventory it opens.",
+    "blind": "It can only add assets. It can't read the inventory or add screenshots, and isn't told what was there already.",
+    "opensInventory": "It opens the asset inventory of {{whose}}.",
+    "whose": {
+      "all": "all customers",
+      "own": "your organisation",
+      "none": "no customer any more",
+      "beyond_one": "{{count}} that you can't open",
+      "beyond_other": "{{count}} that you can't open"
+    },
+    "worksInNone": "The key works in no engagement.",
+    "youMayNotAdd": "You can't change the asset inventory yourself.",
+    "youMayNotReadInventory": "You can't open the asset inventory yourself.",
+    "noInventoryForConsultancies": "{{name}} works for a consultancy, so their agents can't open your asset inventory."
   },
   "agents": {
     "about": "Let AI agents, scanners and scripts work in Flawtrail. What an agent submits waits in triage until a person accepts it.",
@@ -220,6 +250,7 @@
     "isActive": "{{name}} is active",
     "isActiveAbout": "Its API keys and connections work again.",
     "isOff": "{{name}} is deactivated",
-    "cantDesign": "It can't edit report themes now, because whoever created the key can't manage them any more. Create a new key."
+    "cantDesign": "It can't edit report themes now, because whoever created the key can't manage them any more. Create a new key.",
+    "cantInventory": "It can't open the asset inventory now, because whoever created the key can't do that any more. Create a new key."
   }
 }

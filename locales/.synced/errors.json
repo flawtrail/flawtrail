@@ -66,7 +66,16 @@
     "connectionNoThemes": "This connection can't make or edit report themes. Ask the user to connect you again and turn on Make and edit report themes.",
     "giverMayNotDesign": "Whoever gave you access to report themes can't manage them any more, so you can't either. Ask somebody who can.",
     "youMayNotDesign": "You can't manage report themes yourself, so you can't let an app or an API key do it.",
-    "notForConsultancies": "This agent belongs to somebody from a consultancy, so it can't edit report themes. Choose another owner."
+    "notForConsultancies": "This agent belongs to somebody from a consultancy, so it can't edit report themes. Choose another owner.",
+    "noInventory": "This API key can't add to the asset inventory. Create one with the permission Add to the asset inventory in Settings.",
+    "noInventoryRead": "This API key can't read the asset inventory. Create one with the permission Read the asset inventory in Settings.",
+    "connectionNoInventory": "This connection can't open the asset inventory. Ask the user to connect you again and choose the asset inventory.",
+    "giverMayNotInventory": "Whoever gave you access to the asset inventory can't do that there any more, so you can't either. Ask somebody who can.",
+    "youMayNotInventory": "You can't do this in the asset inventory yourself, so you can't let an app or an API key do it.",
+    "chooseInventory": "Choose whose asset inventory the API key opens.",
+    "inventoriesChanged": "You can no longer open one of these asset inventories. Reload the page and choose again.",
+    "noInventoryForConsultancies": "This agent belongs to somebody from a consultancy, so it can't open the asset inventory. Choose another owner.",
+    "trustedElsewhere": "This source is trusted to add to the asset inventory without review, for the customers an administrator chose. Only somebody who manages the asset inventory can let it in to more."
   },
   "secondStep": {
     "onAlready": "Two-factor authentication is already on.",
@@ -121,7 +130,25 @@
     "section": "That section doesn't exist or was deleted.",
     "version": "That version doesn't exist or was deleted.",
     "theme": "That theme doesn't exist or was deleted.",
-    "component": "That component doesn't exist or was deleted."
+    "component": "That component doesn't exist or was deleted.",
+    "customer": "That customer doesn't exist or was deleted.",
+    "source": "That source doesn't exist or was deleted.",
+    "role": "That role doesn't exist or was deleted.",
+    "field": "That field doesn't exist or was deleted.",
+    "asset": "That asset doesn't exist or was deleted.",
+    "merge": "That merge doesn't exist or was undone.",
+    "run": "That run doesn't exist or was deleted.",
+    "record": "That record doesn't exist or was deleted.",
+    "value": "That value isn't there any more.",
+    "change": "That change doesn't exist or was deleted.",
+    "service": "That service doesn't exist or was deleted.",
+    "delivery": "That delivery doesn't exist or was deleted.",
+    "view": "That view doesn't exist or was deleted.",
+    "target": "That target doesn't exist or was deleted.",
+    "screenshot": "That screenshot doesn't exist or was deleted.",
+    "note": "That note doesn't exist or was deleted.",
+    "inventory": "That inventory doesn't exist or was deleted.",
+    "job": "That job doesn't exist or was deleted."
   },
   "useSignOut": "Use Sign out to end this session.",
   "away": {
@@ -168,5 +195,92 @@
     "otherFile": "This file is another theme than {{name}}. Add it as a new theme.",
     "noWord": "Your role can only download reports as PDF."
   },
-  "onlyToDownload": "This is a file to download. It can't be shown in a page."
+  "onlyToDownload": "This is a file to download. It can't be shown in a page.",
+  "inventory": {
+    "badNetwork": "That isn't a network. Write it as 10.42.0.0/16.",
+    "customerFixed": "These assets belong to different customers. Choose those of one at a time.",
+    "noAssets": "None of these assets are there any more.",
+    "changedMeanwhile": "Somebody changed this asset while you were editing. Close this and look at it again.",
+    "tooManyViews": "You have 200 saved views. Delete one first.",
+    "image": {
+      "format": "That file can't be a screenshot here. Use {{formats}}.",
+      "size": "That picture is too large. It can be at most {{max}} MB.",
+      "pixels": "That picture has too many pixels to be opened safely. Use a smaller one.",
+      "broken": "That picture can't be read. Save it again and try once more.",
+      "none": "Choose a picture first.",
+      "about": "Something in the form isn't right. Check the date and the address.",
+      "service": "That service isn't on this asset any more.",
+      "changed": "Somebody else just changed this screenshot. Open it again.",
+      "noCopy": "Nothing is blacked out in this screenshot, so there is only one copy.",
+      "sharingOff": "Sharing screenshots is turned off in the settings.",
+      "check": "Black out what others shouldn't see, or confirm that there is nothing to hide.",
+      "otherCustomer": "That finding belongs to another customer.",
+      "evidenceNotYours": "Only the engagement's testers can add evidence."
+    },
+    "fieldGone": "That field isn't there any more.",
+    "typeStays": "This field comes with Flawtrail, so its type stays the same.",
+    "cantBecome_one": "{{count}} asset has a value that can't become the new type. Correct it first, or make a new field.",
+    "cantBecome_other": "{{count}} assets have values that can't become the new type. Correct them first, or make a new field.",
+    "fieldStays": "This field comes with Flawtrail, so it can't be archived or deleted.",
+    "fieldInUse_one": "{{count}} asset has a value in this field. Archive the field instead.",
+    "fieldInUse_other": "{{count}} assets have a value in this field. Archive the field instead.",
+    "fieldKeyTaken": "There is a field with the key {{key}} already.",
+    "tooManyFields": "There are {{count}} fields already. Delete one first.",
+    "leftEmpty": "Fill in {{fields}}.",
+    "adminWhole": "An administrator can always do all of this.",
+    "byHandStays": "People may always change the inventory by hand, so there is nothing to set here.",
+    "setInEnrichment": "What findings and engagements give is set under Enrichment.",
+    "noRecord": "Nothing that this source sent is kept for this customer.",
+    "notJson": "That can't be read. Paste one JSON object.",
+    "nothingToTry": "There are no assets in that report.",
+    "whichAsset": "This record doesn't say which asset it is about. Choose a type and write the address or name.",
+    "merge": {
+      "kinds": "These two are different kinds of things, so they can't be the same one."
+    },
+    "sources": {
+      "cantRetry": "This source can't be asked from here. It sends by itself."
+    },
+    "gives": {
+      "off": "Findings don't update the asset inventory here. An administrator can turn it on in the inventory's settings.",
+      "customer": "Findings don't update the asset inventory of this customer.",
+      "engagement": "The findings of this engagement don't update the asset inventory.",
+      "locked": "This engagement is locked, so nothing is sent to the asset inventory.",
+      "notApproved": "This finding has to be approved before it can update the asset inventory.",
+      "scope": {
+        "off": "Engagements don't update the asset inventory here. An administrator can turn it on in the inventory's settings.",
+        "customer": "Engagements don't update the asset inventory of this customer.",
+        "engagement": "This engagement doesn't update the asset inventory. That is chosen in its settings.",
+        "locked": "This engagement is locked, so nothing is sent to the asset inventory.",
+        "notStarted": "The engagement has to be started before it can update the asset inventory."
+      }
+    },
+    "scope": {
+      "closed": "This engagement is closed. Reopen it to make changes.",
+      "changed": "The inventory or the scope changed while you were looking. Check it again.",
+      "cantWrite": "That detail can't be changed for one engagement."
+    },
+    "notYourNote": "Somebody else wrote this note.",
+    "notYourView": "Somebody else saved this view.",
+    "viewForYourself": "You can only save a view for yourself.",
+    "linkNotYours": "Only people who can edit this finding can say which assets it affects."
+  },
+  "inventoryFile": {
+    "empty": "That file is empty.",
+    "unknown": "Flawtrail doesn't know this kind of file. Choose the format yourself, or save it as CSV or Flawtrail's own JSON.",
+    "otherXml": "That is an XML file of a kind that can't be read here ({{root}}).",
+    "packed": "That is a packed file. Unpack it first and choose the file inside.",
+    "nmapText": "That is Nmap's text output. Save the scan as XML instead, with -oX.",
+    "entities": "That file has definitions of its own (a DOCTYPE with entities), and those aren't read because they can be misused.",
+    "broken": "That file is damaged or isn't in the format it says. Export it again and try once more.",
+    "tooLarge": "That file is too large. It can be at most {{mb}} MB.",
+    "newer": "That file is written in a newer version of the format ({{format}}). Update Flawtrail to read it.",
+    "notThis": "That file isn't in the format you chose. Choose another one.",
+    "noColumns": "No column in that file has an address or a name. The first row should have headings such as ip, hostname or domain.",
+    "badPorts": "Those aren't ports. Write them as 22,80,8000-8100.",
+    "format": "Flawtrail doesn't have that format. Choose another one.",
+    "gone": "That file isn't here any more. Choose it again.",
+    "stopped": "The import stopped halfway. Try again. If it stops again, whoever runs Flawtrail can look in the worker's log.",
+    "already": "Somebody else is importing this file right now.",
+    "noImport": "That import isn't here any more. Look for it under Sources."
+  }
 }

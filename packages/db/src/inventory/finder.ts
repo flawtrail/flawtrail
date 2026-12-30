@@ -2,6 +2,7 @@ import { domainKey, parseIp, parseNetwork, whoKey, type Finder, type SourceMappi
 import { and } from "@prisma/orm-postgres/orm-client";
 import { groupsFor, peopleFor } from "../access";
 import type { Db } from "../client";
+import { grouped } from "./settle";
 
 // Which person, group or system a source means. Only by exactly the same name, email address or key, and only when
 // there is one: a wrong owner is worse than none.
@@ -27,14 +28,17 @@ export async function finderFor(db: Db, customerId: string | null, mapping?: Pic
   for (const g of groups) by.group.add(g.id, g.name);
   for (const s of systems) by.system.add(s.id, s.key, s.name);
   // What an administrator matched counts, as long as the person or group is still one of these.
-  const matched = new Map((mapping?.people ?? []).map((m) => [plain(m.name), m]));
+  // The same name can be somebody else at another customer, so there can be several.
+  const matched = grouped(mapping?.people ?? [], (m) => plain(m.name));
   const assets = new Map<string, string>();
   return {
     assets,
     who(name, type) {
-      const m = matched.get(plain(name));
-      const id = type === "person" ? m?.userId : m?.groupId;
-      return (id && by[type].find(id)) || by[type].find(name);
+      for (const m of matched.get(plain(name)) ?? []) {
+        const id = type === "person" ? m.userId : m.groupId;
+        if (id && by[type].find(id)) return id;
+      }
+      return by[type].find(name);
     },
     system: by.system.find,
     asset: (name) => assets.get(name) ?? assets.get(assetKeyOf(name)) ?? null,

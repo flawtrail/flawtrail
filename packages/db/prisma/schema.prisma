@@ -2237,7 +2237,8 @@ model InventoryAsset {
   /// Who hosts it and where: aws, eu-north-1, 16509, SE.
   provider String @default("")
   region String @default("")
-  asn Int?
+  /// Up to 4 294 967 295, which is more than an Int holds.
+  asn Float?
   asnName String @default("")
   country String @default("")
   os String @default("")
@@ -2752,7 +2753,7 @@ model InventoryImage {
   fileId String
   file Asset @relation(name: "InventoryImage_file", fields: [fileId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   redactedId String?
-  redacted Asset? @relation(name: "InventoryImage_redacted", fields: [redactedId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  redacted Asset? @relation(name: "InventoryImage_redacted", fields: [redactedId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   caption String @default("")
   /// What was open. It is text: nobody goes there.
   url String @default("")
@@ -2817,8 +2818,12 @@ model InventorySnapshot {
   text String @default("")
   sourceName String @default("")
   observedAt Moment
+  /// taken: approved from the inventory | written: somebody corrected it here, and only here
+  kind String @default("taken")
   /// current | replaced
   state String @default("current")
+  /// What the inventory said when somebody said no to it. The same isn't offered again.
+  declined Jsonb?
   approvedById String?
   approvedAt CreatedAt
 

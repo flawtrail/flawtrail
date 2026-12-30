@@ -34,10 +34,15 @@ export type AssetState = (typeof ASSET_STATES)[number];
 /** filled: there was nothing before. That isn't a change for somebody who asks what changed. */
 export const CHANGES = ["created", "filled", "changed", "service", "name", "relation", "certificate", "exposure", "tag", "image", "note", "finding", "merged", "separated", "state"] as const;
 export type ChangeKind = (typeof CHANGES)[number];
+/** What people look for in a history. */
+export const CHANGE_GROUPS = {
+  fields: ["changed", "filled"], exposure: ["exposure"], ports: ["service"], names: ["name", "relation"], certificates: ["certificate"], tags: ["tag"], findings: ["finding"], notes: ["note", "image"], asset: ["created", "merged", "separated", "state"],
+} as const satisfies Record<string, readonly ChangeKind[]>;
+export type ChangeGroup = keyof typeof CHANGE_GROUPS;
 
 export const PROPOSALS = ["new", "value", "service", "relation", "exposure", "merge", "retire"] as const;
 export type ProposalKind = (typeof PROPOSALS)[number];
-export const PROPOSAL_REASONS = ["not_trusted", "conflict", "ambiguous", "person_unknown", "incomplete", "retired"] as const;
+export const PROPOSAL_REASONS = ["not_trusted", "conflict", "ambiguous", "person_unknown", "incomplete", "retired", "unsupported"] as const;
 export type ProposalReason = (typeof PROPOSAL_REASONS)[number];
 export const PROPOSAL_STATES = ["open", "accepted", "kept", "corrected", "dismissed", "outdated"] as const;
 
@@ -55,3 +60,5 @@ export type FactKey = (typeof FACTS)[number];
 export const OWNER_FIELD = "asset_owner";
 export const TEAM_FIELD = "support_team";
 export const ENVIRONMENT_FIELD = "environment";
+/** What the source is called that people's own changes come from. The app shows its own words for it. */
+export const BY_HAND = "Entered by hand";

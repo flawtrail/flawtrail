@@ -136,7 +136,12 @@
     "about": "Apps you signed in to Flawtrail from, such as Claude Code. An app works as an agent of its own, unless you let it write in your name.",
     "end": "Disconnect",
     "editsReport": "Edits the report",
-    "editsThemes": "Edits report themes"
+    "editsThemes": "Edits report themes",
+    "inventory": {
+      "read": "Reads the asset inventory",
+      "submit": "Adds to the asset inventory",
+      "both": "Reads and adds to the asset inventory"
+    }
   },
   "profile": {
     "saved": "Profile saved",

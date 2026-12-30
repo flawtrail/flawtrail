@@ -85,6 +85,16 @@ export async function fullEngagement(p: Db, w: People, o: { code?: string; secre
   await p.Email.create({ userId: w.siri.id, kind: "deadline", findingId: first.id, engagementId: e.id, data: { late: true }, key: `deadline:${first.id}`, status: "sent", sentAt: at(21) });
   await p.PluginStore.create({ pluginId: w.plugin.id, scope: `finding:${first.id}`, key: "ticket", value: { key: secret }, findingId: first.id });
   await p.PluginStore.create({ pluginId: w.plugin.id, scope: `engagement:${e.id}`, key: "page", value: text, engagementId: e.id });
+  // An asset of the customer. It stays, and what ties it to this engagement goes.
+  const source = await p.InventorySource.create({ kind: "manual", key: `by-hand:${e.id}`, name: "Entered by hand" });
+  const run = await p.InventoryRun.create({ sourceId: source.id, customerId: w.customer.id });
+  const space = await p.InventorySpace.create({ key: `${w.customer.id}:${e.id}`, name: "Office", customerId: w.customer.id });
+  const asset = await p.InventoryAsset.create({ type: "ip", key: "10.42.16.24", name: "10.42.16.24", spaceId: space.id, customerId: w.customer.id });
+  const service = await p.InventoryService.create({ assetId: asset.id, port: 443, name: "https", firstSeenAt: at(1), lastSeenAt: at(2) });
+  const endpoint = await p.InventoryEndpoint.create({ serviceId: service.id, host: "portal.example", firstSeenAt: at(1), lastSeenAt: at(2) });
+  await p.InventoryFinding.create({ findingId: first.id, assetId: asset.id, serviceId: service.id, endpointId: endpoint.id, observationId: "seen", key: `${first.id}:${asset.id}`, createdById: w.ola.id });
+  await p.InventorySnapshot.create({ engagementId: e.id, target: `url ${secret}`, assetId: asset.id, assetName: secret, revision: 3, field: "environment", value: { text }, text, sourceName: "Entered by hand", observedAt: at(2), kind: "written", declined: { text }, approvedById: w.ola.id });
+  await p.InventoryProposal.create({ sourceId: source.id, runId: run.id, customerId: w.customer.id, spaceId: space.id, assetId: asset.id, kind: "value", what: "environment", current: { text }, suggested: { text }, reason: "conflict", key: secret, state: "accepted", findingId: first.id, engagementId: e.id, observedAt: at(3), decidedAt: at(4), decidedById: w.kari.id });
   await p.PluginRequest.create({ pluginId: w.plugin.id, tool: "search", input: { q: text }, askedById: w.agent.id, engagementId: e.id, findingId: first.id, answer: text, decidedById: w.kari.id, decidedAt: at(15), state: "done" });
   await p.ActivityEvent.create({ actorId: w.kari.id, action: "created_finding", entityType: "finding", entityId: first.id, engagementId: e.id, findingId: first.id, systemId: w.system.id, metadata: { title: secret, number: 1 }, ip: "192.0.2.7" });
   await p.ActivityEvent.create({ actorId: w.agent.id, action: "reported_finding", entityType: "inbox", entityId: item.id, metadata: { title: secret } });

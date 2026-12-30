@@ -10,8 +10,9 @@ import { InventoryError, takeIn, type Delivery } from "./intake";
 
 /** What is kept of those that didn't simply go in. */
 const PROBLEMS = 500;
-/** One that says it is running and hasn't moved for so long was cut off. */
 const CUT_OFF_MS = 10 * 60_000;
+/** One that says it is running for so long was cut off: the server stopped, or the worker did. */
+export const wasCutOff = (run: Pick<Row<"InventoryRun">, "state" | "createdAt">): boolean => run.state === "running" && Date.now() - run.createdAt.getTime() >= CUT_OFF_MS;
 
 export interface Named {
   /** What the sender calls this delivery. The same one again changes nothing. */
@@ -35,7 +36,7 @@ export async function openRun(db: Db, d: Pick<Delivery, "source" | "customerId" 
   const run = (await db.InventoryRun.where({ sourceId: d.source.id, externalId: d.externalId! }).first())!;
   if (run.customerId !== d.customerId) throw new InventoryError(`${d.source.name} already used the id ${d.externalId} for another customer.`);
   if (run.state === "done") return { run, again: true };
-  if (run.state === "running" && Date.now() - run.createdAt.getTime() < CUT_OFF_MS) throw new InventoryError("This delivery is still being read. Try again in a few minutes.");
+  if (run.state === "running" && !wasCutOff(run)) throw new InventoryError("This delivery is still being read. Try again in a few minutes.");
   await db.InventoryRun.where({ id: run.id }).updateFirst({ state, total, done: 0, error: "", createdAt: new Date(), startedById: row.startedById });
   return { run: { ...run, state, total }, again: false };
 }

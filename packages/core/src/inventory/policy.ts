@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ASSET_TYPES, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, THING_TYPES, type AssetType, type SourceKind } from "./words";
+import { canonical } from "./clean";
+import { ASSET_TYPES, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, THING_TYPES, type AssetType, type SourceKind, type ThingType } from "./words";
 
 // How the inventory works, as an administrator set it: for everybody, and what is
 // different for one customer. And what each source may do.
@@ -25,12 +26,17 @@ const typeSchema = z.object({
   archiveDays: z.number().int().min(0).max(3650).default(0),
 });
 
+/** What a finding can say about an asset without anybody reading its text. "software": which port, product and version. */
+export const FINDING_GIVES = ["hostname", "software", "system", "tags"] as const;
+/** What an engagement can say, besides the fields of assets: what somebody corrected in its scope. */
+export const ENGAGEMENT_GIVES = ["hostname", "system", ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, "tags"] as const;
+
 /** What findings, or engagements, may give to the inventory. */
 export const givesSchema = z.object({
   mode: z.enum(["off", "review", "auto"]).default("off"),
   /** Empty: every one of them. "own" for the organisation's own. */
   customers: z.array(z.string().max(64)).max(1000).default([]),
-  fields: z.array(z.string().max(60)).max(100).default(["hostname", "environment", "system", "software", "tags"]),
+  fields: z.array(z.string().max(60)).max(100).default(["hostname", "software", "system"]),
   types: z.array(z.enum(ASSET_TYPES)).default(["ip", "host", "domain", "application"]),
   /** Findings: from which states on. */
   states: z.array(z.enum(["ready", "released"])).default(["ready", "released"]),
@@ -38,6 +44,7 @@ export const givesSchema = z.object({
   creates: z.boolean().default(false),
 });
 export type Gives = z.output<typeof givesSchema>;
+const engagementsGiveSchema = givesSchema.extend({ fields: givesSchema.shape.fields.unwrap().default(["system", ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, "tags"]) });
 
 export const policySchema = z.object({
   types: z.partialRecord(z.enum(THING_TYPES), typeSchema).default({}),
@@ -87,7 +94,7 @@ export const policySchema = z.object({
     })
     .prefault({}),
   findings: givesSchema.prefault({}),
-  engagements: givesSchema.prefault({}),
+  engagements: engagementsGiveSchema.prefault({}),
   /** Reading a scan for findings also adds what it says about assets, where somebody ticks that. */
   scans: z.object({ offer: z.boolean().default(true), ticked: z.boolean().default(false) }).prefault({}),
 });
@@ -114,7 +121,50 @@ export function effectivePolicy(org: unknown, customer?: unknown): Policy {
 }
 /** Names have no hostname, and most have no tags: what they point to says more, and needs the room. */
 const USUAL: Partial<Record<string, z.input<typeof typeSchema>>> = { domain: { columns: ["exposure", "owner", "lastSeen"] }, application: { columns: ["exposure", "system", "owner", "tags", "lastSeen"] } };
-export const typePolicy = (p: Policy, type: AssetType | "service" | "endpoint"): TypePolicy => p.types[type] ?? typeSchema.parse(USUAL[type] ?? {});
+export const typePolicy = (p: Policy, type: ThingType): TypePolicy => p.types[type] ?? typeSchema.parse(USUAL[type] ?? {});
+/** The kinds of asset that lists, searches and forms leave out. What is there is kept, and sources go on adding to it. */
+export const hiddenTypes = (p: Policy): AssetType[] => ASSET_TYPES.filter((t) => !typePolicy(p, t).shown);
+
+/**
+ * What can be different for one customer, a decision each: a customer has the usual one, or all of it of its own. So a
+ * later change for everybody never mixes with half of what somebody chose for one customer.
+ */
+export const POLICY_PARTS = ["history", "records", "images", "tags", "exposure", "findings", "engagements", "scans", ...THING_TYPES.map((t) => `types.${t}` as const)] as const;
+export type PolicyPart = (typeof POLICY_PARTS)[number];
+export type PolicyParts = Partial<Record<PolicyPart, unknown>>;
+const typeOf = (part: PolicyPart): ThingType | null => (part.startsWith("types.") ? (part.slice(6) as ThingType) : null);
+/** One part of it, whole. */
+export function partOf(p: Policy, part: PolicyPart): unknown {
+  const type = typeOf(part);
+  return type ? typePolicy(p, type) : p[part as "history"];
+}
+/** Which parts a customer has of its own. */
+export function ownParts(raw: unknown): PolicyPart[] {
+  const has = isObject(raw) ? raw : {};
+  const types = isObject(has.types) ? has.types : {};
+  return POLICY_PARTS.filter((part) => { const type = typeOf(part); return type ? type in types : part in has; });
+}
+/** These parts read and complete, or what is wrong with them. */
+export function readParts(parts: PolicyParts): { parts: PolicyParts } | { error: string } {
+  const read = policySchema.safeParse(asKept({}, parts));
+  if (!read.success) return { error: read.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
+  return { parts: Object.fromEntries((Object.keys(parts) as PolicyPart[]).map((part) => [part, partOf(read.data, part)])) };
+}
+/** Settings as they are kept, with these parts in place of the ones before. Undefined takes a part out. */
+export function asKept(raw: unknown, parts: PolicyParts): Record<string, unknown> {
+  const { types: before, ...rest } = isObject(raw) ? raw : {};
+  const types: Record<string, unknown> = { ...(isObject(before) ? before : {}) };
+  for (const [part, value] of Object.entries(parts)) {
+    const type = typeOf(part as PolicyPart);
+    const [on, key] = type ? [types, type] : [rest, part];
+    if (value === undefined) delete on[key];
+    else on[key] = value;
+  }
+  return { ...rest, ...(Object.keys(types).length && { types }) };
+}
+/** Of what a customer would have of its own, only what isn't the same as for everybody. */
+export const onlyOwn = (usual: Policy, parts: PolicyParts): PolicyParts =>
+  Object.fromEntries((Object.entries(parts) as [PolicyPart, unknown][]).map(([part, value]) => [part, canonical(value) === canonical(partOf(usual, part)) ? undefined : value]));
 
 /** What one engagement gives, where that is less than the settings allow. */
 export const engagementGivesSchema = z.object({

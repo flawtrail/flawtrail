@@ -29,7 +29,7 @@ interface Original {
 
 const LIGHT = ".light";
 /** Where the copy of a picture goes, or null for what never gets one: a GIF can move, and a drawing is small. */
-export const lightPath = (path: string): string | null => (/^(?:evidence|image)\/.+\.(?:png|jpg|webp)$/.test(path) ? path.replace(/\.\w+$/, LIGHT) : null);
+export const lightPath = (path: string): string | null => (/^(?:evidence|image|inventory)\/.+\.(?:png|jpg|webp)$/.test(path) ? path.replace(/\.\w+$/, LIGHT) : null);
 
 export const canHaveLight = ({ path, size }: Original): boolean => size >= WORTH_IT && !!lightPath(path);
 

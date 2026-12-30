@@ -136,7 +136,12 @@
     "about": "Apper du har logget inn på Flawtrail fra, som Claude Code. En app arbeider som en egen agent, med mindre du lar den skrive i ditt navn.",
     "end": "Koble fra",
     "editsReport": "Redigerer rapporten",
-    "editsThemes": "Redigerer rapporttemaer"
+    "editsThemes": "Redigerer rapporttemaer",
+    "inventory": {
+      "read": "Leser eiendelsoversikten",
+      "submit": "Legger til i eiendelsoversikten",
+      "both": "Leser og legger til i eiendelsoversikten"
+    }
   },
   "profile": {
     "saved": "Profilen er lagret",

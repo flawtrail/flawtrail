@@ -169,6 +169,8 @@
      The chosen part has data-state="checked", or a radio button in it that is chosen. */
   .sk-segmented {
     position: relative;
+    /* Its lines are above its parts, not above a bar that the page scrolls under. */
+    isolation: isolate;
     display: inline-flex;
     flex-wrap: wrap;
     max-width: 100%;

@@ -95,7 +95,7 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
     return existing;
   }
   // The path never has an ending that somebody chose.
-  const ext = mime === DOCX ? "docx" : other ? { [TEXT_MIME]: "txt", [CAPTURE_MIME]: "pcap" }[mime] ?? "bin" : mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg");
+  const ext = mime === DOCX ? "docx" : o.kind === "scan" ? "bin" : other ? { [TEXT_MIME]: "txt", [CAPTURE_MIME]: "pcap" }[mime] ?? "bin" : mime.split("/")[1]!.replace("svg+xml", "svg").replace("jpeg", "jpg");
   const path = `${o.kind}/${hash.slice(0, 2)}/${hash}.${ext}`;
   const size = mime.startsWith("image/") ? imageSize(buf, mime) : null;
   // The record first, and never while the same file is being deleted: whoever deletes it then sees that it is still needed.
