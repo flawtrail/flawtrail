@@ -139,7 +139,7 @@ test("it says whether text can be read against what it is seen with", async ({ p
   const code = panel.getByRole("textbox", { name: "Colour code" });
   await code.fill("#8a8fa3");
   await code.press("Enter");
-  await expect(panel).toContainText("Contrast 3.2, enough for large text only");
+  await expect(panel).toContainText("Contrast 3.2, only for large text");
   await code.fill("#c6cada");
   await code.press("Enter");
   await expect(panel).toContainText("Contrast 1.6, too little for text");
@@ -234,3 +234,32 @@ test("on a phone it fits, has room for a finger and keeps the page still", async
   expect(await scrolled()).toBe(before);
   await expect(panel).toBeVisible();
 });
+
+for (const [label, colors] of [
+  // Black or white text on it: one of them can always be read.
+  ["Primary", ["#5b3fd6", "#ff6e75", "#ffffff", "#000000", "sort of blue", "#8a8fa3"]],
+  // Against the page: enough for text, only for large text, and too little.
+  ["Secondary text", ["#232b30", "#8a8fa3", "#c6cada", "sort of blue", "#5e676d"]],
+] as const) {
+  test(`nothing in the panel moves while it says something else about the contrast: ${label}`, async ({ page }) => {
+    await openColours(page);
+    await swatch(page, label).click();
+    const panel = page.getByRole("dialog", { name: label, exact: true });
+    const code = panel.getByRole("textbox", { name: "Colour code" });
+    const places = async () => {
+      const all = await Promise.all([panel, panel.getByRole("group", { name: "This theme" }), code].map((l) => l.boundingBox()));
+      return all.map((b) => [Math.round(b!.y), Math.round(b!.height)]);
+    };
+    // It grows a little as it opens.
+    await expect(panel).toBeVisible();
+    await panel.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    const before = await places();
+    for (const color of colors) {
+      await code.fill(color);
+      await code.press("Enter");
+      if (color.startsWith("#")) await expect(swatch(page, label)).toHaveAccessibleName(`${label}, ${color}`);
+      else await expect(panel.getByRole("alert")).toBeVisible();
+      expect(await places(), color).toEqual(before);
+    }
+  });
+}

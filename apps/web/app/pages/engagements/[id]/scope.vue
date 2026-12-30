@@ -6,6 +6,7 @@ import { Button, Dialog, EmptyState, Icon, Menu, Segmented, Select, TextArea, Te
 // What the team may test, and what it must leave alone. The lead edits the
 // list as a table and saves it whole; everyone else reads it. What a plugin
 // keeps up to date comes and goes by itself: of that, only the system is chosen.
+// On a narrow screen a target is text, and its fields come when it is pressed.
 
 const { engagement: e, refresh } = useEngagement();
 const { data: ws, load } = useWorkspace();
@@ -83,6 +84,13 @@ const systemOptions = computed(() => [{ value: "none", label: "No system" }, ...
 const systemKey = (id: string) => (ws.value?.systems ?? e.value.systems).find((s) => s.id === id)?.key;
 
 // ── Editing ──
+/** The target whose fields show where there is no room for all of them. */
+const opened = ref<string | null>(null);
+const isOpen = (t: Target, r: Row | null) => opened.value === t.key || !!(r && (r.fresh || !r.value.trim()));
+function openRow(key: string) {
+  opened.value = key;
+  nextTick(() => document.querySelector<HTMLElement>(`[data-scope-row="${key}"] :is(input, [role="combobox"])`)?.focus());
+}
 const showErrors = ref(false);
 function add(inScope: boolean) {
   const last = [...rows.value].reverse().find((r) => r.inScope === inScope);
@@ -251,11 +259,24 @@ onBeforeRouteLeave((to) => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="{ t, row: r, from, both } in section.shown" :key="t.key" :data-scope-row="t.key">
+                <tr v-for="{ t, row: r, from, both } in section.shown" :key="t.key" :data-scope-row="t.key" :data-open="canEdit && isOpen(t, r) || undefined">
+                  <td class="scope-text">
+                    <component :is="canEdit ? 'button' : 'div'" :type="canEdit ? 'button' : undefined" :class="['flex w-full items-start gap-2.5 rounded-md text-left', canEdit && 'outline-offset-4 hover:bg-hover']" @click="canEdit && openRow(t.key)">
+                      <Icon :name="SCOPE_KIND_META[t.kind]?.icon ?? 'box'" :size="15" class="mt-0.5 shrink-0 text-faint" />
+                      <span class="min-w-0 flex-1">
+                        <span class="sr-only">{{ SCOPE_KIND_META[t.kind]?.label ?? t.kind }}</span>
+                        <TechText :text="t.value" class="block font-mono text-[0.8125rem] leading-5 text-ink" />
+                        <span v-if="t.notes" class="mt-0.5 block text-sm text-muted">{{ t.notes }}</span>
+                        <span v-if="t.systemId !== 'none'" class="mt-0.5 block font-mono text-xs text-ink-2">{{ systemKey(t.systemId) }}</span>
+                        <span v-if="both" class="mt-1 flex items-start gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="12" class="mt-0.5 shrink-0" />{{ BOTH(t) }}</span>
+                        <span v-if="canEdit" class="sr-only">{{ $t("app.common.edit") }}</span>
+                      </span>
+                    </component>
+                  </td>
                   <template v-if="canEdit && r">
                     <td class="py-1.5"><Select v-model="r.kind" :options="kindOptions" size="xs" :aria-label="`Type of ${r.value || 'target'}`" /></td>
                     <td class="py-1.5">
-                      <TextField v-model="r.value" :placeholder="SCOPE_KIND_META[r.kind].placeholder" input-class="font-mono text-[0.75rem]" :error="showErrors && !r.value.trim() ? 'Fill in the target or remove the row.' : null" aria-label="Target" />
+                      <TextField v-model="r.value" :placeholder="SCOPE_KIND_META[r.kind].placeholder" input-class="font-mono text-[0.75rem] pointer-coarse:text-[1rem]" :error="showErrors && !r.value.trim() ? 'Fill in the target or remove the row.' : null" aria-label="Target" />
                       <p v-if="both" class="mt-1 flex items-center gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="12" />{{ BOTH(r) }}</p>
                     </td>
                     <td class="hidden py-1.5 md:table-cell"><TextField v-model="r.notes" placeholder="Accounts, restrictions, testing hours" aria-label="Notes" /></td>
@@ -316,6 +337,7 @@ onBeforeRouteLeave((to) => {
 </template>
 
 <style scoped>
+.scope-text { display: none; }
 @container (width < 50rem) {
   .scope-rows, .scope-rows tbody { display: block; }
   .scope-rows thead { display: none; }
@@ -327,7 +349,10 @@ onBeforeRouteLeave((to) => {
     border-bottom: 1px solid var(--sk-line);
   }
   .scope-rows td { display: block; min-width: 0; height: auto; padding: 0; border: none; }
-  .scope-rows td:not(:first-child, .scope-actions) { grid-column: 1 / -1; }
+  .scope-rows td:not(.scope-text, .scope-text + td, .scope-actions) { grid-column: 1 / -1; }
   .scope-rows .scope-actions { grid-area: 1 / 2; align-self: center; }
+  .scope-rows tr:not([data-open]) td:not(.scope-text, .scope-actions), .scope-rows tr[data-open] .scope-text { display: none; }
+  .scope-rows tr:not([data-open]) { padding-block: 0.625rem; }
+  .scope-rows tr:not([data-open]) .scope-actions { align-self: start; }
 }
 </style>

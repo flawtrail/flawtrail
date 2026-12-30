@@ -110,9 +110,12 @@ function setNumber(n: (typeof numbers.value)[number], e: Event) {
 }
 
 // ── Text on it ──
-const legibility = computed(() => {
-  if (!now.value) return { about: $t("ui.color.nothing"), result: $t("ui.color.chooseOne") };
-  if (color.value.getChannelValue("alpha") < 1) return { paper: now.value, about: $t("ui.color.seeThrough"), result: $t("ui.color.contrastUnknown") };
+type Said = { about: string; result: string; warn?: boolean; ink?: string; paper?: string };
+const nothing = () => ({ about: $t("ui.color.nothing"), result: $t("ui.color.chooseOne") });
+const unknown = () => ({ about: $t("ui.color.seeThrough"), result: $t("ui.color.contrastUnknown") });
+const legibility = computed<Said>(() => {
+  if (!now.value) return nothing();
+  if (color.value.getChannelValue("alpha") < 1) return { paper: now.value, ...unknown() };
   const pair = props.against && readColor(props.against.color);
   const other = pair || inkOn(hex.value);
   const ratio = contrast(hex.value, other);
@@ -126,6 +129,12 @@ const legibility = computed(() => {
     result: $t(`ui.color.enough.${enough}`, { contrast: (Math.floor(ratio * 10) / 10).toFixed(1) }),
     warn: enough !== "text",
   };
+});
+/** All that can stand there. It has room for the longest from the start, so that nothing below it moves while somebody drags. */
+const sayings = computed<Said[]>(() => {
+  const about = props.against && readColor(props.against.color) ? [$t("ui.color.against", { what: props.against.label })] : [$t("ui.color.whiteReadsBest"), $t("ui.color.blackReadsBest")];
+  const enough = (["text", "large", "none"] as const).map((e) => ({ result: $t(`ui.color.enough.${e}`, { contrast: "10.0" }), warn: e !== "text" }));
+  return [...about.flatMap((a) => enough.map((e) => ({ about: a, ...e }))), ...(clear.value ? [unknown()] : []), ...(before.value ? [] : [nothing()])];
 });
 
 const groups = computed(() => props.swatches.map((g) => ({ label: g.label, colors: [...new Set(g.colors.flatMap((c) => readColor(c) ?? []))] })).filter((g) => g.colors.length));
@@ -243,16 +252,21 @@ const THUMB = "z-10 size-[1.125rem] rounded-full border-2 border-white shadow-[0
             </label>
           </div>
 
-          <p v-if="unreadable" role="alert" class="min-h-9 text-xs text-danger">{{ $t("ui.color.unreadable") }}</p>
-          <div v-else class="flex items-center gap-2.5 text-xs">
-            <span :class="['grid size-9 shrink-0 place-items-center rounded-md text-sm font-semibold ring-1 ring-ink/15 ring-inset', !legibility.paper && 'sk-no-color']" :style="legibility.paper ? { background: legibility.paper, color: legibility.ink } : undefined" aria-hidden="true">{{ legibility.ink && "Aa" }}</span>
-            <p class="min-w-0">
-              <span class="block text-ink-2">{{ legibility.about }}</span>
-              <span class="flex items-start gap-1 text-muted">
-                <TriangleAlert v-if="legibility.warn" :size="12" class="mt-0.5 shrink-0 text-warning" />
-                {{ legibility.result }}
-              </span>
-            </p>
+          <div class="grid items-center text-xs *:[grid-area:1/1]">
+            <p v-if="unreadable" role="alert" class="text-danger">{{ $t("ui.color.unreadable") }}</p>
+            <p class="invisible" aria-hidden="true">{{ $t("ui.color.unreadable") }}</p>
+            <div :class="['flex items-center gap-2.5', unreadable && 'invisible']">
+              <span :class="['grid size-9 shrink-0 place-items-center rounded-md text-sm font-semibold ring-1 ring-ink/15 ring-inset', !legibility.paper && 'sk-no-color']" :style="legibility.paper ? { background: legibility.paper, color: legibility.ink } : undefined" aria-hidden="true">{{ legibility.ink && "Aa" }}</span>
+              <div class="grid min-w-0 flex-1 items-center *:[grid-area:1/1]">
+                <p v-for="(s, i) in [legibility, ...sayings]" :key="i" :class="{ invisible: i }" :aria-hidden="i ? true : undefined">
+                  <span class="block text-ink-2">{{ s.about }}</span>
+                  <span class="flex items-start gap-1 text-muted">
+                    <TriangleAlert v-if="s.warn" :size="12" class="mt-0.5 shrink-0 text-warning" />
+                    {{ s.result }}
+                  </span>
+                </p>
+              </div>
+            </div>
           </div>
 
           <div v-if="groups.length" class="flex flex-col gap-3 border-t border-line pt-3">

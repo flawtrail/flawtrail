@@ -66,5 +66,9 @@
     "waits": "En agent endret dette, og ingen har lest det ennå",
     "noVersions": "Ingen versjoner ennå. En lagres etter hver time med redigering, ved godkjenning i QA og ved frigivelse.",
     "noSectionVersions": "Ingen versjoner ennå. Teksten lagres når en agent endrer den."
+  },
+  "top": {
+    "severity": "Endre alvorlighetsgrad",
+    "details": "Detaljer"
   }
 }

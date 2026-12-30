@@ -163,7 +163,7 @@ test("the CVSS calculator lights nothing that nobody chose", async ({ page }) =>
   test.skip(isMobile(page), "the same on phones");
   await admin.patch(`/api/findings/${finding}`, { data: { cvssVector: "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:A/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N" } });
   await page.goto(`${base}/${finding}`);
-  await page.getByRole("button", { name: /CVSS/ }).first().click();
+  await page.getByRole("button", { name: /^CVSS/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByText("CVSS 3.1", { exact: true }).click();
   // 3.1 has other answers to this one, so it is open again.

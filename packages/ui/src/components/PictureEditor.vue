@@ -60,11 +60,11 @@ const emit = defineEmits<{ close: [] }>();
 
 type Tool = MarkKind | "select";
 const TOOLS: { id: Tool; label: string; key: string; icon: Component; solid?: boolean; hint: string }[] = [
-  { id: "blackout", label: "Black out", key: "B", icon: RectangleHorizontal, solid: true, hint: "Drag over what nobody should see, or click two corners. It is removed from the saved picture, not just covered." },
+  { id: "blackout", label: "Black out", key: "B", icon: RectangleHorizontal, solid: true, hint: "Drag over what nobody should see, or press two corners. It is removed from the saved picture, not just covered." },
   { id: "blur", label: "Blur", key: "L", icon: Droplets, hint: "Use Black out for passwords. A blur still shows roughly which colours were there." },
-  { id: "box", label: "Box", key: "R", icon: Square, hint: "Drag around what matters, or click two corners." },
+  { id: "box", label: "Box", key: "R", icon: Square, hint: "Drag around what matters, or press two corners." },
   { id: "arrow", label: "Arrow", key: "A", icon: ArrowUpRight, hint: "Drag towards what it should point at, or click where it starts and where it ends." },
-  { id: "crop", label: "Crop", key: "C", icon: Crop, hint: "Drag over the part to keep, or click two corners. The rest isn't in the saved picture." },
+  { id: "crop", label: "Crop", key: "C", icon: Crop, hint: "Drag over the part to keep, or press two corners. The rest isn't in the saved picture." },
   { id: "select", label: "Select", key: "V", icon: MousePointer2, hint: "Click a mark to move it, change its size or delete it." },
 ];
 const NAMES: Record<MarkKind, string> = { blackout: "Black out", blur: "Blur", box: "Box", arrow: "Arrow", crop: "Crop" };

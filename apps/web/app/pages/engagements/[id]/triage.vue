@@ -250,7 +250,7 @@ onKeyStroke(true, (ev) => {
 <template>
   <div class="flex h-full flex-col">
     <!-- Toolbar -->
-    <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-5 py-2.5 lg:px-6">
+    <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5">
       <template v-if="checked.length">
         <Checkbox v-model="allChecked" aria-label="Select all" />
         <span class="text-sm font-medium text-ink">{{ checked.length }} selected</span>
@@ -262,7 +262,7 @@ onKeyStroke(true, (ev) => {
         <Checkbox v-if="items.length && e.access.canWrite" v-model="allChecked" aria-label="Select all" />
         <p class="min-w-0 text-sm text-muted max-sm:flex-1">
           <template v-if="items.length">
-            <span class="font-medium text-ink">{{ plural(items.length, "finding") }}</span> from agents and scans. Accept real findings, merge duplicates and dismiss the rest.
+            <span class="font-medium text-ink">{{ plural(items.length, "finding") }}</span><span class="max-sm:hidden"> from agents and scans. Accept real findings, merge duplicates and dismiss the rest.</span>
           </template>
           <template v-else-if="!error">Nothing to triage.</template>
         </p>
@@ -315,7 +315,7 @@ onKeyStroke(true, (ev) => {
     <!-- Small screens: the preview slides up -->
     <Sheet v-model:open="mobilePreview" side="bottom" :title="detail?.title">
       <div class="sk-scroll max-h-[75vh] overflow-y-auto">
-        <EngTriagePreview v-if="detail" :detail="detail" :engagement-id="e.id" :busy="busy" @accept="accept" @dismiss="askDismiss" @merge="askMerge" @changes="showChanges()" />
+        <EngTriagePreview v-if="detail" :detail="detail" :engagement-id="e.id" :busy="busy" titled @accept="accept" @dismiss="askDismiss" @merge="askMerge" @changes="showChanges()" />
       </div>
     </Sheet>
 

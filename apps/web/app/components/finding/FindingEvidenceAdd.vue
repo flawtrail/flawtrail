@@ -57,6 +57,9 @@ async function markUp() {
   if (f) use(f);
 }
 watch(() => props.picked, choose, { immediate: true });
+/** With a picture in it the form is higher than what is left of a small screen. */
+const form = ref<HTMLElement | null>(null);
+const intoView = () => props.picked && form.value?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 function onDrop(e: DragEvent) {
   dragging.value = false;
   choose(e.dataTransfer?.files?.[0]);
@@ -95,8 +98,8 @@ async function save() {
 </script>
 
 <template>
-  <form class="@container flex flex-col gap-3 rounded-md border border-line bg-panel p-3" @submit.prevent="save" @keydown.esc.stop="emit('cancel')">
-    <div class="flex flex-wrap items-center gap-2">
+  <form ref="form" class="scroll-my-3 @container flex flex-col gap-3 rounded-md border border-line bg-panel p-3" @submit.prevent="save" @keydown.esc.stop="emit('cancel')">
+    <div v-if="!picked" class="flex flex-wrap items-center gap-2">
       <Segmented v-model="kind" size="xs" aria-label="Type of evidence" :options="kinds" />
     </div>
     <TextField v-model="caption" aria-label="Caption" placeholder="Caption, for example “Merchant A refunds merchant B's payment”" />
@@ -119,7 +122,7 @@ async function save() {
       @drop.prevent="onDrop"
     >
       <div v-if="file" class="flex flex-col items-center gap-2">
-        <img v-if="preview" :src="preview" alt="" class="max-h-40 rounded border border-line" />
+        <img v-if="preview" :src="preview" alt="" class="max-h-40 rounded border border-line" @load="intoView" />
         <span v-else class="inline-flex items-center gap-1.5 text-sm text-ink-2"><Icon name="paperclip" :size="14" />{{ file.name }}</span>
         <div class="flex flex-wrap items-center justify-center gap-2">
           <Button v-if="canMarkUp(file)" size="xs" icon="eye-off" @click="markUp">Black out or mark up</Button>

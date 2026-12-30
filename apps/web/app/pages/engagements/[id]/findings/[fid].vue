@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_THEME_TOKENS, NARRATIVE_FIELDS, emptyFields, emptySections, findingTodos, type DocNode, type NarrativeField, type ThemeTokens } from "@flawtrail/core";
+import { DEFAULT_THEME_TOKENS, NARRATIVE_FIELDS, SEVERITIES, SEVERITY_META, emptyFields, emptySections, findingTodos, type DocNode, type NarrativeField, type ThemeTokens } from "@flawtrail/core";
 import { provideEditorEnv } from "@flawtrail/editor";
 import { createRenderContext } from "@flawtrail/renderer";
 import { AvatarStack, Button, Dialog, Icon, Menu, Spinner, Tabs, TextArea, Tooltip, type MenuEntry } from "@flawtrail/ui";
@@ -209,6 +209,8 @@ async function saveTitle() {
 // ── Facts ───────────────────────────────────────────────────────────
 let saving: Promise<void> = Promise.resolve();
 const patch = (p: FindingPatch) => (saving = save(p));
+const facts = ref<HTMLElement | null>(null);
+const severities = computed(() => SEVERITIES.map((s) => ({ label: SEVERITY_META[s].label, checked: s === f.value.severity, onSelect: () => void (s !== f.value.severity && patch({ severity: s })) })));
 async function save(p: FindingPatch) {
   try {
     await api(`/api/findings/${f.value.id}`, { method: "PATCH", body: p });
@@ -429,9 +431,18 @@ const team = computed(() => engagement.value.team);
       <div class="sk-scroll min-w-0 lg:overflow-y-auto">
         <div class="mx-auto max-w-[50rem] min-[110rem]:max-w-[60rem] px-5 pb-24 pt-6 sm:px-8 lg:px-6 xl:px-10">
           <div class="flex flex-wrap items-center gap-2">
-            <SeverityBadge :severity="f.severity" variant="solid" :score="f.cvss?.score ?? null" />
+            <Menu v-if="access.canEdit" :items="severities" width="min-w-44">
+              <button type="button" class="-m-1.5 inline-flex items-center gap-0.5 rounded-lg p-1.5 text-muted hover:bg-hover hover:text-ink">
+                <SeverityBadge :severity="f.severity" variant="solid" :score="f.cvss?.score ?? null" />
+                <Icon name="chevron-down" :size="14" />
+                <span class="sr-only">{{ $t("findings.top.severity") }}</span>
+              </button>
+            </Menu>
+            <SeverityBadge v-else :severity="f.severity" variant="solid" :score="f.cvss?.score ?? null" />
             <FindingStateBadge :state="f.state" />
             <span v-if="f.system" class="inline-flex items-center gap-1 text-xs text-muted"><Icon name="server" :size="12" />{{ f.system.name }}</span>
+            <!-- Beside the text there is only room for them on a large screen. -->
+            <Button size="xs" variant="ghost" icon="list" class="ml-auto lg:hidden" @click="facts?.scrollIntoView({ block: 'start', behavior: 'smooth' })">{{ $t("findings.top.details") }}</Button>
           </div>
           <textarea
             v-if="access.canEdit"
@@ -504,7 +515,7 @@ const team = computed(() => engagement.value.team);
         </div>
       </div>
 
-      <aside class="sk-scroll min-w-0 border-t border-line bg-panel px-5 lg:overflow-y-auto lg:border-l lg:border-t-0" aria-label="Details">
+      <aside ref="facts" class="sk-scroll min-w-0 border-t border-line bg-panel px-5 lg:overflow-y-auto lg:border-l lg:border-t-0" aria-label="Details">
         <div v-if="released" class="border-b border-line py-4">
           <h2 class="mb-3 text-[0.8125rem] font-semibold text-ink">Remediation</h2>
           <FindingRemediationPanel :finding="f" @changed="reload(true)" />

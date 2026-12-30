@@ -65,7 +65,7 @@
     "blackReadsBest": "Svart tekst er lettest å lese på den",
     "enough": {
       "text": "Kontrast {{contrast}}, nok for tekst",
-      "large": "Kontrast {{contrast}}, bare nok for stor tekst",
+      "large": "Kontrast {{contrast}}, bare for stor tekst",
       "none": "Kontrast {{contrast}}, for lite for tekst"
     },
     "area": "{{label}}, metning og lysstyrke",

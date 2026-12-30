@@ -117,6 +117,8 @@ const fullBleed = computed(() => route.path.startsWith(`${base.value}/report`) |
 // Keep the selected tab in view on phones. Secondary pages share the
 // fourth slot with Report and remain reachable from the overflow menu.
 const overview = computed(() => route.path === base.value);
+/** On a phone one line is enough above a finding, which has a bar and a menu of its own. */
+const inFinding = computed(() => !!route.params.fid);
 const fourthTab = computed(() => tabs.value.slice(3).find(active) ?? tabs.value[3]);
 const moreTabs = computed<MenuEntry[]>(() => tabs.value.slice(3)
   .filter((t) => t !== fourthTab.value)
@@ -145,7 +147,7 @@ function toggleNavigation() {
 <template>
   <div v-if="data" class="flex h-full flex-col">
     <header class="eng-header @container/eng shrink-0 border-b border-line bg-panel">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 xl:px-9" :class="[!fullBleed && overview && 'sm:pt-5', !overview && 'lg:py-2']">
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6 xl:px-9" :class="[!fullBleed && overview && 'sm:pt-5', !overview && 'lg:py-2', inFinding && 'max-sm:pt-2 max-sm:pb-0']">
         <button v-if="route.meta.fullBleed" type="button" class="sk-icon-button -ml-2" aria-label="Toggle navigation" @click="toggleNavigation">
           <Icon name="panel-left" :size="18" />
         </button>
@@ -161,7 +163,7 @@ function toggleNavigation() {
               <RefTag :value="e.code" muted />
               <Icon name="chevron-right" :size="13" />
             </NuxtLink>
-            <h1 class="font-display text-xl font-extrabold tracking-[-.035em] text-ink max-sm:text-lg max-sm:leading-tight max-sm:[overflow-wrap:anywhere] sm:truncate max-sm:line-clamp-2" :class="overview && 'sm:text-2xl'" :title="e.title">{{ e.title }}</h1>
+            <h1 class="font-display text-xl font-extrabold tracking-[-.035em] text-ink max-sm:text-lg max-sm:leading-tight max-sm:[overflow-wrap:anywhere] sm:truncate" :class="[overview && 'sm:text-2xl', inFinding ? 'max-sm:line-clamp-1 max-sm:text-sm max-sm:font-semibold max-sm:tracking-normal max-sm:text-muted' : 'max-sm:line-clamp-2']" :title="e.title">{{ e.title }}</h1>
             <EngagementStatusBadge :status="e.status" :class="!overview && 'max-sm:hidden'" />
             <LockedMark v-if="lock.away" />
           </div>
@@ -173,16 +175,16 @@ function toggleNavigation() {
             <span v-if="e.vendor" class="inline-flex items-center gap-1.5"><Icon name="handshake" :size="14" />{{ e.vendor.name }}</span>
           </p>
         </div>
-        <div class="ml-auto flex flex-wrap items-center gap-2" :class="!overview && 'max-sm:gap-0'">
+        <div class="ml-auto flex flex-wrap items-center gap-2" :class="[!overview && 'max-sm:gap-0', inFinding && 'max-sm:hidden', overview && next && 'max-sm:w-full']">
           <Tooltip v-if="full && e.findings.overdue" :content="`${e.findings.overdue} released findings are overdue`">
             <span class="inline-flex items-center gap-1 text-xs font-semibold text-danger"><Icon name="alarm-clock" :size="14" />{{ e.findings.overdue }} overdue</span>
           </Tooltip>
           <template v-if="next">
-            <LinkButton v-if="'to' in next && next.to" :to="next.to" :variant="stepVariant" size="sm" :icon="next.icon" :aria-label="next.label">
+            <LinkButton v-if="'to' in next && next.to" :to="next.to" :variant="stepVariant" size="sm" :icon="next.icon" :aria-label="next.label" :class="overview && 'max-sm:flex-1'">
               <span :class="!overview && 'max-sm:hidden'">{{ next.label }}</span>
               <span v-if="!overview" class="sm:hidden">Deliver</span>
             </LinkButton>
-            <Button v-else :variant="stepVariant" size="sm" :icon="next.icon" @click="setStatus((next as { status: string }).status)">{{ next.label }}</Button>
+            <Button v-else :variant="stepVariant" size="sm" :icon="next.icon" :class="overview && 'max-sm:flex-1'" @click="setStatus((next as { status: string }).status)">{{ next.label }}</Button>
           </template>
           <Menu v-if="menu.length" :items="menu" placement="bottom-end" width="15rem">
             <Button variant="ghost" size="sm" icon="ellipsis" square class="max-sm:size-9" aria-label="More actions" />

@@ -65,7 +65,7 @@
     "blackReadsBest": "Black text is easiest to read on it",
     "enough": {
       "text": "Contrast {{contrast}}, enough for text",
-      "large": "Contrast {{contrast}}, enough for large text only",
+      "large": "Contrast {{contrast}}, only for large text",
       "none": "Contrast {{contrast}}, too little for text"
     },
     "area": "{{label}}, saturation and brightness",

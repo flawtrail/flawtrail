@@ -110,10 +110,59 @@ test("a phone's camera takes a picture as evidence, for a door that was open", a
     await camera.setFiles({ name: "image.jpg", mimeType: "image/jpeg", buffer: Buffer.from(await page.screenshot({ type: "jpeg" })) });
     await expect(region.getByRole("textbox", { name: "Caption" }).first()).toHaveValue(/^Photo \d\d\.\d\d\.\d\d$/);
     await expectNoHorizontalOverflow(page);
+    // It is a picture: nobody is asked what kind of evidence it is.
+    await expect(region.getByRole("radiogroup", { name: "Type of evidence" })).toHaveCount(0);
+    if (page.viewportSize()!.height > 800) await expect(region.getByRole("button", { name: "Add evidence" })).toBeInViewport({ ratio: 1 });
     await region.getByRole("button", { name: "Add evidence" }).tap();
     await expect(region.getByRole("img")).toBeVisible();
   } finally {
     await api.delete(`/api/findings/${id}`);
     await api.dispose();
   }
+});
+
+test("the severity is changed where it is read, and the rest of the details are one press away", async ({ page, playwright, baseURL }) => {
+  const api = await apiAs(playwright, baseURL!, "admin");
+  const base = `/engagements/${(await engagementIds(api))["PT-26-016"]}/findings`;
+  const { id } = (await (await api.post(`/api${base}`, { data: { title: `The badge opens every floor ${Date.now()}`, severity: "medium" } })).json()) as { id: string };
+  try {
+    await page.goto(`${base}/${id}`);
+    await page.getByRole("button", { name: "Change severity" }).tap();
+    await page.getByRole("menuitemcheckbox", { name: "High" }).tap();
+    await expect(page.getByRole("combobox", { name: "Severity" })).toContainText("High");
+    await expect.poll(async () => ((await (await api.get(`/api/findings/${id}`)).json()) as { severity: string }).severity).toBe("high");
+    await page.getByRole("button", { name: "Details", exact: true }).tap();
+    await expect(page.getByRole("combobox", { name: "Severity" })).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalOverflow(page);
+  } finally {
+    await api.delete(`/api/findings/${id}`);
+    await api.dispose();
+  }
+});
+
+test("targets are text until one is pressed, and the triage sheet says the title once", async ({ page, playwright, baseURL }) => {
+  const api = await apiAs(playwright, baseURL!, "admin");
+  const ids = await engagementIds(api);
+  await api.dispose();
+  await page.goto(`/engagements/${ids["PT-26-014"]}/scope`);
+  const rows = page.locator("[data-scope-row]");
+  const target = rows.first().getByRole("button", { name: /^API https:\/\/pay-api.*Edit$/ });
+  await expect(target).toContainText("Merchant and internal APIs. Two merchant accounts in the test environment, one in production.");
+  await expect(rows.getByRole("textbox")).toHaveCount(0);
+  await target.tap();
+  await expect(rows.first().getByRole("textbox", { name: "Target" })).toHaveValue("https://pay-api.nordlys.example/v2");
+  await expect(rows.nth(1).getByRole("textbox")).toHaveCount(0);
+  // One that is new has nothing to read yet.
+  await page.getByRole("button", { name: "Add a target" }).tap();
+  await expect(rows.nth(3).getByRole("textbox", { name: "Target" })).toBeFocused();
+  await expectNoHorizontalOverflow(page);
+
+  await page.goto(`/engagements/${ids["PT-26-016"]}/triage`);
+  const first = page.locator("[data-queue]").first();
+  const title = (await first.getByRole("button").first().innerText()).trim();
+  await first.getByRole("button", { name: title }).tap();
+  const sheet = page.getByRole("dialog", { name: title });
+  await expect(sheet.getByRole("heading", { name: title })).toHaveCount(1);
+  await expect(sheet.getByRole("link", { name: "Open the finding" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });

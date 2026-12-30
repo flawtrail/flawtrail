@@ -18,7 +18,7 @@ export interface TriageDetail extends FindingContentsData {
   changedByAgent?: AgentChange | null;
 }
 
-defineProps<{ detail: TriageDetail; engagementId: string; busy?: boolean; keys?: boolean; /** Some are ticked: the filled button is the one for those. */ ticked?: boolean }>();
+defineProps<{ detail: TriageDetail; engagementId: string; busy?: boolean; keys?: boolean; /** Some are ticked: the filled button is the one for those. */ ticked?: boolean; /** Its title stands above it already. */ titled?: boolean }>();
 const emit = defineEmits<{ accept: []; dismiss: []; merge: [into?: string]; changes: [] }>();
 </script>
 
@@ -28,14 +28,14 @@ const emit = defineEmits<{ accept: []; dismiss: []; merge: [into?: string]; chan
       <Button :variant="ticked ? 'secondary' : 'primary'" icon="check" :disabled="busy" :shortcut="keys ? 'A' : undefined" @click="emit('accept')">Accept</Button>
       <Button variant="secondary" icon="git-merge" :disabled="busy" :shortcut="keys ? 'M' : undefined" @click="emit('merge')">Merge into…</Button>
       <Button variant="ghost" icon="circle-slash" :disabled="busy" :shortcut="keys ? 'D' : undefined" @click="emit('dismiss')">Dismiss</Button>
-      <Tooltip content="Open as a finding page">
+      <Tooltip v-if="!titled" content="Open as a finding page">
         <LinkButton :to="`/engagements/${engagementId}/findings/${detail.id}`" variant="ghost" icon="external-link" square class="ml-auto" aria-label="Open as a finding page" />
       </Tooltip>
     </div>
 
     <div class="flex flex-col gap-6 px-5 py-5 lg:px-7">
       <header class="flex flex-col gap-2">
-        <h2 class="text-lg font-semibold leading-snug tracking-tight text-ink">{{ detail.title }}</h2>
+        <h2 v-if="!titled" class="text-lg font-semibold leading-snug tracking-tight text-ink">{{ detail.title }}</h2>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
           <SeverityBadge :severity="detail.severity" />
           <CvssBadge v-if="detail.cvss" :cvss="detail.cvss" :rated="detail.severity" />
@@ -48,6 +48,7 @@ const emit = defineEmits<{ accept: []; dismiss: []; merge: [into?: string]; chan
           <span v-if="detail.system" class="inline-flex items-baseline gap-1.5 text-muted">
             <span class="font-mono text-[0.75rem] text-ink-2">{{ detail.system.key }}</span>{{ detail.system.name }}
           </span>
+          <NuxtLink v-if="titled" :to="`/engagements/${engagementId}/findings/${detail.id}`" class="inline-flex items-center gap-1.5 py-1 font-medium sk-link"><Icon name="external-link" :size="14" />{{ $t("app.shortcuts.open") }}</NuxtLink>
         </div>
       </header>
 

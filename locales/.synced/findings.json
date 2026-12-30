@@ -66,5 +66,9 @@
     "waits": "An agent changed this, and nobody has read it yet",
     "noVersions": "No versions yet. One is saved after each hour of editing, at QA approval and at release.",
     "noSectionVersions": "No versions yet. The text is kept when an agent changes it."
+  },
+  "top": {
+    "severity": "Change severity",
+    "details": "Details"
   }
 }

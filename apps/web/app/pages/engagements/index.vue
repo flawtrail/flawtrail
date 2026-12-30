@@ -140,10 +140,12 @@ const go = (e: Row) => navigateTo(`/engagements/${e.id}`);
     <div class="mb-4 flex flex-wrap items-center gap-2">
       <Segmented v-if="statusOptions.length > 1" v-model="status" aria-label="Engagements to show" :options="statusOptions" />
       <template v-if="status !== 'asked'">
-        <Select v-model="type" :options="typeOptions" class="w-40" aria-label="Type of test" />
-        <Select v-if="severalCustomers" v-model="customer" :options="customerOptions" class="w-48" aria-label="Customer" />
+        <div class="contents max-sm:flex max-sm:w-full max-sm:gap-2">
+          <Select v-model="type" :options="typeOptions" class="max-sm:min-w-0 max-sm:flex-1 sm:w-40" aria-label="Type of test" />
+          <Select v-if="severalCustomers" v-model="customer" :options="customerOptions" class="max-sm:min-w-0 max-sm:flex-1 sm:w-48" aria-label="Customer" />
+        </div>
         <Button v-if="isTester" variant="secondary" size="sm" :pressed="mine" :icon="mine ? 'check' : 'user-round'" :class="mine && 'border-accent text-accent'" @click="mine = !mine">My engagements</Button>
-        <TextField v-model="query" icon="search" placeholder="Search by title or code" class="ml-auto w-full sm:w-52" aria-label="Search engagements" />
+        <TextField v-model="query" icon="search" placeholder="Title or code" class="ml-auto max-sm:min-w-0 max-sm:flex-1 sm:w-52" aria-label="Search engagements" />
       </template>
     </div>
 
