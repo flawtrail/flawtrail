@@ -47,6 +47,17 @@ const exposures = computed(() => EXPOSURES.map((e) => ({ value: e, label: exposu
 const owners = computed(() => [{ value: "none", label: $t("inventory.list.unassigned") }, ...(f.value?.owners ?? []).map((o) => ({ value: o.id, label: o.name, count: o.count }))]);
 const tags = computed(() => [{ value: "none", label: $t("inventory.list.noTags") }, ...(f.value?.tags ?? []).map((t) => ({ value: t.tag, label: t.tag, count: t.count }))]);
 const environments = computed(() => (f.value?.environments ?? []).map((e) => ({ value: e.name, label: e.name, count: e.count })));
+/** The fields that the settings let one filter by. */
+const chosenIn = computed(() => fieldFilter(props.query.fields));
+const own = computed(() => (f.value?.fields ?? []).filter((d) => d.values.length || chosenIn.value[d.key]).map((d) => ({
+  key: d.key, label: d.label,
+  options: d.values.map((v) => ({ value: JSON.stringify(v.value), label: v.name || fieldText(v.value), count: v.count })),
+  chosen: (chosenIn.value[d.key] ?? []).map((v) => JSON.stringify(v)),
+})));
+function choose(key: string, values: string[]) {
+  const all = Object.entries({ ...chosenIn.value, [key]: values.map((v) => JSON.parse(v) as unknown) }).filter(([, v]) => v.length);
+  emit("change", { fields: all.length ? JSON.stringify(Object.fromEntries(all)) : undefined });
+}
 const systems = computed(() => [{ value: "", label: $t("inventory.filter.anySystem") }, ...(f.value?.systems ?? []).map((s) => ({ value: s.id, label: s.name }))]);
 const days = computed(() => [{ value: "", label: $t("inventory.filter.whenever") }, ...[1, 7, 30, 90, 365].map((n) => ({ value: String(n), label: $t("inventory.filter.day", { count: n }) }))]);
 const states = computed(() => (["active", "retired", "archived", "any"] as const).map((s) => ({ value: s, label: $t(`inventory.filter.states.${s}`) })));
@@ -67,6 +78,7 @@ defineExpose({ focus: () => box.value?.querySelector("input")?.focus() });
     <FilterChip v-model="owner" :label="$t('inventory.facts.owner')" :options="owners" :pending="!f" />
     <FilterChip v-model="tag" :label="$t('inventory.list.tag')" :options="tags" :pending="!f" />
     <FilterChip v-if="environments.length > 1 || environment.length" v-model="environment" :label="$t('inventory.filter.environment')" :options="environments" :pending="!f" />
+    <FilterChip v-for="d in own" :key="d.key" :model-value="d.chosen" :label="d.label" :options="d.options" @update:model-value="(v?: string[]) => choose(d.key, v ?? [])" />
     <Popover placement="bottom-end" content-class="w-80 p-4">
       <Button size="xs" :variant="more ? 'secondary' : 'ghost'" icon="sliders-horizontal" :square="!more" :aria-label="$t('inventory.list.filters')" class="max-sm:min-h-9">{{ more || "" }}</Button>
       <template #content>

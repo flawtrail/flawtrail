@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
   return {
     needs: await askedFor(event, me),
     rights: ownRights(me),
+    inventories: await inventoryChoices(me),
     engagements: engagements.map(({ aiExcluded, label, customer, ...e }) => ({ ...e, customer: customer?.name ?? null, keptFromAi: aiExcluded || rules.aiBlockedLabels.includes(label) })),
   };
 });

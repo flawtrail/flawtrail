@@ -30,6 +30,9 @@ const dirty = computed(() => !!Object.keys(changed.value.settings).length || !!O
 const required = (f: PluginSetting) => "required" in f && f.required;
 const label = (f: PluginSetting) => (required(f) ? `${f.label} (required)` : f.label);
 
+/** What stands in for it while nobody fills it in. Only the name of the variable is known here. */
+const fromServer = (f: PluginSetting) => (props.plugin.environment[f.key] ? $t("inventory.plugins.fromEnvironment", { name: props.plugin.environment[f.key]! }) : undefined);
+
 const busy = ref(false);
 async function send(body: object, done: string) {
   busy.value = true;
@@ -53,7 +56,7 @@ async function send(body: object, done: string) {
   <form class="flex flex-col gap-4" @submit.prevent="dirty && send(changed, 'Settings saved')">
     <template v-for="f in fields" :key="f.key">
       <div v-if="secret(f)" class="flex items-start gap-2">
-        <TextField v-model="secrets[f.key]" type="password" autocomplete="new-password" class="flex-1" :label="label(f)" :placeholder="plugin.secrets[f.key] ? `Stored (${plugin.secrets[f.key]}). Type to replace.` : f.placeholder" :help="f.help ?? 'Stored encrypted. It is never shown again.'" :error="errors[f.key]" />
+        <TextField v-model="secrets[f.key]" type="password" autocomplete="new-password" class="flex-1" :label="label(f)" :placeholder="plugin.secrets[f.key] ? `Stored (${plugin.secrets[f.key]}). Type to replace.` : (fromServer(f) ?? f.placeholder)" :help="f.help ?? 'Stored encrypted. It is never shown again.'" :error="errors[f.key]" />
         <Button v-if="plugin.secrets[f.key]" variant="ghost" class="mt-6.5" :aria-label="`Remove ${f.label}`" @click="send({ secrets: { [f.key]: null } }, `${f.label} removed`)">Remove</Button>
       </div>
       <Switch v-else-if="f.type === 'boolean'" :model-value="!!values[f.key]" :label="f.label" :help="f.help" @update:model-value="(v: boolean) => (values[f.key] = v)" />
@@ -64,7 +67,7 @@ async function send(body: object, done: string) {
         :model-value="(values[f.key] as string | number | null) ?? ''"
         :label="label(f)"
         :help="f.help"
-        :placeholder="f.placeholder ?? (f.type === 'url' ? 'https://' : undefined)"
+        :placeholder="fromServer(f) ?? f.placeholder ?? (f.type === 'url' ? 'https://' : undefined)"
         :type="f.type === 'number' ? 'number' : 'text'"
         autocomplete="off"
         :error="errors[f.key]"

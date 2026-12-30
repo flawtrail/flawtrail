@@ -13,6 +13,11 @@ export type AssetRow = InternalApi["/api/inventory/assets"]["get"]["items"][numb
 export type AssetDetail = NonNullable<InternalApi["/api/inventory/assets/:id"]["get"]["asset"]>;
 export type AssetFact = AssetDetail["facts"][number];
 export type AssetService = AssetDetail["services"][number];
+export type ReviewPage = InternalApi["/api/inventory/review"]["get"];
+export type ReviewGroup = ReviewPage["groups"][number];
+export type Question = ReviewGroup["items"][number];
+export type SourceOnPage = InternalApi["/api/inventory/sources"]["get"]["items"][number];
+export type RunOnPage = SourceOnPage["runs"][number];
 export type ChangeOnPage = InternalApi["/api/inventory/assets/:id/history"]["get"]["items"][number];
 export interface Inventory {
   side: Ref<InventorySide>;
@@ -34,7 +39,7 @@ const KEY: InjectionKey<Inventory> = Symbol("inventory");
 export const provideInventory = (inventory: Inventory) => provide(KEY, inventory);
 export function useInventory(): Inventory {
   const found = inject(KEY);
-  if (!found) throw new Error("This belongs on a page of the asset inventory.");
+  if (!found) throw new Error("This belongs on a page of the asset inventory."); // stays English: for whoever writes the page
   return found;
 }
 

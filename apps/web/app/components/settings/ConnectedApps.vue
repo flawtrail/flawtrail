@@ -51,6 +51,7 @@ const command = computed(() => `claude mcp add --transport http flawtrail ${prop
           <Badge v-else :tone="a.scope === 'write' ? 'success' : 'muted'">{{ a.scope === "write" ? $t("account.apps.readAndSubmit") : $t("account.apps.readOnly") }}</Badge>
           <Badge v-if="!a.endedAt && a.works && a.report" tone="accent">{{ $t("account.apps.editsReport") }}</Badge>
           <Badge v-if="!a.endedAt && a.works && a.themes" tone="accent">{{ $t("account.apps.editsThemes") }}</Badge>
+          <Badge v-if="!a.endedAt && a.works && a.inventory" tone="accent">{{ $t(`account.apps.inventory.${a.inventory}`) }}</Badge>
         </p>
         <p class="mt-0.5 text-xs text-muted">{{ facts(a) }}</p>
         <p v-if="a.endedAt" class="mt-1 text-xs text-danger">{{ $t("account.apps.endedAbout", { when: timeAgo(a.endedAt) }) }}</p>
@@ -62,6 +63,7 @@ const command = computed(() => `claude mcp add --transport http flawtrail ${prop
           </TextParts>
           <template v-else-if="a.beyond">{{ $t("account.apps.reachesUnseen", { count: a.beyond }) }}</template>
           <template v-else>{{ $t("account.apps.reachesNone") }}</template>
+          <template v-if="a.inventories">. {{ $t("settings.keys.reach.inventory", { whose: inventoriesInWords(a.inventories) }) }}</template>
         </p>
       </div>
       <Button v-if="!a.endedAt" size="xs" variant="ghost" :aria-label="$t('account.apps.endThis', { name: a.name })" @click="ending = a">{{ $t("account.apps.end") }}</Button>

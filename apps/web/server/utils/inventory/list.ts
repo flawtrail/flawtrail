@@ -1,8 +1,9 @@
-import { OWNER_FIELD, TEAM_FIELD, parseNetwork, providerName, type AssetType, type Exposure } from "@flawtrail/core/inventory";
+import { ENVIRONMENT_FIELD, parseNetwork, providerName, readRules, typePolicy, type AssetType, type Exposure, type SourceKind } from "@flawtrail/core/inventory";
 import { and, asIs, only, sql, type Where } from "@flawtrail/db";
+import { inventoryPolicy } from "@flawtrail/db/inventory";
 import type { z } from "zod";
 import type { SessionUser } from "../auth";
-import type { Filters, SORTS, listSchema } from "../inventory";
+import type { Filters, ListRules, SORTS, listSchema } from "../inventory";
 import { roomIn } from "./tree";
 
 export interface OwnerOf {
@@ -39,24 +40,35 @@ export interface AssetRow {
   leadsTo: { value: string; provider: string }[];
   firstSeenAt: string | null;
   lastSeenAt: string | null;
+  /** Nobody has seen it for longer than the settings allow. */
+  stale: boolean;
   state: string;
   fields: Record<string, unknown>;
 }
 
-const ORDER: Record<(typeof SORTS)[number], { by: string; dir: "asc" | "desc" }> = {
+const ORDER: Record<Exclude<(typeof SORTS)[number], "owner">, { by: string; dir: "asc" | "desc" }> = {
   seen: { by: `"lastSeenAt"`, dir: "desc" },
   first: { by: `"firstSeenAt"`, dir: "desc" },
   address: { by: `COALESCE("ipKey", 'x' || key)`, dir: "asc" },
   hostname: { by: `NULLIF(lower(hostname), '')`, dir: "asc" },
   exposure: { by: `array_position(ARRAY['exposed','restricted','internal','unknown'], exposure)`, dir: "asc" },
-  owner: { by: `(SELECT lower(COALESCE(u.name, g.name, c.name)) FROM "InventoryContact" c LEFT JOIN "User" u ON u.id = c."userId" LEFT JOIN "Group" g ON g.id = c."groupId" WHERE c."assetId" = "InventoryAsset".id AND c.field IN ('${OWNER_FIELD}', '${TEAM_FIELD}') ORDER BY c.field, c."order" LIMIT 1)`, dir: "asc" },
   environment: { by: `NULLIF(environment, '')`, dir: "asc" },
   provider: { by: `NULLIF(provider || ' ' || region, ' ')`, dir: "asc" },
 };
 
+/** By what somebody sees: the order would tell the rest. */
+function orderOf(sort: (typeof SORTS)[number], seen: ListRules): { by: string; dir: "asc" | "desc" } {
+  if (sort === "environment" && !seen.fields.has(ENVIRONMENT_FIELD)) return ORDER.seen;
+  if (sort !== "owner") return ORDER[sort];
+  const owners = ownersSeen(seen).map((o) => `'${o}'`);
+  if (!owners.length) return ORDER.seen;
+  return { by: `(SELECT lower(COALESCE(u.name, g.name, c.name)) FROM "InventoryContact" c LEFT JOIN "User" u ON u.id = c."userId" LEFT JOIN "Group" g ON g.id = c."groupId" WHERE c."assetId" = "InventoryAsset".id AND c.field IN (${owners.join(", ")}) ORDER BY c.field, c."order" LIMIT 1)`, dir: "asc" };
+}
+
 export async function listAssets(user: SessionUser, customerId: string | null, q: z.output<typeof listSchema>) {
-  const where: Where<"InventoryAsset"> = (a) => and(inventoryScope(user)(a), assetsWhere(customerId, q)(a));
-  const order = ORDER[q.sort];
+  const seen = await listRules(user, customerId);
+  const where: Where<"InventoryAsset"> = (a) => and(inventoryScope(user)(a), assetsWhere(customerId, q, seen)(a));
+  const order = orderOf(q.sort, seen);
   const dir = asIs(`${q.dir ?? order.dir} NULLS LAST`);
   const [ids, total] = await Promise.all([
     // The key makes the order the same every time, so nothing is on two pages.
@@ -64,20 +76,21 @@ export async function listAssets(user: SessionUser, customerId: string | null, q
     db.rows(sql`SELECT count(*)::int AS n, count(*) FILTER (WHERE type = 'ip')::int AS ips FROM ${only("InventoryAsset", where)}`, { n: "int", ips: "int" }),
   ]);
   const net = q.net ? parseNetwork(q.net) : null;
-  return { items: await rowsOf(user, ids.map((r) => r.id)), total: total[0]!.n, ips: total[0]!.ips, room: net ? roomIn(net) : null };
+  return { items: await rowsOf(user, customerId, ids.map((r) => r.id), seen), total: total[0]!.n, ips: total[0]!.ips, room: net ? roomIn(net) : null };
 }
-export async function countAssets(user: SessionUser, customerId: string | null, f: Filters): Promise<number> {
-  const rows = await db.rows(sql`SELECT count(*)::int AS n FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), assetsWhere(customerId, f)(a)))}`, { n: "int" });
+export async function countAssets(user: SessionUser, customerId: string | null, f: Filters, seen: ListRules): Promise<number> {
+  const rows = await db.rows(sql`SELECT count(*)::int AS n FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), assetsWhere(customerId, f, seen)(a)))}`, { n: "int" });
   return rows[0]!.n;
 }
 
 /** Rows for a list, in the order of these ids, which were found with inventoryScope. */
-export async function rowsOf(user: SessionUser, ids: string[]): Promise<AssetRow[]> {
+async function rowsOf(user: SessionUser, customerId: string | null, ids: string[], { fields }: ListRules): Promise<AssetRow[]> {
   if (!ids.length) return [];
-  const [assets, ports, leads, exposures, sources] = await Promise.all([
+  const [policy, assets, ports, leads, exposures, sources] = await Promise.all([
+    inventoryPolicy(db, customerId),
     db.InventoryAsset.where((a) => a.id.in(ids))
       .select("id", "type", "key", "name", "hostname", "exposure", "exposedVia", "environment", "provider", "region", "asn", "asnName", "country", "os", "tags", "inheritedTags", "firstSeenAt", "lastSeenAt", "state", "fields", "winners")
-      .include("system", (s) => s.where(systemScope(user)).select("id", "key", "name"))
+      .include("system", (s) => s.where(systemScope(user.inventory?.through ?? user)).select("id", "key", "name"))
       .include("contacts", (c) => c.where((x) => x.field.in(OWNERS)).orderBy((x) => x.order.asc()).select("field", "name", "sourceId").include("user", (u) => u.select("id", "name")).include("group", (g) => g.select("id", "name")))
       .all(),
     db.rows(sql`SELECT "assetId" AS id, count(*)::int AS n FROM "InventoryService" WHERE "assetId" = ANY(${ids}::text[]) AND state = 'open' GROUP BY 1`, { id: "text", n: "int" }),
@@ -90,14 +103,13 @@ export async function rowsOf(user: SessionUser, ids: string[]): Promise<AssetRow
     db.InventoryExposure.where((e) => e.assetId.in(ids)).orderBy((e) => e.observedAt.desc()).select("assetId", "level", "how", "via", "sourceId", "observedAt").all(),
     sourceNames(user),
   ]);
-  const shared = user.outside ? await sharedFields() : null;
   const byId = new Map(assets.map((a) => [a.id, a]));
   const open = new Map(ports.map((p) => [p.id, p.n]));
   return ids.flatMap((id) => {
     const a = byId.get(id);
     if (!a) return [];
     // Whoever is responsible comes before the team.
-    const who = [...a.contacts].sort((x, y) => OWNERS.indexOf(x.field) - OWNERS.indexOf(y.field)).filter((c) => !shared || shared.has(c.field));
+    const who = [...a.contacts].sort((x, y) => OWNERS.indexOf(x.field) - OWNERS.indexOf(y.field)).filter((c) => fields.has(c.field));
     const first = who[0];
     const { contacts: _, winners: _w, exposedVia, ...rest } = a;
     const why = exposures.find((e) => e.assetId === id && e.level === a.exposure && e.via === exposedVia);
@@ -106,7 +118,9 @@ export async function rowsOf(user: SessionUser, ids: string[]): Promise<AssetRow
       type: a.type as AssetType,
       exposure: a.exposure as Exposure,
       why: why ? { how: why.how, via: why.via, source: sources.get(why.sourceId)?.name ?? "", observedAt: why.observedAt.toISOString() } : null,
-      fields: shared ? Object.fromEntries(Object.entries(a.fields as object).filter(([k]) => shared.has(k))) : (a.fields as Record<string, unknown>),
+      environment: fields.has(ENVIRONMENT_FIELD) ? a.environment : "",
+      // Without those in the archive, and those that aren't for them.
+      fields: Object.fromEntries(Object.entries(a.fields as object).filter(([k]) => fields.has(k))),
       system: a.system ?? null,
       owner: first ? ownerOf(first) : null,
       owners: who.filter((c) => c.field === first?.field).length,
@@ -115,18 +129,18 @@ export async function rowsOf(user: SessionUser, ids: string[]): Promise<AssetRow
       leadsTo: leads.filter((l) => l.id === id).map((l) => ({ value: l.value, provider: l.provider && providerName(l.provider) })),
       firstSeenAt: a.firstSeenAt?.toISOString() ?? null,
       lastSeenAt: a.lastSeenAt?.toISOString() ?? null,
+      stale: isOld(a.lastSeenAt, typePolicy(policy, a.type as AssetType).staleDays),
     }];
   });
 }
 export const ownerOf = (c: { name: string; user: { id: string; name: string } | null; group: { id: string; name: string } | null }): OwnerOf =>
   c.user ? { ...c.user, kind: "human" } : c.group ? { ...c.group, kind: "group" } : { id: "", name: c.name, kind: "" };
 
-/** What the sources are called, for those who may know where something comes from. A person's own word isn't a source there. */
-export async function sourceNames(user: SessionUser): Promise<Map<string, { id: string; name: string; kind: string }>> {
+/** 0 days: never. */
+export const isOld = (at: Date | null, days: number): boolean => !!at && days > 0 && Date.now() - at.getTime() > days * 86_400_000;
+
+/** What the sources are called, after how many days what they said is old, and which fields are theirs, for those who may know where something comes from. */
+export async function sourceNames(user: SessionUser): Promise<Map<string, { id: string; name: string; kind: string; staleDays: number; leads: string[] }>> {
   if (user.outside) return new Map();
-  return new Map((await db.InventorySource.select("id", "name", "kind").all()).map((s) => [s.id, s]));
-}
-/** The fields that those outside the team see too. */
-export async function sharedFields(): Promise<Set<string>> {
-  return new Set((await db.FieldDefinition.where({ entity: "asset", shared: true, archivedAt: null }).select("key").all()).map((f) => f.key));
+  return new Map((await db.InventorySource.select("id", "name", "kind", "rules").all()).map(({ rules, ...s }) => { const { staleDays, leads } = readRules(rules, s.kind as SourceKind); return [s.id, { ...s, staleDays, leads }]; }));
 }

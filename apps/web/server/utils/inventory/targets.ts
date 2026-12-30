@@ -15,7 +15,7 @@ export const targetSchema = z.union([
 export async function targetsOf(user: SessionUser, t: z.output<typeof targetSchema>) {
   const from = db.InventoryAsset.where(inventoryScope(user));
   const customerId = "ids" in t ? null : await requireInventoryOf(user, t.customer);
-  const assets = await ("ids" in t ? from.where((a) => and(a.id.in(t.ids), a.mergedIntoId.isNull())) : from.where(assetsWhere(customerId, t.filters)))
+  const assets = await ("ids" in t ? from.where((a) => and(a.id.in(t.ids), a.mergedIntoId.isNull())) : from.where(assetsWhere(customerId, t.filters, await listRules(user, customerId))))
     .select("id", "customerId", "type", "key", "name", "tags", "inheritedTags", "state", "winners", "revision")
     .all();
   if (!assets.length) throw sayError(404, "inventory.noAssets");

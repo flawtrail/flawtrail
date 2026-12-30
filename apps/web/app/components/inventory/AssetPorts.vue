@@ -22,7 +22,7 @@ const STATES: Record<string, { dot: string; text: string }> = { open: { dot: "bg
 const open = computed(() => props.asset.services.filter((s) => s.state === "open"));
 const by = computed(() => ["tcp", "udp", "sctp"].map((t) => ({ t, n: open.value.filter((s) => s.transport === t).length })).filter((x) => x.n));
 const software = (s: AssetService) => softwareOf(s) || (s.software ?? []).map((x) => softwareOf({ product: x.product ?? "", version: x.version ?? "" })).join(", ");
-const from = (s: AssetService) => (s.sourceKind ? $t(`inventory.source.${s.sourceKind as "agent"}`) : s.source);
+const from = (s: AssetService) => sourceLabel({ kind: s.sourceKind, name: s.source });
 </script>
 
 <template>
@@ -50,7 +50,7 @@ const from = (s: AssetService) => (s.sourceKind ? $t(`inventory.source.${s.sourc
               <td class="max-w-0 truncate text-ink">{{ serviceName(s.name) }}</td>
               <td class="max-w-0 truncate text-ink-2" :title="software(s)">{{ software(s) }}</td>
               <td class="max-w-0 truncate text-muted @max-[48rem]/page:hidden" :title="s.source">{{ from(s) }}</td>
-              <td class="whitespace-nowrap text-muted" :title="fullDate(s.lastSeenAt)">{{ timeAgo(s.lastSeenAt) }}</td>
+              <td class="whitespace-nowrap text-muted" :title="fullDate(s.lastSeenAt)">{{ timeAgo(s.lastSeenAt) }}<OldMark v-if="s.stale" class="ml-1.5 align-[-0.15em]" /></td>
             </tr>
             <tr v-if="isOpen(s)" class="bg-hover"><td colspan="7" class="!h-auto !pt-0 !pr-4 !pb-4 !pl-11"><AssetService :asset="asset" :service="s" /></td></tr>
           </template>

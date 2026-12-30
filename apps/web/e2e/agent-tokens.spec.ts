@@ -76,7 +76,7 @@ test("an agent whose key creates engagements, in one dialog", async ({ page }) =
   await dialog.getByLabel("Name", { exact: true }).fill(NAME);
 
   // Reading can't be left out, and creating engagements has to be chosen.
-  const box = (name: string) => dialog.getByRole("checkbox", { name });
+  const box = (name: string) => dialog.getByRole("checkbox", { name, exact: true });
   await expect(box("Read")).toBeDisabled();
   for (const on of ["Submit findings", "Write to the activity log", "Import scans"]) await expect(box(on)).toBeChecked();
   await expect(box("Create engagements")).not.toBeChecked();

@@ -1,7 +1,6 @@
-import { BUILTIN_ROLES, PERMISSION_GROUPS, PERMISSIONS, PLUGIN_ROLE } from "@flawtrail/core";
+import { PERMISSION_GROUPS, PERMISSIONS, PLUGIN_ROLE } from "@flawtrail/core";
 import { yesFirst } from "@flawtrail/db";
-
-const AGENT_ROLES = new Set(BUILTIN_ROLES.filter((r) => r.agent).map((r) => r.key));
+import { AGENT_ROLES } from "../../utils/roles";
 
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "users.manage");

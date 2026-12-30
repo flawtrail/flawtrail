@@ -14,13 +14,14 @@ import { sayError } from "./say";
 export const newOwnKeySchema = newTokenSchema.extend({ password: z.string().max(500).default("") });
 
 /** Besides reading: what they could let a key do. */
-export const ownRights = (me: SessionUser): NewToken["rights"] => [...(can(me, "findings.write") ? (["findings", "report", "log"] as const) : []), ...(can(me, "imports.run") ? (["imports"] as const) : []), ...(can(me, "engagements.manage") ? (["engagements"] as const) : []), ...(mayGiveThemes(me) ? (["themes"] as const) : [])];
+export const ownRights = (me: SessionUser): NewToken["rights"] => [...(can(me, "findings.write") ? (["findings", "report", "log"] as const) : []), ...(can(me, "imports.run") ? (["imports"] as const) : []), ...(can(me, "engagements.manage") ? (["engagements"] as const) : []), ...(mayGiveThemes(me) ? (["themes"] as const) : []), ...(["inventory", "inventory_read"] as const).filter((r) => mayGiveInventory(me, r))];
 
 /** Refuses what they can't do themselves. */
 export async function checkOwnKey(me: SessionUser, b: NewToken): Promise<void> {
   if (!mayHaveKeys(me, await connectionRules())) throw sayError(403, "token.youMayNot");
   const may = ownRights(me);
   if (b.rights.some((r) => !may.includes(r))) throw sayError(403, "token.moreThanYou");
+  await checkInventories(me, b.rights, b.inventoryOf, me.id);
   if (b.all) return;
   if (!b.engagementIds.length && !worksWithout(b.rights)) throw sayError(400, "agent.chooseEngagement");
   const ids = [...new Set(b.engagementIds)];
@@ -43,6 +44,7 @@ export async function listOwnKeys(where: Where<"ApiToken">, reader: SessionUser)
     db.ApiToken.where(where).where((a) => a.user.some({ kind: "human" })).where(stillOpen()).orderBy((a) => a.createdAt.desc()).limit(500).with(withOwner).all(),
     connectionRules(),
   ]);
+  const inventories = await inventoriesFor(reader, rows);
   return Promise.all(
     rows.map(async (t) => {
       const caller = callerOfKey(t, rules);
@@ -56,6 +58,7 @@ export async function listOwnKeys(where: Where<"ApiToken">, reader: SessionUser)
         prefix: t.prefix,
         person: { id: t.user.id, name: t.user.name },
         rights: t.rights,
+        inventories: inventories(t),
         reach: reachOf(t),
         /** What it reaches now, which can be less than what was chosen. */
         engagements,

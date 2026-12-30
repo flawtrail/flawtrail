@@ -5,7 +5,7 @@ import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYP
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
 import { addAll, allOf, always, and, type CollectionRowOf, count, dayOf, everything, type JsonValue, nothing, type On, or, OutboundError, queuePluginSchedules, requestOutbound, type Row, sql, startsWith, there, type Where } from "@flawtrail/db";
-import { countScope, formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, refusedInKind, REPORT_VALUE_MAX, REQUEST_STATES, scopeDiff, scopeInput, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type PluginRunKind, type ScopeDiff, type SystemRecord, type Target, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
+import { countScope, formatKeys, formatProblem, hostAllowed, INVENTORY_LOOKUPS, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, MAX_INVENTORY, missingPermissions, readFormat, refusedAt, refusedInKind, REPORT_VALUE_MAX, REQUEST_STATES, scopeDiff, scopeInput, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type PluginRunKind, type ScopeDiff, type SystemRecord, type Target, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { BYTES_CALLS, CallError, MAX_FETCHED_BYTES, type RunBytes } from "@flawtrail/plugin-kit/bytes";
 import { KEYS_CALLS } from "@flawtrail/plugin-kit/keys";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import { ownerList, ownersSelect } from "../parties";
 import { webLink } from "../validate";
 import type { ActivePlugin } from "./active";
 import { attachFromPlugin, dismissFromPlugin, issueOf, markOf, reportFromPlugin } from "./inbox";
+import { InventoryRefusal, inventorySource, inventoryTargets, reportToInventory } from "./inventory";
 import { ringOf } from "./keys";
 import type { ScanFiles } from "./scan-files";
 
@@ -226,6 +227,7 @@ function secretOf(s: CallScope, key: string, kind?: "secret" | "secretUrl"): str
   const setting = s.plugin.package.manifest.settings.find((x) => x.key === key);
   if (!setting || !isSecret(setting) || (kind && setting.type !== kind)) throw new Refusal("invalid", `The plugin has no secret "${key}".`);
   const stored = s.plugin.secrets[key];
+  if (!stored && s.plugin.environment[key]) return s.plugin.environment[key];
   if (!stored) throw new Refusal("invalid", `${setting.label} isn't set. An administrator can set it in Settings → Plugins.`);
   try {
     return decryptSecret(stored);
@@ -249,7 +251,7 @@ const fetchInput = z.tuple([
     /** Bytes stay here, so an answer can be a file. */
     as: z.enum(["text", "bytes"]).default("text"),
     json: z.boolean().default(false),
-    auth: z.union([z.object({ bearer: z.string().max(40) }), z.object({ basic: z.tuple([z.string().max(300), z.string().max(40)]) }), z.object({ header: z.tuple([headerName.refine((name) => !OWN_HEADERS.has(name.toLowerCase()), "Flawtrail sets that header itself."), z.string().max(40), headerValue.optional()]) })]).optional(),
+    auth: z.union([z.object({ bearer: z.string().max(40) }), z.object({ basic: z.tuple([z.string().max(300), z.string().max(40)]) }), z.object({ header: z.tuple([headerName.refine((name) => !OWN_HEADERS.has(name.toLowerCase()), "Flawtrail sets that header itself."), z.string().max(40), headerValue.optional()]) }), z.object({ query: z.tuple([z.string().regex(/^[\w.-]{1,60}$/, "That isn't a name in an address."), z.string().max(40)]) })]).optional(),
     timeout: z.number().min(1).max(100).optional(),
   }),
 ]);
@@ -290,7 +292,15 @@ async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) 
   if (o.auth) {
     if ("bearer" in o.auth) headers.authorization = `Bearer ${secretFor(o.auth.bearer, url, "secret")}`;
     else if ("header" in o.auth) headers[o.auth.header[0].toLowerCase()] = (o.auth.header[2] ?? "") + secretFor(o.auth.header[1], url, "secret");
-    else {
+    else if ("query" in o.auth) {
+      const [name, key] = o.auth.query;
+      if (url.searchParams.has(name)) throw new Refusal("invalid", `The address has "${name}" in it already. Leave it out: Flawtrail adds it.`);
+      const value = secretFor(key, url, "secret");
+      const written = encodeURIComponent(value);
+      // As it stands in the address, and as others write the same thing: a redirect or a page about a mistake repeats it.
+      used.push(written, new URLSearchParams([[name, value]]).toString().slice(name.length + 1));
+      url.search += `${url.search ? "&" : ""}${name}=${written}`;
+    } else {
       const encoded = Buffer.from(`${o.auth.basic[0]}:${secretFor(o.auth.basic[1], url, "secret")}`).toString("base64");
       used.push(encoded);
       headers.authorization = `Basic ${encoded}`;
@@ -305,6 +315,8 @@ async function httpFetch(s: CallScope, [target, o]: z.infer<typeof fetchInput>) 
   const hide = (text: string) => used.reduce((t, secret) => (secret.length > 3 ? t.replaceAll(secret, "[secret]") : t), text);
   return { status: r.status, headers: Object.fromEntries(Object.entries(r.headers).filter(([k]) => k !== "set-cookie").map(([k, v]) => [k, hide(v)])), text: asBytes ? "" : hide(r.body.toString("utf8")), ...(asBytes && { bytes: await s.bytes.hold(blackOut(r.body, used)) }) };
 }
+
+const asking = (s: CallScope) => ({ id: s.plugin.id, name: s.plugin.package.manifest.name, person: s.person });
 
 // ── The calls ──
 
@@ -684,6 +696,13 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     const open = new Set((await db.Finding.where((f) => f.id.in(items.flatMap((r) => r.findingId ?? []))).where(mayRead).select("id").all()).map((f) => f.id));
     return { items: items.map((r): InboxReport => ({ id: r.id, ...issueOf(r.fingerprint!), state: r.state as InboxReport["state"], finding: r.findingId && open.has(r.findingId) ? r.findingId : null })), next };
   }),
+  "inventory.source": call(z.tuple([]), (s) => inventorySource(asking(s))),
+  "inventory.targets": call(z.tuple([options({ customer: id.optional(), asset: id.optional(), types: z.array(z.enum(INVENTORY_LOOKUPS)).min(1).optional(), after: id.nullish(), limit: z.number().int().min(1).max(MAX_INVENTORY).default(50) })]), (s, [o]) => inventoryTargets(asking(s), o)),
+  "inventory.report": call(z.tuple([z.object({ customer: id, run: z.string().trim().min(1).max(200), assets: z.array(z.record(z.string(), z.unknown())).min(1).max(MAX_INVENTORY) })]), async (s, [r]) => {
+    const { told, ...done } = await reportToInventory(asking(s), r);
+    if (told) await record(s, { action: "imported_assets", entityType: "inventory", entityId: told.runId, metadata: { name: s.plugin.package.manifest.name, ...told.metadata } });
+    return done;
+  }),
   "templates.add": call(
     z.tuple([
       z
@@ -779,7 +798,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     return rows.map((r) => ({ key: r.key, value: r.value, finding: r.findingId, engagement: r.engagementId }));
   }),
 
-  "secrets.has": call(z.tuple([z.string().max(40)]), async (s, [key]) => !!s.plugin.secrets[key]),
+  "secrets.has": call(z.tuple([z.string().max(40)]), async (s, [key]) => !!(s.plugin.secrets[key] || s.plugin.environment[key])),
   "secrets.matches": call(z.tuple([z.string().max(40), z.string().max(MAX_RESPONSE)]), async (s, [key, given]) => {
     // Of the same length, whatever was given.
     const digest = (text: string) => createHash("sha256").update(text).digest();
@@ -892,7 +911,7 @@ function readArgs(method: string, args: string): unknown {
 }
 
 function explain(e: unknown, what: string): { message: string; code: string } {
-  if (e instanceof Refusal || e instanceof CallError) return { message: e.message, code: e.code };
+  if (e instanceof Refusal || e instanceof CallError || e instanceof InventoryRefusal) return { message: e.message, code: e.code };
   if (e instanceof OutboundError) return { message: e.message, code: "network" };
   if (e instanceof z.ZodError) return { message: `${e.issues[0]?.path.slice(1).join(".") || "The input"}: ${e.issues[0]?.message ?? "isn't right"}`, code: "invalid" };
   const { statusCode, statusMessage } = e as { statusCode?: number; statusMessage?: string };

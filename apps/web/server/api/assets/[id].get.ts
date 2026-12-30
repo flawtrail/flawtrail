@@ -20,6 +20,8 @@ export default defineEventHandler(async (event) => {
   const asset = await db.Asset.first({ id: param(event) });
   // A part of an engagement that is locked away is of no use to anybody without the rest of it.
   if (!asset || asset.kind === "locked") notFound("That file");
+  // Screenshots of assets have their own address, which asks who may see which copy. A scan that waits to be read is for nobody.
+  if (asset.kind === "inventory" || asset.kind === "scan") notFound("That file");
   if (asset.kind === "evidence" && !(await mayReadEvidence(asset, user, printing))) notFound("That file");
   if (asset.engagementId && !(await mayReadEngagementImage(asset.engagementId, user, printing))) notFound("That file");
   // Also a file they had made before the right was taken from them.

@@ -101,6 +101,15 @@ const days = computed(() => {
 });
 
 const { can } = useMe();
+/** An asset, what was imported, the suggestions or the settings: they are all "inventory" in the log. */
+function inventoryTarget(action: string, id: string | null, name?: string): { text: string; to?: string } {
+  const settings = can("inventory.manage");
+  if (action.endsWith("_inventory_source")) return { text: name ?? "", to: settings && id && !action.startsWith("deleted_") ? `/settings/inventory?tab=sources&source=${id}` : undefined };
+  if (action === "updated_inventory_settings") return { text: name ?? "all customers", to: settings ? "/settings/inventory" : undefined };
+  if (action === "imported_assets") return { text: name ?? "a file", to: id ? `/inventory/sources?run=${id}` : undefined };
+  if (action === "reviewed_assets" && !id) return { text: "several assets", to: "/inventory/review" };
+  return { text: name ?? "", to: id && action !== "deleted_asset" ? `/inventory/${id}` : undefined };
+}
 /** What the action was done to, linked when it still exists. */
 function target(e: Row): { text: string; code?: string; to?: string } | null {
   if (e.finding) return { text: e.finding.title, code: e.finding.ref ?? undefined, to: `/findings/${e.finding.id}` };
@@ -109,8 +118,9 @@ function target(e: Row): { text: string; code?: string; to?: string } | null {
   const m = (e.metadata ?? {}) as Record<string, unknown>;
   const name = (m.name ?? m.title ?? m.label ?? m.key) as string | undefined;
   if (e.engagement) return { text: name ? String(name) : e.engagement.title, code: e.engagement.code, to: `/engagements/${e.engagement.id}` };
-  if (!name) return null;
   const id = e.entityId;
+  if (e.entityType === "inventory") return inventoryTarget(e.action, id, name ?? (id && Array.isArray(m.assets) ? String(m.assets[0]) : undefined));
+  if (!name) return null;
   const to: Record<string, string | undefined> = {
     theme: id ? `/settings/themes/${id}` : undefined,
     component: id ? `/library/components/${id}` : undefined,
@@ -148,11 +158,13 @@ function details(e: Row): string[] {
   if (typeof m.until === "string") out.push(`Until ${formatDate(m.until, { day: "numeric", month: "short", year: "numeric" })}`);
   if (typeof m.renamedFrom === "string") out.push(`Previously ${m.renamedFrom}`);
   if (typeof m.of === "string") out.push(`Logged by ${m.of}`);
+  if (/^(?:un)?linked_asset$/.test(e.action) && typeof m.name === "string") out.push(`Asset: ${m.name}`);
   if (typeof m.startedAt === "string") out.push(`From ${formatDate(m.startedAt, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`);
   for (const [k, v] of Object.entries(m)) {
     if (SKIP.has(k) || v === null || v === undefined || v === "") continue;
     let val: string | null = null;
     if (Array.isArray(v)) val = v.filter((x) => (typeof x === "string" && !looksLikeId(x)) || typeof x === "number").map((x) => word(String(x))).join(", ") || null;
+    else if (k === "customer" && v === "own") val = $t("inventory.side.own");
     else if (typeof v === "boolean") val = v ? "yes" : "no";
     else if (typeof v === "number") val = v.toLocaleString("en-GB");
     else if (typeof v === "string" && !looksLikeId(v)) val = v.length > 80 ? `${v.slice(0, 80)}…` : word(v);

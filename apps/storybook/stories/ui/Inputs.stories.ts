@@ -119,6 +119,7 @@ export const Checkbox = show(
     <Checkbox v-model="on" label="Tell the system owner" />
     <Checkbox :model-value="false" label="Show it in the report" help="It goes in the appendix with the other evidence." />
     <Checkbox model-value label="Encrypt the file" disabled />
+    <Checkbox :model-value="false" some label="Choose all: some of them are chosen" />
   </div>`,
   () => ({ on: ref(true) }),
 );

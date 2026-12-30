@@ -5,6 +5,7 @@ import { addAll, allOf, always, and, type CollectionRowOf, count, each, everythi
 import { aiMayRead, engagementScope, teamScope, writeScope } from "./access";
 import { agentMay } from "./agent-rights";
 import { ACCOUNT, TOKEN_PREFIX, accountOf, type SessionUser } from "./auth";
+import { checkInventories, inventoriesFor, letSourceIn, whoseInventories } from "./key-inventories";
 import { OAuthError, RESOURCES, isThisComputer, provesChallenge, signInChallenge, type AuthorizeRequest, type Resource } from "./oauth";
 
 // Connected apps: an MCP client, or a tool that uses the REST API, that somebody
@@ -71,7 +72,9 @@ const works = (c: Connection, { everybody }: ConnectionRules): boolean =>
   !c.endedAt && (!c.expiresAt || c.expiresAt > new Date()) && c.agent.isActive && c.user.isActive && c.user.kind === "human" && may(accountOf(c.user), everybody);
 
 /** What it may do besides reading. Only one that was let in to everything makes engagements. */
-const rightsOf = (c: Connection): TokenRight[] => (c.scope === "write" ? ["findings", ...(c.report ? ["report" as const] : []), "log", "imports", ...(c.everywhere ? ["engagements" as const] : []), ...(c.themes ? ["themes" as const] : []), ...(c.inventory === "write" ? ["inventory" as const] : []), ...(c.inventory ? ["inventory_read" as const] : [])] : c.inventory ? ["inventory_read"] : []);
+const rightsOf = (c: Connection): TokenRight[] => [...(c.scope === "write" ? (["findings", ...(c.report ? ["report" as const] : []), "log", "imports", ...(c.everywhere ? ["engagements" as const] : []), ...(c.themes ? ["themes" as const] : [])] as const) : []), ...inventoryRights(c)];
+/** The same for the asset inventory. Adding to it is submitting. */
+const inventoryRights = (c: { scope: string; inventory: string }): TokenRight[] => [...(c.scope === "write" && ["submit", "both"].includes(c.inventory) ? ["inventory" as const] : []), ...(["read", "both"].includes(c.inventory) ? ["inventory_read" as const] : [])];
 
 /** The agent it acts as, held to what the person can do. */
 function callerOf(c: Connection, { aiBlockedLabels }: ConnectionRules): SessionUser {
@@ -127,6 +130,9 @@ export async function callerAgain(tokenId: string): Promise<SessionUser | null> 
 // ---------------------------------------------------------------------------
 // Allowing one
 
+export const INVENTORY_ACCESS = ["", "read", "submit", "both"] as const;
+export type InventoryAccess = (typeof INVENTORY_ACCESS)[number];
+
 export interface Allowed {
   /** All they can write in, also what comes later. Then nothing is chosen. */
   everywhere: boolean;
@@ -138,6 +144,10 @@ export interface Allowed {
   report: boolean;
   /** Make and edit report themes, whatever engagements are chosen. Holds only when they may do that themselves. */
   themes: boolean;
+  /** The asset inventory: read it, add to it, or both. Holds only as far as they may do that themselves. */
+  inventory: InventoryAccess;
+  /** Whose: ids of customers, "own", or "*" for all that they can open. */
+  inventoryOf: string[];
   /** Null: until somebody ends it. */
   days: number | null;
 }
@@ -145,7 +155,7 @@ export interface Allowed {
 /** Only an app that asks for it can write in somebody's name, and only of people who write findings themselves. */
 export const mayWriteAs = (me: SessionUser, request: AuthorizeRequest): boolean => request.direct && can(me, "findings.write");
 
-const accessOf = (c: { scope: string; direct: boolean; report: boolean; themes: boolean }) => `${c.direct ? "read, and write in their name" : c.scope === "write" ? "read and submit" : "read only"}${c.report ? ", and edit the report" : ""}${c.themes ? ", and make and edit report themes" : ""}`;
+const accessOf = (c: { scope: string; direct: boolean; report: boolean; themes: boolean; inventory: string }) => `${c.direct ? "read, and write in their name" : c.scope === "write" ? "read and submit" : "read only"}${c.report ? ", and edit the report" : ""}${c.themes ? ", and make and edit report themes" : ""}${c.inventory ? `, and ${{ read: "read", submit: "add to", both: "read and add to" }[c.inventory]} the asset inventory` : ""}`;
 
 /** Makes the connection and the code for it. Returns the code. */
 export async function allowConnection(event: H3Event, me: SessionUser, request: AuthorizeRequest, allowed: Allowed): Promise<string> {
@@ -153,6 +163,9 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
   const report = allowed.scope === "write" && allowed.report;
   const themes = allowed.scope === "write" && allowed.themes;
   if (themes && !mayGiveThemes(me)) throw sayError(403, "agent.youMayNotDesign");
+  const inventory = allowed.scope === "write" ? allowed.inventory : allowed.inventory === "both" || allowed.inventory === "read" ? "read" : "";
+  const opens = inventoryRights({ scope: allowed.scope, inventory });
+  const inventoryOf = whoseInventories(opens, allowed.inventoryOf);
   const ids = allowed.everywhere ? [] : [...new Set(allowed.engagementIds)];
   const engagements = await db.Engagement.where((e) => e.id.in(ids)).where(await connectScope(me, direct)).select("id").all();
   if (engagements.length !== ids.length) throw createError({ statusCode: 409, statusMessage: "An app can no longer reach one of these engagements. Reload the page and choose again." });
@@ -161,6 +174,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
   const clientHash = hashSecret(client.id);
   // The same app and person always get the same agent, also when they press Allow twice.
   const email = `app-${hashSecret(`${clientHash}:${me.id}`).slice(0, 32)}@agents.invalid`;
+  await checkInventories(me, opens, inventoryOf, (await db.User.where({ email }).select("id").first())?.id ?? null);
   const role = await db.Role.where({ key: "agent" }).select("id").first();
   if (!role) throw createError({ statusCode: 409, statusMessage: "The agent role is missing. Ask an administrator to restore it under Roles." });
 
@@ -171,6 +185,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
     const on = await tx.EngagementMember.where((e) => and(e.userId.eq(agent.id), e.engagementId.in(ids))).select("engagementId").all();
     const added = ids.filter((id) => !on.some((m) => m.engagementId === id));
     await addAll(tx, "EngagementMember", added.map((engagementId) => ({ engagementId, userId: agent.id, role: "agent" })), { skip: true });
+    await letSourceIn(tx, agent, opens, inventoryOf);
     await tx.AgentConnection.where((a) => and(a.userId.eq(me.id), a.startedAt.isNull(), a.createdAt.lt(new Date(Date.now() - UNFINISHED_MS)))).deleteAndCount();
     const connection = await tx.AgentConnection.select("id", "expiresAt").create({
       agentId: agent.id,
@@ -184,6 +199,8 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
       direct,
       report,
       themes,
+      inventory,
+      inventoryOf,
       everywhere: allowed.everywhere,
       engagementIds: ids,
       expiresAt: allowed.days ? new Date(Date.now() + allowed.days * 86_400_000) : null,
@@ -196,7 +213,7 @@ export async function allowConnection(event: H3Event, me: SessionUser, request: 
     action: "connected_app",
     entityType: "connection",
     entityId: connection.id,
-    metadata: { name: client.name, agentId: agent.id, access: accessOf({ scope: allowed.scope, direct, report, themes }), for: RESOURCES[request.resource].path, engagements: allowed.everywhere ? "all" : ids.length, ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
+    metadata: { name: client.name, agentId: agent.id, access: accessOf({ scope: allowed.scope, direct, report, themes, inventory }), for: RESOURCES[request.resource].path, engagements: allowed.everywhere ? "all" : ids.length, ...(inventory && { inventories: inventoryOf.includes("*") ? "all" : inventoryOf.length }), ends: connection.expiresAt?.toISOString().slice(0, 10) ?? "when somebody ends it", goesBackTo: placeOf(request.redirectUri) },
   });
   for (const engagementId of added) await recordActivity(event, { actor: me, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent.name] } });
   return code.secret;
@@ -220,7 +237,7 @@ const LOST_MS = 30_000;
 const NOT_GOOD = "That is unknown, spent or expired. Sign in again.";
 
 /** What the tokens of a connection are good for, in the words an app knows. */
-const scopeOf = (c: Connection, rules: ConnectionRules): string => ["read", ...(c.scope === "write" ? ["submit"] : []), ...(c.report ? ["report"] : []), ...(c.themes ? ["themes"] : []), ...(callerOf(c, rules).actsFor?.direct ? ["direct"] : [])].join(" ");
+const scopeOf = (c: Connection, rules: ConnectionRules): string => ["read", ...(c.scope === "write" ? ["submit"] : []), ...(c.report ? ["report"] : []), ...(c.themes ? ["themes"] : []), ...(c.inventory ? ["inventory"] : []), ...(callerOf(c, rules).actsFor?.direct ? ["direct"] : [])].join(" ");
 
 /**
  * Trades a code or a refresh token for new tokens. Each works once: whoever brings one again may have stolen it, so then everything ends.
@@ -316,6 +333,7 @@ export async function listConnections(where: Where<"AgentConnection">, reader: S
     .with(withAccounts)
     .all();
   const rules = await connectionRules();
+  const inventories = await inventoriesFor(reader, rows.map((c) => ({ rights: rightsOf(c), inventoryOf: c.inventoryOf })));
   return Promise.all(
     rows.map(async (c) => {
       const caller = callerOf(c, rules);
@@ -338,6 +356,9 @@ export async function listConnections(where: Where<"AgentConnection">, reader: S
         report: c.report,
         /** It makes and edits report themes, and does so now. */
         themes: agentMay(caller, "themes"),
+        /** What it does in the asset inventory now, and whose. */
+        inventory: agentMay(caller, "inventory") ? (agentMay(caller, "inventory_read") ? ("both" as const) : ("submit" as const)) : agentMay(caller, "inventory_read") ? ("read" as const) : ("" as const),
+        inventories: inventories({ rights: rightsOf(c), inventoryOf: c.inventoryOf }),
         createdAt: c.createdAt.toISOString(),
         lastUsedAt: c.lastUsedAt?.toISOString() ?? null,
         expiresAt: c.expiresAt?.toISOString() ?? null,

@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const [components, fields, themes, snippets, templates, synonyms, systems, customers, people, agents, org, asking] = await Promise.all([
     // Turned-off components still render where they are used; the picker hides them.
     db.ComponentDefinition.orderBy((c) => c.label.asc()).select("id", "name", "label", "description", "icon", "inline", "template", "css", "args", "enabled").all(),
-    db.FieldDefinition.orderBy([(f) => f.entity.asc(), (f) => f.order.asc(), (f) => f.label.asc()]).all(),
+    db.FieldDefinition.where((f) => f.entity.in([...FIELD_ENTITIES])).orderBy([(f) => f.entity.asc(), (f) => f.order.asc(), (f) => f.label.asc()]).all(),
     db.Theme.where(themesToChoose(user)).orderBy([yesFirst((t) => t.isDefault), (t) => t.name.asc()]).select("id", "name", "description", "isDefault", "latestVersionId").all(),
     writer || can(user, "library.manage") ? db.Snippet.orderBy((s) => s.name.asc()).select("id", "name", "description", "content", "tags").all() : [],
     writer

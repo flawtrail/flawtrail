@@ -24,7 +24,7 @@ test.beforeAll(async ({ playwright }) => {
 });
 test.afterAll(() => admin.dispose());
 
-const ids = ["azure-devops", "bloodhound", "bugcrowd", "cve-lookup", "example", "github", "github-issues", "hackerone", "jira", "markdown-export", "planner", "scanners", "servicenow", "slack", "teams", "toolbox"];
+const ids = ["azure-devops", "bloodhound", "bugcrowd", "censys", "cve-lookup", "example", "github", "github-issues", "hackerone", "ipapi", "jira", "markdown-export", "planner", "scanners", "servicenow", "servicenow-cmdb", "shodan", "slack", "teams", "toolbox"];
 
 test("every official plugin can be looked at and installed", async () => {
   const { available } = await (await admin.get("/api/plugins")).json();

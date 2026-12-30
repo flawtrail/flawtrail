@@ -47,7 +47,7 @@ for (const [name, value] of Object.entries({ ...access, ...auth, ...rights, ...c
 const client = registerClient({ client_name: "Burp", redirect_uris: ["http://localhost/cb"] });
 beforeEach(async () => {
   recorded.length = 0;
-  for (const table of ["AgentConnection", "Engagement", "User", "Role", "OrgSettings"] as const) await db[table].where(all()).deleteAndCount();
+  for (const table of ["AgentConnection", "InventorySource", "Engagement", "Customer", "User", "Role", "OrgSettings"] as const) await db[table].where(all()).deleteAndCount();
   await db.OrgSettings.create({ id: "org", connectApps: true, aiBlockedLabels: ["secret"] });
   await addAll(db, "Role", [
     { id: "tester", key: "pentester", name: "Pentester", permissions: ["findings.write", "imports.run"] },
@@ -69,7 +69,7 @@ const request = (at: "mcp" | "v1", scope: string): AuthorizeRequest => {
   return r.request;
 };
 type Given = Partial<connections.Allowed>;
-const allow = async (at: "mcp" | "v1", scope: string, given: Given = {}) => connections.allowConnection(as(event()), await account("p"), request(at, scope), { everywhere: false, engagementIds: ["e1"], scope: "write", direct: false, report: false, themes: false, days: 90, ...given });
+const allow = async (at: "mcp" | "v1", scope: string, given: Given = {}) => connections.allowConnection(as(event()), await account("p"), request(at, scope), { everywhere: false, engagementIds: ["e1"], scope: "write", direct: false, report: false, themes: false, inventory: "", inventoryOf: [], days: 90, ...given });
 const redeem = async (at: "mcp" | "v1", scope: string, given?: Given) => connections.redeemCode(as(event()), client.id, at, await allow(at, scope, given), verifier, "http://localhost:1/cb");
 const problem = async (run: Promise<unknown>) =>
   run.then(
@@ -154,6 +154,35 @@ describeWithDb("what somebody allowed", () => {
     expect(await problem(v1(t.access_token, "themes"))).toBe(403);
     await change("p", { someCustomers: false });
     expect((await v1(t.access_token, "themes")).id).toBe("a");
+  });
+
+  it("is the asset inventory only when they chose it, for whom they chose, and for as long as they can open that", async () => {
+    const plain = await redeem("v1", "read submit inventory", { everywhere: true });
+    expect(plain.scope).toBe("read submit");
+    for (const need of ["inventory", "inventory_read"] as const) expect(await problem(v1(plain.access_token, need)), need).toBe(403);
+    expect((await v1(plain.access_token)).inventory).toBeUndefined();
+
+    await db.Customer.create({ id: "aster", key: "ASTER", name: "Aster AS" });
+    // Nobody gives away what they don't have, and it has to be said whose it is.
+    const both: Given = { inventory: "both", inventoryOf: ["aster"], engagementIds: [] };
+    expect(await problem(allow("v1", "read submit inventory", both))).toBe(403);
+    await sheMay("findings.write", "inventory.view_all");
+    expect(await problem(allow("v1", "read submit inventory", both))).toBe(403);
+    await sheMay("findings.write", "inventory.view_all", "inventory.edit");
+    expect(await problem(allow("v1", "read submit inventory", { ...both, inventoryOf: [] }))).toBe(400);
+    const [t, reads] = [await redeem("v1", "read submit inventory", both), await redeem("v1", "read inventory", { ...both, scope: "read" })];
+    expect([t.scope, reads.scope]).toEqual(["read submit inventory", "read inventory"]);
+    expect(await v1(t.access_token, "inventory")).toMatchObject({ rights: expect.arrayContaining(["inventory", "inventory_read"]), inventoryOf: ["aster"], inventory: { of: ["aster"], through: { id: "p" } } });
+    expect(await v1(reads.access_token, "inventory_read")).toMatchObject({ rights: ["inventory_read"] });
+    expect(await problem(v1(reads.access_token, "inventory"))).toBe(403);
+    expect(recorded.filter((r) => r.action === "connected_app").map((r) => r.metadata.access)).toEqual(["read and submit", "read and submit, and read and add to the asset inventory", "read only, and read the asset inventory"]);
+
+    await sheMay("findings.write", "inventory.view_all");
+    expect(await problem(v1(t.access_token, "inventory"))).toBe(403);
+    expect((await v1(t.access_token, "inventory_read")).id).toBe("a");
+    await sheMay("findings.write");
+    expect(await problem(v1(t.access_token, "inventory_read"))).toBe(403);
+    expect(await v1(t.access_token)).toMatchObject({ id: "a" });
   });
 
   it("is writing in their name only when the app asked for it and they chose it", async () => {

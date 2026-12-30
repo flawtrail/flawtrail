@@ -38,6 +38,7 @@ export const ownerRoleOn = (user: SessionUser, systemId: string) => rules.ownerR
 export const { aiMayRead, needsNoTeam, isClosedEngagement, letIn, wall, staffFor, peopleFor, groupsFor, groupsWith, membersFor, isContact, contactsAt, lookedAfterBy, givenTo } = rules;
 export const systemScope = (user: SessionUser) => rules.systemScope(user);
 export const inventoryScope = (user: SessionUser) => rules.inventoryScope(user);
+export const seesAllAssets = (user: SessionUser) => rules.seesAllAssets(user);
 export const inventoryCustomers = (user: SessionUser) => rules.inventoryCustomers(user);
 export const inInventory = (user: SessionUser, customerId: string | null) => rules.inInventory(user, customerId);
 export const inboxScope = (user: SessionUser) => rules.inboxScope(user);

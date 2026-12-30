@@ -6,7 +6,7 @@ export const noteSchema = z.object({ text: z.string().trim().min(1).max(10_000),
 export default defineEventHandler(async (event) => {
   const { user, asset } = await requireAsset(event, param(event), "edit");
   const b = await readValid(event, noteSchema);
-  if (b.serviceId && !(await db.InventoryService.where({ id: b.serviceId, assetId: asset.id }).select("id").first())) notFound("That service");
+  if (b.serviceId && !(await db.InventoryService.where({ id: b.serviceId, assetId: asset.id }).select("id").first())) throw sayError(404, "missing.service");
   const by = await byPerson(user);
   const note = await db.transaction(async (tx) => {
     const n = await tx.InventoryNote.create({ assetId: asset.id, authorId: user.id, ...b });

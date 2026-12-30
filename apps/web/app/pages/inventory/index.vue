@@ -24,15 +24,15 @@ const tabs = computed(() => {
   const a = about.value;
   const inNetwork = !q.value.provider && !q.value.registered;
   return ([
-    ["hosts", true],
+    ["hosts", !a?.without.hosts],
     ["domains", !!a?.domains || q.value.registered],
     ["applications", !!a?.applications],
-    ["subnets", inNetwork && !!side.value.overview?.spaces.length],
+    ["subnets", inNetwork && !a?.without.networks && !!side.value.overview?.spaces.length],
     ["changes", may.value.inside],
     ["tags", true],
   ] as [ListTab, boolean][]).filter(([, there]) => there).map(([t]) => ({ value: t, label: $t(`inventory.list.tabs.${t}`) }));
 });
-const usual = computed<ListTab>(() => (about.value && !about.value.hosts && about.value.domains ? "domains" : "hosts"));
+const usual = computed<ListTab>(() => (about.value && !about.value.hosts && about.value.domains ? "domains" : (tabs.value[0]?.value ?? "hosts")));
 const tab = computed<ListTab>({
   get: () => tabs.value.find((t) => t.value === q.value.tab)?.value ?? usual.value,
   // The filters of one tab mean something else in another. The place stays.
@@ -79,7 +79,7 @@ const all = computed(() => {
     { value: "firstSeen", label: $t("inventory.asset.firstSeen"), sort: "first" },
     { value: "lastSeen", label: $t("inventory.list.lastSeen"), sort: "seen" },
   ];
-  return name;
+  return name.filter((c) => !(c.value === "owner" && about.value?.without.owner) && !(c.value === "environment" && about.value?.without.environment));
 });
 /** What somebody chose for themselves counts before what the settings say. */
 const own = useCookie<Record<string, string[]>>("sk-inventory-columns", { default: () => ({}), sameSite: "lax", maxAge: 400 * 24 * 3600 });
@@ -178,6 +178,11 @@ async function done() {
   chosen.value = [];
   await Promise.all([list.refresh(), recount(), again(), inventory.refresh()]);
 }
+/** The tags to choose from: what the settings suggest, then what is used here most. */
+const offered = computed(() => {
+  const names = [...(about.value?.suggested ?? []), ...(facets.value?.tags ?? []).map((t) => t.tag)];
+  return names.filter((t, i) => names.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i).slice(0, 16);
+});
 const nothingAtAll = computed(() => !!about.value && !about.value.hosts && !about.value.domains && !about.value.applications && !about.value.networks && !PLACE.some((k) => q.value[k]));
 const filtered = computed(() => FILTERS.some((k) => q.value[k]));
 </script>
@@ -201,6 +206,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
           <Button v-if="may.review" size="sm" icon="git-compare" @click="navigateTo(`/inventory/review?customer=${customer}`)">{{ $t("inventory.list.review") }}<span v-if="side.review" class="ml-0.5 rounded-full bg-accent-soft px-1.5 text-2xs font-semibold text-accent-text tabular-nums">{{ formatNumber(side.review) }}</span></Button>
           <Button v-if="may.inside" size="sm" icon="plug" @click="navigateTo(`/inventory/sources?customer=${customer}`)">{{ $t("inventory.list.sources") }}</Button>
           <Button v-if="listed && !nothingAtAll" size="sm" icon="bookmark" @click="saving = true">{{ $t("inventory.views.save") }}</Button>
+          <Button v-if="may.manage" size="sm" square icon="settings" class="!size-8 max-sm:[&_svg]:!block" :aria-label="$t('inventory.settings.open')" :title="$t('inventory.settings.open')" @click="navigateTo(customer && customer !== 'own' ? `/settings/inventory?customer=${customer}` : '/settings/inventory')" />
           <Menu v-if="may.edit" :items="addMenu" placement="bottom-end"><Button size="sm" variant="primary" icon="plus">{{ $t("inventory.list.add") }}</Button></Menu>
         </div>
       </header>
@@ -246,7 +252,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
         <InventoryChangesOf v-else :key="listPath(q)" :query="{ customer: customer ?? 'own', ...at }" />
       </template>
       <AssetSheet v-model:open="adding" :customer="customer" :kind="listed === 'domains' ? 'domain' : listed === 'applications' ? 'application' : 'ip'" :network="about?.space?.kind === 'public' ? undefined : about?.space?.name" @saved="added" />
-      <TagDialog v-model:open="tagging" :target="target" :count="count" :usual="(facets?.tags ?? []).slice(0, 12).map((t) => t.tag)" @saved="done" />
+      <TagDialog v-model:open="tagging" :target="target" :count="count" :offered="offered" @saved="done" />
       <SaveViewDialog v-model:open="saving" :customer="customer" :query="viewQuery" :shares="may.edit" @saved="savedView" />
     </template>
   </PageBody>

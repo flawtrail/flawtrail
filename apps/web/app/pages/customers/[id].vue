@@ -18,6 +18,8 @@ interface Customer {
   theme: { id: string; name: string } | null;
   people: (Person & { isActive: boolean })[];
   staff: Person[];
+  /** How many assets go when it is deleted. Only for whoever can delete it. */
+  assets: number;
   access: { canManage: boolean; canPlan: boolean; canAddSystems: boolean; canManagePeople: boolean; canDelete: boolean };
 }
 interface Engagement { id: string; code: string; title: string; type: string; status: string; startDate: string | null; endDate: string | null; deliveredAt: string | null; locked: boolean; findings: { severity: SeverityCounts; total: number } }
@@ -212,7 +214,7 @@ const when = (e: Engagement) => {
     <EngNewEngagementDialog v-if="c.access.canPlan" v-model:open="planning" :customer="c.id" />
     <SystemFormDialog v-if="c.access.canAddSystems" v-model:open="adding" :customer="c.id" @saved="refreshSystems()" />
     <Dialog v-model:open="deleting" :title="`Delete ${c.name}?`" size="sm">
-      <p class="text-sm text-ink-2">It has no systems, engagements or people, so nothing else is deleted.</p>
+      <p class="text-sm text-ink-2">{{ c.assets ? $t("inventory.settings.customer.deletes", { count: c.assets }) : "It has no systems, engagements or people, so nothing else is deleted." }}</p>
       <template #footer>
         <Button variant="ghost" @click="deleting = false">Cancel</Button>
         <Button variant="danger" @click="remove">Delete</Button>

@@ -2,8 +2,9 @@
 export default defineEventHandler(async (event) => {
   const user = await requireInventory(event);
   const view = await db.InventoryView.where({ id: param(event) }).first();
-  if (!view || (view.userId !== user.id && !view.shared) || !inInventory(user, view.customerId)) notFound("That view");
-  if (view.userId !== user.id && !inventoryMay(user).manage) deny("Somebody else saved this view.");
+  if (!view || (view.userId !== user.id && !view.shared) || !inInventory(user, view.customerId)) throw sayError(404, "missing.view");
+  if (view.userId !== user.id && !inventoryMay(user).manage) throw sayError(403, "inventory.notYourView");
   await db.InventoryView.where({ id: view.id }).deleteFirst();
+  if (view.shared) await recordActivity(event, { actor: user, action: "deleted_inventory_view", entityType: "inventory", entityId: null, metadata: { name: view.name } });
   return { ok: true };
 });

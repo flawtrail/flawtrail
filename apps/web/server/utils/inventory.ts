@@ -1,6 +1,6 @@
-import { ASSET_STATES, ENVIRONMENT_FIELD, EXPOSURES, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, domainKey, isAssetType, parseIp, parseNetwork, type AssetType } from "@flawtrail/core/inventory";
+import { ASSET_STATES, ENVIRONMENT_FIELD, EXPOSURES, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, domainKey, hiddenTypes, isAssetType, isWho, parseIp, parseNetwork, type AssetField, type AssetType } from "@flawtrail/core/inventory";
 import { and, contains, everything, hasAll, holds, isEmpty, not, nothing, or, startsWith, type On, type Row, type Where } from "@flawtrail/db";
-import { byHand, type By } from "@flawtrail/db/inventory";
+import { assetFields, byHand, inventoryPolicy, keptOf, type By } from "@flawtrail/db/inventory";
 import type { H3Event } from "h3";
 import { z } from "zod";
 import type { SessionUser } from "./auth";
@@ -30,16 +30,19 @@ export async function requireInventory(event: H3Event, need?: keyof InventoryMay
 /** An asset they can see, or 404. One that was merged leads to the one it became. */
 export async function requireAsset(event: H3Event, id: string, need?: keyof InventoryMay): Promise<{ user: SessionUser; asset: Row<"InventoryAsset"> }> {
   const user = await requireInventory(event, need);
-  const asset = await db.InventoryAsset.where({ id }).where(inventoryScope(user)).first();
-  if (!asset) notFound("That asset");
+  const mine = (one: string) => db.InventoryAsset.where({ id: one }).where(inventoryScope(user)).first();
+  const found = await mine(id);
+  // Whoever may not see the one it became isn't told about that one.
+  const asset = found?.mergedIntoId ? await mine(await keptOf(db, id)) : found;
+  if (!asset) throw sayError(404, "missing.asset");
   return { user, asset };
 }
 
 /** Whose inventory: the id of a customer, or "own". 404 when they aren't let in to it. */
 export async function requireInventoryOf(user: SessionUser, customer: string): Promise<string | null> {
   const customerId = customer === OWN_INVENTORY ? null : customer;
-  if (!inInventory(user, customerId)) notFound("That inventory");
-  if (customerId && !(await db.Customer.where({ id: customerId }).where(inventoryCustomers(user)).select("id").first())) notFound("That customer");
+  if (!inInventory(user, customerId)) throw sayError(404, "missing.inventory");
+  if (customerId && !(await db.Customer.where({ id: customerId }).where(inventoryCustomers(user)).select("id").first())) throw sayError(404, "missing.customer");
   return customerId;
 }
 
@@ -76,7 +79,7 @@ export const filterSchema = z.object({
   tag: list(20).optional(),
   environment: list(20).optional(),
   system: z.string().max(64).optional(),
-  /** field:<key>=<value>, as JSON: { key: value } */
+  /** Fields that the settings let one filter by, as JSON under their keys: { "rack": ["B12", "B13"] }. People and groups as in owner. */
   fields: z.string().max(2000).optional(),
   state: z.enum([...ASSET_STATES, "any"]).optional(),
   /** Not seen for so many days, and changed in the last so many. */
@@ -99,9 +102,25 @@ export const listSchema = filterSchema.extend({
 export const OWNERS = [OWNER_FIELD, TEAM_FIELD];
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
-/** Assets of one inventory that fit these filters. Together with inventoryScope, never without. */
-export function assetsWhere(customerId: string | null, f: Filters): Where<"InventoryAsset"> {
+/** What the settings leave out of the lists of an inventory, and which fields this person sees. */
+export interface ListRules {
+  hidden: AssetType[];
+  fields: ReadonlyMap<string, AssetField>;
+}
+export async function listRules(user: SessionUser, customerId: string | null): Promise<ListRules> {
+  const [policy, defs] = await Promise.all([inventoryPolicy(db, customerId), assetFields(db)]);
+  return { hidden: hiddenTypes(policy), fields: new Map(defs.filter((d) => !user.outside || d.shared).map((d) => [d.key, d])) };
+}
+/** Which of the fields that say who answers for an asset they see. */
+export const ownersSeen = ({ fields }: ListRules): string[] => OWNERS.filter((o) => fields.has(o));
+
+/**
+ * Assets of one inventory that fit these filters. Together with inventoryScope, never without. A filter on something
+ * that they don't see finds nothing: how many it finds would tell them what is in it.
+ */
+export function assetsWhere(customerId: string | null, f: Filters, seen: ListRules): Where<"InventoryAsset"> {
   const rules: Where<"InventoryAsset">[] = [(a) => and(a.customerId.eq(customerId), a.mergedIntoId.isNull())];
+  if (seen.hidden.length) rules.push((a) => a.type.notIn(seen.hidden));
   const types: AssetType[] = f.type?.filter(isAssetType) ?? (f.kind ? [...LIST_KINDS[f.kind]] : []);
   if (types.length) rules.push((a) => a.type.in(types));
   if (f.state !== "any") rules.push((a) => a.state.eq(f.state ?? "active"));
@@ -122,21 +141,18 @@ export function assetsWhere(customerId: string | null, f: Filters): Where<"Inven
   const exposure = f.exposure?.filter((e) => (EXPOSURES as readonly string[]).includes(e));
   if (exposure?.length) rules.push((a) => a.exposure.in(exposure));
   if (f.owner?.length) {
-    const of = (kind: string) => f.owner!.filter((o) => o.startsWith(`${kind}:`)).map((o) => o.slice(kind.length + 1));
-    const [users, groups, names] = [of("user"), of("group"), of("name")];
-    rules.push((a) =>
-      or(
-        users.length || groups.length || names.length ? a.contacts.some((c) => and(c.field.in(OWNERS), or(c.userId.in(users), c.groupId.in(groups), c.name.in(names)))) : nothing(),
-        f.owner!.includes("none") ? a.contacts.none((c) => c.field.in(OWNERS)) : nothing(),
-      ),
-    );
+    const owners = ownersSeen(seen);
+    rules.push((a) => (owners.length ? or(whoIn(f.owner!, owners)(a), f.owner!.includes("none") ? a.contacts.none((c) => c.field.in(owners)) : nothing()) : nothing()));
   }
   for (const tag of f.tag ?? []) rules.push((a) => (tag === "none" ? and(isEmpty(a.tags), isEmpty(a.inheritedTags)) : or(hasAll(a.tags, [tag]), hasAll(a.inheritedTags, [tag]))));
-  if (f.environment?.length) rules.push((a) => a.environment.in(f.environment!.map((e) => (e === "none" ? "" : e))));
+  if (f.environment?.length) rules.push((a) => (seen.fields.has(ENVIRONMENT_FIELD) ? a.environment.in(f.environment!.map((e) => (e === "none" ? "" : e))) : nothing()));
   if (f.system) rules.push((a) => (f.system === "none" ? a.systemId.isNull() : a.systemId.eq(f.system!)));
-  for (const [key, value] of Object.entries(fieldsIn(f.fields))) {
-    // One of several choices, or the only one.
-    rules.push((a) => or(holds(a.fields, { [key]: value }), typeof value === "string" ? holds(a.fields, { [key]: [value] }) : nothing()));
+  for (const [key, values] of Object.entries(fieldsIn(f.fields))) {
+    const field = seen.fields.get(key);
+    if (!field?.filterable) rules.push(nothing);
+    else if (isWho(field.type)) rules.push(whoIn(values.map(String), [key]));
+    // One of several values in it, or the only one.
+    else rules.push((a) => or(...values.flatMap((v) => [holds(a.fields, { [key]: v }), holds(a.fields, { [key]: [v] })])));
   }
   if (f.stale) rules.push((a) => a.lastSeenAt.lt(daysAgo(f.stale!)));
   if (f.changed) rules.push((a) => a.changes.some((c) => and(c.at.gte(daysAgo(f.changed!)), isChange(c))));
@@ -147,15 +163,24 @@ export function assetsWhere(customerId: string | null, f: Filters): Where<"Inven
   if (f.q) rules.push(searched(f.q));
   return (a) => and(...rules.map((r) => r(a)));
 }
+/** One of these people or groups is in one of these fields: user:<id>, group:<id> or name:<text>. */
+function whoIn(who: readonly string[], fields: string[]): Where<"InventoryAsset"> {
+  const of = (kind: string) => who.filter((o) => o.startsWith(`${kind}:`)).map((o) => o.slice(kind.length + 1));
+  const [users, groups, names] = [of("user"), of("group"), of("name")];
+  return (a) => (users.length || groups.length || names.length ? a.contacts.some((c) => and(c.field.in(fields), or(c.userId.in(users), c.groupId.in(groups), c.name.in(names)))) : nothing());
+}
 /** A name that leads to an address, and still does. */
 const now = (r: On<"InventoryRelation">) => [r.kind.eq("resolves_to"), r.endedAt.isNull()];
 /** Something was one way and is another now. That it was found, or that somebody filled in what nobody knew, isn't one. */
 export const isChange: Where<"InventoryChange"> = (c) => and(c.kind.notIn(["created", "filled"]), not(and(c.kind.eq("exposure"), holds(c.before, { level: "unknown" }))));
 export const within = (n: { first: string; last: string }): Where<"InventoryAsset"> => (a) => and(a.ipKey.gte(n.first), a.ipLast.lte(n.last));
-function fieldsIn(raw: string | undefined): Record<string, unknown> {
+/** What stands in `fields`. Nothing that can be read means no filter, as with an old address. */
+function fieldsIn(raw: string | undefined): Record<string, unknown[]> {
   try {
     const v: unknown = raw && JSON.parse(raw);
-    return v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => /^[a-z][a-z0-9_]{0,40}$/.test(k) && ["string", "number", "boolean"].includes(typeof x)).slice(0, 10)) : {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) return {};
+    const given = Object.entries(v).map(([k, x]) => [k, [x].flat().filter((y) => ["string", "number", "boolean"].includes(typeof y)).slice(0, 20)] as const);
+    return Object.fromEntries(given.filter(([, x]) => x.length).slice(0, 10));
   } catch {
     return {};
   }

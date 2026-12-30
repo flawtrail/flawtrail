@@ -19,7 +19,7 @@ const { data, refresh: reload } = mustLoad(await useFetch("/api/inventory", { qu
 const side = computed(() => data.value as InventorySide);
 const customer = computed(() => side.value.customer);
 watch(customer, (c) => c && (last.value = c), { immediate: true });
-watch(() => route.query.customer, (c) => onList() && text(c) && c !== customer.value && (ask.value = { customer: text(c), last: undefined, space: text(route.query.space), net: text(route.query.net) }));
+watch(() => route.query.customer, (c) => text(c) && c !== customer.value && (ask.value = { customer: text(c), last: undefined, space: text(route.query.space), net: text(route.query.net) }));
 
 const { data: found, refresh: recount } = await useFetch("/api/inventory/views", { query: computed(() => ({ customer: customer.value ?? "own" })), immediate: !!customer.value, lazy: true, default: () => ({ items: [] }) });
 const views = computed(() => (found.value?.items ?? []) as SavedView[]);

@@ -15,7 +15,7 @@ const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ made: [] }>();
 
 const form = reactive({ name: "", expires: "90", password: "" });
-const choice = ref<KeyChoice>({ rights: [], all: false, picked: [] });
+const choice = ref(noChoice());
 const options = ref<Options | null>(null);
 /** How they show that it's them. They may have signed in a while ago. */
 const needs = ref<Options["needs"]>("");
@@ -28,7 +28,7 @@ watch(open, async (now) => {
   form.password = "";
   if (!now) return;
   Object.assign(form, { name: "", expires: "90" });
-  choice.value = { rights: [], all: false, picked: [] };
+  choice.value = noChoice();
   // Asked again each time: what they can choose may have changed, and so may how long ago they signed in.
   options.value = null;
   try {
@@ -42,9 +42,11 @@ watch(open, async (now) => {
 });
 
 const picked = computed(() => (options.value?.engagements ?? []).filter((e) => choice.value.picked.includes(e.id)));
+const inventories = computed(() => pickedInventories(choice.value, options.value?.inventories ?? null));
 /** Why it can't be made yet. */
 const missing = computed(() => {
   if (!form.name.trim()) return $t("settings.keys.needsName");
+  if (usesInventory(choice.value.rights) && !inventories.value.length) return $t("settings.keys.needsInventory");
   if (!choice.value.all && !picked.value.length && !worksWithout(choice.value.rights)) return $t("settings.keys.needsEngagement");
   return needs.value === "password" && !form.password ? $t("settings.keys.needsPassword") : "";
 });
@@ -53,7 +55,7 @@ async function make() {
   if (!ready.value || busy.value) return;
   busy.value = true;
   try {
-    made.value = await api<Key>("/api/account/keys", { method: "POST", body: { ...newKeyBody(form.name, { ...choice.value, picked: picked.value.map((e) => e.id) }, form.expires), password: form.password } });
+    made.value = await api<Key>("/api/account/keys", { method: "POST", body: { ...newKeyBody(form.name, { ...choice.value, picked: picked.value.map((e) => e.id), inventories: inventories.value }, form.expires), password: form.password } });
     form.password = "";
     emit("made");
   } catch (e) {
@@ -73,7 +75,7 @@ async function make() {
         <TextField v-model="form.name" :label="$t('app.common.name')" :placeholder="$t('settings.keys.ownExample')" :help="$t('settings.keys.nameHelp')" autofocus required :maxlength="80" />
         <Select v-model="form.expires" :label="$t('settings.keys.expires')" :options="keyExpiry()" :help="$t('settings.keys.expiresHelp')" />
       </div>
-      <KeyChoices v-model="choice" own :offered="options?.rights ?? []" :engagements="options?.engagements ?? null" />
+      <KeyChoices v-model="choice" own :offered="options?.rights ?? []" :engagements="options?.engagements ?? null" :inventories="options?.inventories ?? null" />
       <Notice v-if="needs === 'sign-in'">{{ $t("settings.keys.signInAgain") }}</Notice>
       <div v-if="needs === 'password'" class="grid gap-x-5 sm:grid-cols-2">
         <TextField v-model="form.password" type="password" autocomplete="current-password" :label="$t('settings.keys.password')" :help="$t('settings.keys.passwordHelp')" />
@@ -81,7 +83,7 @@ async function make() {
       <!-- Enter in a field makes it too. -->
       <button type="submit" class="hidden" tabindex="-1" aria-hidden="true" />
     </form>
-    <KeyMade v-else :secret="made.secret" :rights="made.rights" :expires-at="made.expiresAt" :agent="null" :all="made.reach === 'owner'" :codes="picked.map((e) => e.code)" :origin="props.origin" />
+    <KeyMade v-else :secret="made.secret" :rights="made.rights" :expires-at="made.expiresAt" :agent="null" :all="made.reach === 'owner'" :codes="picked.map((e) => e.code)" :inventories="inventoriesFrom(made.inventoryOf, options?.inventories ?? null)" :origin="props.origin" />
 
     <template #footer>
       <template v-if="!made">

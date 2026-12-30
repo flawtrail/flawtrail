@@ -1,5 +1,5 @@
 import { and, everything, only, or, sql } from "@flawtrail/db";
-import { assetsWhere, filterSchema } from "../../utils/inventory";
+import { assetsWhere, filterSchema, listRules } from "../../utils/inventory";
 import { changesOnPage } from "../../utils/inventory/changes";
 import { z } from "zod";
 
@@ -18,9 +18,10 @@ export default defineEventHandler(async (event) => {
   const customerId = await requireInventoryOf(user, q.customer);
   const [at, id] = before?.split(" ") ?? [];
   const from = at && !Number.isNaN(Date.parse(at)) ? new Date(at) : null;
+  const seen = await listRules(user, customerId);
   const rows = await db.rows(
     sql`SELECT "InventoryChange".id FROM ${only("InventoryChange", (c) => and(c.customerId.eq(customerId), all ? everything() : isChange(c), from ? or(c.at.lt(from), and(c.at.eq(from), c.id.lt(id ?? ""))) : everything()))}
-      WHERE "InventoryChange"."assetId" IN (SELECT id FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), assetsWhere(customerId, { ...q, state: "any" })(a)))}) ORDER BY "InventoryChange".at DESC, "InventoryChange".id DESC LIMIT ${PAGE + 1}`,
+      WHERE "InventoryChange"."assetId" IN (SELECT id FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), assetsWhere(customerId, { ...q, state: "any" }, seen)(a)))}) ORDER BY "InventoryChange".at DESC, "InventoryChange".id DESC LIMIT ${PAGE + 1}`,
     { id: "text" },
   );
   const page = await db.InventoryChange.where((c) => c.id.in(rows.slice(0, PAGE).map((r) => r.id)))

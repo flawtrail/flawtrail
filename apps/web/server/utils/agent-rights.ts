@@ -15,7 +15,7 @@ const NOT_THIS = { findings: "agent.noFindings", report: "agent.noReport", log: 
 export function agentRefusal(agent: SessionUser, right: TokenRight) {
   const person = agent.actsFor;
   if (!agent.rights?.includes(right)) {
-    if (person?.via === "app") return sayError(403, !agent.rights?.length ? "agent.connectionReadOnly" : right === "report" ? "agent.connectionNoReport" : right === "themes" ? "agent.connectionNoThemes" : right === "inventory" || right === "inventory_read" ? "agent.connectionNoInventory" : "agent.someEngagements");
+    if (person?.via === "app") return sayError(403, readsOnly(agent) && right !== "inventory_read" ? "agent.connectionReadOnly" : right === "report" ? "agent.connectionNoReport" : right === "themes" ? "agent.connectionNoThemes" : right === "inventory" || right === "inventory_read" ? "agent.connectionNoInventory" : "agent.someEngagements");
     return sayError(403, agent.rights?.length ? NOT_THIS[right] : "agent.readOnly");
   }
   if (!can(agent, "agent.submit")) return sayError(403, "agent.role");
@@ -25,12 +25,16 @@ export function agentRefusal(agent: SessionUser, right: TokenRight) {
   if ((right === "inventory" || right === "inventory_read") && !(agent.givenBy && mayGiveInventory(agent.givenBy, right))) return sayError(403, "agent.giverMayNotInventory");
   return null;
 }
+/** It changes nothing anywhere. */
+export const readsOnly = (agent: SessionUser): boolean => !agent.rights?.some((r) => r !== "inventory_read");
 /** One of these is enough. */
 export const agentMay = (agent: SessionUser, ...rights: readonly TokenRight[]): boolean => rights.some((r) => !agentRefusal(agent, r));
 
 /** Whether a tool is in its list: one that only reads, or that its key or connection allows. */
 export const agentMayUse = (agent: SessionUser, tool: McpToolName): boolean => {
   const needs = toolNeeds(tool);
+  // A picture goes with an asset that is there, and only who can read there may know that it is.
+  if (tool === "add_asset_screenshot" && !agentMay(agent, "inventory_read")) return false;
   return !needs || agentMay(agent, ...needs);
 };
 

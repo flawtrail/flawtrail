@@ -6,6 +6,8 @@ import { iconSource } from "@flawtrail/plugin-kit/icon";
 import { fileProblem, openVersion } from "./active";
 import { publicOrigin } from "./calls";
 import { withdrawnReason, type PluginFile } from "./catalog";
+import { fromEnvironment, withEnvironment } from "./environment";
+import { connectInventory, disconnectInventory } from "./inventory";
 import { keysFor, lockKeys } from "./keys";
 
 // Installing, updating, setting up and removing plugins.
@@ -118,6 +120,12 @@ function movedSecrets(before: { manifest: PluginManifest; settings: SettingValue
   });
 }
 
+/** What is still empty, also in the server's environment. */
+function stillEmpty(m: PluginManifest, settings: SettingValues, secrets: object, version: { source: string; trust: string } | null): string[] {
+  const env = fromEnvironment(m, version);
+  return missingSettings(m, withEnvironment(settings, env), [...Object.keys(secrets), ...Object.keys(env.secrets)]);
+}
+
 // ── Install and update ──
 
 /** Everything with a table of its own that follows from the manifest and whether the plugin is on. */
@@ -180,7 +188,7 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
   }
   const secrets = Object.fromEntries(Object.entries((existing?.secrets ?? {}) as Record<string, string>).filter(([k]) => m.settings.some((s) => s.key === k && isSecret(s))));
   if (existing) for (const key of movedSecrets({ manifest: old?.manifest ?? { ...m, hosts: [], settings: [] }, settings: existing.settings as SettingValues }, { manifest: m, settings }, Object.keys(secrets))) delete secrets[key];
-  const missing = missingSettings(m, settings, Object.keys(secrets));
+  const missing = stillEmpty(m, settings, secrets, file);
   // On from the start when there is nothing to fill in. An update doesn't turn on what someone turned off.
   const enabled = !missing.length && (existing ? existing.enabled || !!existing.stopped : true);
   const stopped = missing.length && existing?.enabled ? `Enter ${missing.join(", ")} to turn it on again.` : "";
@@ -202,6 +210,7 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
     return there(await tx.Plugin.where({ id: m.id }).include("version").updateFirst({ versionId: version.id }));
   });
   await follow(m.id, m, enabled);
+  await connectInventory(m, !existing);
   await dropComponents(m.id, m.components.map((c) => c.name));
   const old10 = await db.PluginVersion.where((p) => and(p.pluginId.eq(m.id), p.id.neq(plugin.versionId!))).orderBy((p) => p.createdAt.desc()).offset(VERSIONS_KEPT - 1).select("id").all();
   if (old10.length) await db.PluginVersion.where((p) => p.id.in(old10.map((v) => v.id))).deleteAndCount();
@@ -252,7 +261,7 @@ export async function changePlugin(p: Installed, change: PluginChange): Promise<
   } catch (e) {
     return settingHttp(e);
   }
-  const missing = missingSettings(m, settings, Object.keys(secrets));
+  const missing = stillEmpty(m, settings, secrets, p.version);
   if (change.enabled) {
     if (missing.length) throw http(409, `Enter ${missing.join(", ")} first.`);
     const reason = await withdrawnReason({ ...p.version!, id: p.id });
@@ -272,6 +281,7 @@ const dropJobs = (id: string) => db.Job.where((j) => and(j.type.eq("plugin"), j.
 export async function removePlugin(id: string): Promise<void> {
   there(await db.Plugin.where({ id }).updateFirst({ enabled: false }));
   await dropJobs(id);
+  await disconnectInventory(id);
   await dropComponents(id, []);
   there(await db.Plugin.where({ id }).deleteFirst());
 }
@@ -301,7 +311,7 @@ export function installedRow(p: Installed) {
     enabled: p.enabled,
     agentTools: p.agentTools,
     stopped: p.stopped,
-    missing: m ? missingSettings(m, p.settings as SettingValues, Object.keys(p.secrets as object)) : [],
+    missing: m ? stillEmpty(m, p.settings as SettingValues, p.secrets as object, p.version) : [],
   };
 }
 

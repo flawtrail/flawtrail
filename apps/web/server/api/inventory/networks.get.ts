@@ -10,6 +10,6 @@ export default defineEventHandler(async (event) => {
   const q = queryValid(event, query);
   const customerId = await requireInventoryOf(user, q.customer);
   const net = parseNetwork(q.net);
-  if (!net) throw createError({ statusCode: 400, statusMessage: "net: send a network such as 10.42.0.0/16." });
+  if (!net) throw sayError(400, "inventory.badNetwork");
   return { items: await childrenOf(user, customerId, q.space, net) };
 });

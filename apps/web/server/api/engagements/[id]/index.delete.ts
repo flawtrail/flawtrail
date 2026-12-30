@@ -1,4 +1,5 @@
 import { and, count } from "@flawtrail/db";
+import { doubtEngagement } from "@flawtrail/db/inventory";
 
 // Deleting an engagement is for mistakes: one that never released anything.
 export default defineEventHandler(async (event) => {
@@ -16,5 +17,6 @@ export default defineEventHandler(async (event) => {
   // Whoever asked for this test still waits for one.
   if (asked) await db.TestRequest.where({ id: asked.id, state: "planned", engagementId: null }).updateAndCount({ state: "waiting", decidedById: null, decidedAt: null });
   await clearEvidenceFiles(evidence.map((e) => e.assetId), pasted.map((a) => a.path));
+  await doubtEngagement(db, id);
   return { ok: true };
 });

@@ -222,8 +222,8 @@ describe("how an app finds its way", () => {
     const all = wellKnown(ORIGIN);
     const resource = all["/.well-known/oauth-protected-resource/api/mcp"];
     expect(resource).toEqual(all["/.well-known/oauth-protected-resource"]);
-    expect(resource).toMatchObject({ resource: `${ORIGIN}/api/mcp`, authorization_servers: [ORIGIN], scopes_supported: ["read", "submit", "report", "themes"] });
-    expect(all["/.well-known/oauth-protected-resource/api/v1"]).toMatchObject({ resource: `${ORIGIN}/api/v1`, authorization_servers: [ORIGIN], scopes_supported: ["read", "submit", "report", "themes", "direct"] });
+    expect(resource).toMatchObject({ resource: `${ORIGIN}/api/mcp`, authorization_servers: [ORIGIN], scopes_supported: ["read", "submit", "report", "themes", "inventory"] });
+    expect(all["/.well-known/oauth-protected-resource/api/v1"]).toMatchObject({ resource: `${ORIGIN}/api/v1`, authorization_servers: [ORIGIN], scopes_supported: ["read", "submit", "report", "themes", "inventory", "direct"] });
     const server = all["/.well-known/oauth-authorization-server"] as Record<string, unknown>;
     expect(server).toMatchObject({ issuer: ORIGIN, code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"], authorization_response_iss_parameter_supported: true });
     for (const [k, v] of Object.entries(server)) if (k.endsWith("_endpoint")) expect(v, k).toMatch(/^https:\/\/flawtrail\.example\//);

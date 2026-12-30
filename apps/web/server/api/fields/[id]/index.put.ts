@@ -1,10 +1,10 @@
-import { there } from "@flawtrail/db";
+import { and, there } from "@flawtrail/db";
 
 // Keys and the entity can't change: engagements, findings and systems store
 // values under the key, and themes and components refer to it.
 export default defineEventHandler(async (event) => {
   const user = await requirePermission(event, "fields.manage");
-  const before = await db.FieldDefinition.first({ id: param(event) });
+  const before = await db.FieldDefinition.where((f) => and(f.id.eq(param(event)), f.entity.in([...FIELD_ENTITIES]))).first();
   if (!before) notFound("That field");
   const f = validField({ entity: before.entity, ...(await readBody(event)) });
   if (f.key !== before.key) throw createError({ statusCode: 409, statusMessage: "You can't change a field's key. Create a new field instead." });

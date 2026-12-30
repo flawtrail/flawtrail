@@ -1,6 +1,7 @@
-import { assetSchema } from "@flawtrail/core/inventory";
+import { assetSchema, type AssetType } from "@flawtrail/core/inventory";
 import { byHand, lockInventory, release, takeIn } from "@flawtrail/db/inventory";
 import { z } from "zod";
+import { assertFilledIn } from "../../../../utils/inventory/required";
 
 const body = z.object({
   /** The one they were looking at. Somebody else may have changed it since. */
@@ -14,8 +15,8 @@ const body = z.object({
 export default defineEventHandler(async (event) => {
   const { user, asset } = await requireAsset(event, param(event), "edit");
   const b = await readValid(event, body);
-  if (asset.mergedIntoId) notFound("That asset");
   if (asset.revision !== b.revision) throw sayError(409, "inventory.changedMeanwhile");
+  await assertFilledIn(asset.type as AssetType, b.set, false);
   const by = await byPerson(user);
   // From where it can be reached is one answer when a person gives it: the new one takes the place of the one before.
   if (b.set.exposure) b.release.push("exposure");

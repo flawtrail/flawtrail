@@ -92,6 +92,7 @@ function problemOf(a: Agent, t: Key): string {
   if (!t.active) return "";
   if (t.reach === "owner" && !a.owner?.isActive) return $t("settings.agents.needsOwner");
   if (t.lostThemes) return $t("settings.agents.cantDesign");
+  if (t.lostInventory) return $t("settings.agents.cantInventory");
   if (!t.rights.includes("engagements") || a.owner?.plans) return "";
   return a.owner ? $t("settings.agents.cantLead", { name: a.owner.name }) : $t("settings.agents.nobodyLeads");
 }
@@ -220,7 +221,7 @@ function problemOf(a: Agent, t: Key): string {
                   <Badge v-if="t.revokedAt" tone="muted">{{ $t("settings.keys.revoked") }}</Badge>
                   <Badge v-else-if="!t.active" tone="danger">{{ $t("settings.keys.expired") }}</Badge>
                 </p>
-                <p class="mt-0.5 text-sm text-ink-2">{{ $t("settings.keys.canDo", { what: rightsInWords(t.rights) }) }} {{ reachOfKey(selected, t) }}.</p>
+                <p class="mt-0.5 text-sm text-ink-2">{{ $t("settings.keys.canDo", { what: rightsInWords(t.rights) }) }} {{ reachOfKey(selected, t) }}. <template v-if="t.inventories">{{ $t("settings.keys.reach.inventory", { whose: inventoriesInWords(t.inventories) }) }}</template></p>
                 <p class="mt-0.5 text-xs text-muted">{{ keyFacts(t) }}</p>
                 <p v-if="problemOf(selected, t)" class="mt-0.5 text-xs text-warning">{{ problemOf(selected, t) }}</p>
               </div>

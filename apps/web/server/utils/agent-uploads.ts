@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AgentAudit } from "./agent";
 import { agentImportSchema, type agentUploadSchema } from "./agent-tools";
 import type { SessionUser } from "./auth";
+import { agentFileSchema, agentPictureAbout } from "./agent-inventory-schemas";
 
 // Files from agents. A model would have to write out a picture or a scanner's
 // export letter by letter, so it gets a pass instead, and the computer it runs
@@ -23,6 +24,10 @@ const passSchema = z.object({
   scan: agentImportSchema.omit({ content: true }).extend({ engagementId: z.string() }).optional(),
   /** Or a picture or font for a report theme. */
   theme: z.literal(true).optional(),
+  /** Or a screenshot of an asset. */
+  screenshot: agentPictureAbout.extend({ assetId: z.string() }).optional(),
+  /** Or a scanner's file for the asset inventory. */
+  hosts: agentFileSchema.optional(),
 });
 type Pass = z.infer<typeof passSchema>;
 
@@ -43,15 +48,17 @@ async function readPass(event: H3Event): Promise<Omit<Pass, "tokenId"> & { agent
   const pass = signed?.startsWith(PREFIX) ? passSchema.parse(JSON.parse(signed.slice(PREFIX.length))) : null;
   const agent = pass && (await callerAgain(pass.tokenId));
   if (!agent) throw createError({ statusCode: 401, statusMessage: "This address needs a pass from get_upload_address, and one works for ten minutes. Ask for a new one." });
-  return { agent, scan: pass.scan, theme: pass.theme };
+  return { agent, scan: pass.scan, theme: pass.theme, screenshot: pass.screenshot, hosts: pass.hosts };
 }
 
 const fileName = (name: string) => name.replace(/^.*[\\/]/, "").replace(/\p{Cc}/gu, "").slice(-200);
 
-/** Takes the file an agent has a pass for: imports it, or keeps it as evidence or for a theme. `name`: from the end of the address. */
+/** Takes the file an agent has a pass for: imports it, or keeps it as evidence, for a theme or with an asset. `name`: from the end of the address. */
 export async function receiveUpload(event: H3Event, name = "") {
-  const { agent, scan, theme } = await readPass(event);
-  assertAgentMay(agent, scan ? "imports" : theme ? "themes" : "findings");
+  const { agent, scan, theme, screenshot, hosts } = await readPass(event);
+  // Packed or not, and with limits of its own.
+  if (hosts) return { agent, ...(await receiveInventoryFile(event, agent, fileName(name) || "scan", hosts)) };
+  assertAgentMay(agent, scan ? "imports" : theme ? "themes" : screenshot ? "inventory" : "findings");
   await throttle(event, `upload:${agent.id}`, { limit: 100, windowMs: MINUTES * 60_000, lockMs: 60_000 });
   const max = scan ? IMPORT_LIMITS.maxChars : ASSET_LIMITS.evidence;
   if (Number(getHeader(event, "content-length") ?? 0) > max) throw createError({ statusCode: 413, statusMessage: `That file is too large (max ${max / 1024 / 1024} MB).` });
@@ -63,6 +70,10 @@ export async function receiveUpload(event: H3Event, name = "") {
     return { agent, ...(await importForAgent(event, agent, engagementId, { ...about, content: file.toString("utf8") })) };
   }
   if (theme) return { agent, ...(await receiveForTheme(agent, file, name)) };
+  if (screenshot) {
+    const { assetId, ...about } = screenshot;
+    return { agent, ...(await addAssetPicture(agent, assetId, file, name, about)) };
+  }
   const originalName = fileName(name);
   const asset = await storeAsset(file, { kind: "evidence", originalName, userId: agent.id }).catch((e) => {
     if (!name && e.statusCode === 415) throw createError({ statusCode: 415, statusMessage: `That isn't a picture or a PDF, so its name has to come along. Send it to ${requireOrigin()}/api/uploads/ followed by the name, such as poc.html.` });

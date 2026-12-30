@@ -44,7 +44,7 @@ describe("MCP dispatch", () => {
 
   it("lists every tool with an object input schema", async () => {
     const r = (await handleMcpPayload(call("tools/list"), ctx())) as { result: { tools: typeof MCP_TOOLS } };
-    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_comment", "add_evidence", "add_lead", "add_report_section", "cancel_request", "check_theme", "create_engagement", "get_engagement", "get_finding", "get_report", "get_upload_address", "import_scan", "list_changes", "list_engagements", "list_findings", "list_leads", "list_my_reports", "list_my_requests", "list_themes", "log_activity", "log_note", "preview_theme", "read_evidence", "read_theme", "remove_evidence", "report_to_inbox", "submit_finding", "update_evidence", "update_finding", "update_inbox_report", "update_lead", "write_report_section", "write_theme"]);
+    expect(r.result.tools.map((t) => t.name).sort()).toEqual(["add_asset_screenshot", "add_comment", "add_evidence", "add_lead", "add_report_section", "cancel_request", "check_theme", "create_engagement", "get_asset", "get_engagement", "get_finding", "get_report", "get_upload_address", "import_inventory_scan", "import_scan", "list_changes", "list_engagements", "list_findings", "list_inventories", "list_leads", "list_my_reports", "list_my_requests", "list_themes", "log_activity", "log_note", "preview_theme", "read_evidence", "read_theme", "remove_evidence", "report_assets", "report_to_inbox", "search_assets", "submit_finding", "update_evidence", "update_finding", "update_inbox_report", "update_lead", "write_report_section", "write_theme"]);
     for (const t of r.result.tools) {
       expect(t.inputSchema.type).toBe("object");
       expect(t.description.length).toBeGreaterThan(40);

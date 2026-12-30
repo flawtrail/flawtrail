@@ -25,8 +25,12 @@ interface Endpoint {
   summary: string;
   description: string;
   needs: "read" | TokenRight;
-  params: { name: string; in: "path" | "query"; description: string; schema: Schema }[];
+  params: { name: string; in: "path" | "query"; description: string; schema: Schema; required?: true }[];
   body: Schema | null;
+  /** The body goes along with a file, as JSON in this field of a form. */
+  form?: string;
+  /** The body is a file and nothing else. */
+  upload?: true;
   status: number;
   example: unknown;
 }
@@ -55,7 +59,7 @@ function rows(s: Schema, depth = 0): Row[] {
   ]);
 }
 const fields = (e: Endpoint): Row[] => [
-  ...e.params.map((p) => ({ name: p.name, depth: 0, type: `${p.in === "path" ? "in the address" : "in the query"}, ${typeOf(p.schema)}`, required: p.in === "path", text: p.description })),
+  ...e.params.map((p) => ({ name: p.name, depth: 0, type: `${p.in === "path" ? "in the address" : "in the query"}, ${typeOf(p.schema)}`, required: p.in === "path" || !!p.required, text: p.description })),
   ...(e.body ? rows(e.body) : []),
 ];
 
@@ -68,10 +72,14 @@ const SAMPLE: Record<string, unknown> = {
   "update-lead": { done: true, outcome: "Only a generic error page." },
   "log-note": { body: "Tested rate limiting on the login endpoint. No findings." },
   "import-scan": { fileName: "scan.jsonl", content: "…" },
+  "add-screenshot": { caption: "The sign-in page", url: "https://portal.aster.example/login", service: "443" },
+  "report-assets": { run: { id: "nightly-2026-12-04", tool: "nmap" }, customer: "ASTER", network: "Internal", assets: [{ type: "ip", value: "10.42.16.24", hostname: "portal-01", services: [{ port: 443, name: "https", product: "nginx", version: "1.29" }] }] },
 };
 function curl(e: Endpoint): string {
-  const lines = [`curl ${e.method === "get" ? "" : `-X ${e.method.toUpperCase()} `}"${origin}${e.path.replace(/\{(\w+)\}/g, (_, p: string) => p.replace(/[A-Z]/g, "_$&").toUpperCase())}"`, `-H "Authorization: Bearer $FLAWTRAIL_TOKEN"`];
-  if (e.body) lines.push(`-H "Content-Type: application/json"`, `-d '${JSON.stringify(SAMPLE[e.id] ?? {}, null, 2)}'`);
+  const lines = [`curl ${e.method === "get" ? "" : `-X ${e.method.toUpperCase()} `}"${origin}${e.path.replace(/\{(\w+)\}/g, (_, p: string) => p.replace(/[A-Z]/g, "_$&").toUpperCase())}${e.upload ? "?name=scan.xml" : ""}"`, `-H "Authorization: Bearer $FLAWTRAIL_TOKEN"`];
+  if (e.upload) lines.push(`--data-binary @scan.xml`);
+  else if (e.form) lines.push(`-F "file=@screenshot.png"`, `--form-string '${e.form}=${JSON.stringify(SAMPLE[e.id] ?? {}, null, 2)}'`);
+  else if (e.body) lines.push(`-H "Content-Type: application/json"`, `-d '${JSON.stringify(SAMPLE[e.id] ?? {}, null, 2)}'`);
   return lines.join(" \\\n  ");
 }
 const json = (v: unknown) => JSON.stringify(v, null, 2);
@@ -99,7 +107,7 @@ const copy = (text: string) => copyText(text, "Command copied");
         <section id="connect" class="scroll-mt-6">
           <h2 class="sk-card-title">Connect</h2>
           <p class="mt-1.5 max-w-prose text-sm text-ink-2">
-            Create an API key: your own under <NuxtLink to="/settings/account" class="sk-link">Your account</NuxtLink>, or one for an agent under <NuxtLink to="/settings/agents" class="sk-link">Agents and API keys</NuxtLink>. You choose its permissions and engagements there. Send the key with every request:
+            Create an API key: your own under <NuxtLink to="/settings/account" class="sk-link">Your account</NuxtLink>, or one for an agent under <NuxtLink to="/settings/agents" class="sk-link">Agents and API keys</NuxtLink>. You choose its permissions, its engagements and whose asset inventory it opens there. Send the key with every request:
           </p>
           <CodeSample class="mt-3">Authorization: Bearer sk_…</CodeSample>
           <p class="mt-3 max-w-prose text-sm text-ink-2">A key opens all engagements its owner can write in, or only selected ones. What an agent submits waits in triage. What you submit with your own key becomes your drafts. Every key can read. Any other permission a request needs is shown next to it.</p>

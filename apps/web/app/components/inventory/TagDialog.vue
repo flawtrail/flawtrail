@@ -2,7 +2,7 @@
 import { Button, Dialog, TextField, toast } from "@flawtrail/ui";
 
 // Tags on many assets at once. Before anything is saved it says how many of them change.
-const props = defineProps<{ target: object; count: number; /** The tags that are used here most. */ usual: string[] }>();
+const props = defineProps<{ target: object; count: number; /** The tags to choose from. Others can be written. */ offered: string[] }>();
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ saved: [] }>();
 const add = ref("");
@@ -25,8 +25,6 @@ watch(body, () => {
     if (mine === asked) said.value = r;
   }, 250);
 });
-const has = (t: string) => body.value.add.some((x) => x.toLowerCase() === t.toLowerCase());
-const flip = (t: string) => (add.value = (has(t) ? body.value.add.filter((x) => x.toLowerCase() !== t.toLowerCase()) : [...body.value.add, t]).join(", "));
 async function save() {
   if (!any.value) return;
   busy.value = true;
@@ -48,9 +46,7 @@ async function save() {
     <form id="tag-form" class="flex flex-col gap-4" @submit.prevent="save">
       <div>
         <TextField v-model="add" :label="$t('inventory.tags.add')" :placeholder="$t('inventory.tags.placeholder')" :help="$t('inventory.form.commas')" autofocus />
-        <div v-if="usual.length" class="mt-2 flex flex-wrap gap-1.5">
-          <button v-for="t in usual" :key="t" type="button" :aria-pressed="has(t)" :class="['rounded-xs border px-2 py-1 text-xs', has(t) ? 'border-accent bg-accent-soft text-accent-text' : 'border-line text-ink-2 hover:bg-hover']" @click="flip(t)">{{ t }}</button>
-        </div>
+        <TagOffer v-model="add" :offered="offered" class="mt-2" />
       </div>
       <TextField v-model="remove" :label="$t('inventory.tags.remove')" />
       <ul class="min-h-[2.75rem] text-sm text-ink-2" aria-live="polite">

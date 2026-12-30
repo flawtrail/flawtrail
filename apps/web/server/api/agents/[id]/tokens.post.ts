@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   if (isConnectedApp(agent.email)) throw sayError(409, "agent.connectedApp");
   if (!agent.isActive) throw sayError(409, "agent.switchedOff");
   const join = await checkToken(actor, b, agent.id, agent.owner);
-  const issued = await db.transaction((tx) => issueToken(tx, actor, agent.id, b, join));
+  const issued = await db.transaction((tx) => issueToken(tx, actor, agent, b, join));
   // tokenIssued calls recordActivity().
   const token = await tokenIssued(event, actor, agent, issued, join);
   setResponseStatus(event, 201);

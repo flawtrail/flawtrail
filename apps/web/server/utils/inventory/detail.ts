@@ -1,24 +1,33 @@
-import { findingRef } from "@flawtrail/core";
-import { ENVIRONMENT_FIELD, appliesTo, networkOf, providerName, type AssetType, type Exposure, type FactKey, type Who } from "@flawtrail/core/inventory";
+import { ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, networkOf, providerName, typePolicy, type AssetField, type AssetType, type Exposure, type FactKey, type Who } from "@flawtrail/core/inventory";
 import { always, and, count, type Row } from "@flawtrail/db";
-import { assetFields, inventoryPolicy, type ServiceData } from "@flawtrail/db/inventory";
+import { inventoryPolicy, type ServiceData } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
-import { ownerOf, sharedFields, sourceNames, type OwnerOf } from "./list";
+import { lookupsFor } from "../plugins/inventory";
+import { findingsOf } from "./findings";
+import { imagesFor } from "./images";
+import { isOld, ownerOf, sourceNames, type OwnerOf } from "./list";
+import { reviewable } from "./review";
+import { whoIn } from "./who";
 
 // Everything on the page of one asset. Those outside see what is shared with them: no notes, no sources, and only the
 // fields that say so.
 
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
-/** The columns of the asset that are facts, in the order they stand on its page. */
-const COLUMN_FACTS: FactKey[] = ["hostname", "system", "environment", "provider", "region", "asn", "country", "os"];
+/** The columns of the asset that are facts, in the order they stand on its page. The environment is one of the fields. */
+const COLUMN_FACTS: FactKey[] = ["hostname", "system", "provider", "region", "asn", "country", "os"];
 
 export interface SaidBy {
+  id: string;
   source: string;
   held: boolean;
   value: unknown;
   /** People and groups in it, as they are now. */
   who?: OwnerOf[];
   observedAt: string;
+  /** The source hasn't said so for longer than its own setting allows. */
+  old: boolean;
+  /** Why it is the one that counts. Empty: it isn't. */
+  counts: "" | "held" | "leads" | "newest" | "only";
 }
 export interface FactOnPage {
   key: string;
@@ -37,7 +46,8 @@ export interface FactOnPage {
   source: string;
   held: boolean;
   observedAt: string | null;
-  /** What each source says, when there is more than one. */
+  old: boolean;
+  /** What each source says, the one that counts first. */
   said: SaidBy[];
 }
 
@@ -46,16 +56,15 @@ type Asset = Row<"InventoryAsset">;
 export async function assetDetail(user: SessionUser, asset: Asset) {
   const id = asset.id;
   const inside = !user.outside;
-  const [space, customer, system, defs, facts, contacts, sources, policy, shared, services, exposures, notes, findings, images, changes, certificates, dns, from, to, review, subnet] = await Promise.all([
+  const [space, customer, system, facts, contacts, sources, policy, seen, services, exposures, notes, findings, images, changes, certificates, dns, from, to, review, subnet] = await Promise.all([
     db.InventorySpace.where({ id: asset.spaceId }).select("id", "name", "kind").first(),
     asset.customerId ? db.Customer.where({ id: asset.customerId }).select("id", "key", "name").first() : null,
-    asset.systemId ? db.System.where({ id: asset.systemId }).where(systemScope(user)).select("id", "key", "name").first() : null,
-    assetFields(db),
+    asset.systemId ? db.System.where({ id: asset.systemId }).where(systemScope(user.inventory?.through ?? user)).select("id", "key", "name").first() : null,
     inside ? db.InventoryFact.where({ assetId: id }).orderBy((f) => f.observedAt.desc()).all() : [],
     db.InventoryContact.where({ assetId: id }).orderBy((c) => c.order.asc()).select("field", "name", "sourceId").include("user", (u) => u.select("id", "name")).include("group", (g) => g.select("id", "name")).all(),
     sourceNames(user),
     inventoryPolicy(db, asset.customerId),
-    inside ? null : sharedFields(),
+    listRules(user, asset.customerId),
     db.InventoryService.where({ assetId: id }).orderBy([(s) => s.port.asc(), (s) => s.transport.asc()]).limit(2000).include("endpoints", (e) => e.orderBy([(x) => x.host.asc(), (x) => x.path.asc()])).all(),
     db.InventoryExposure.where({ assetId: id }).orderBy((e) => e.observedAt.desc()).all(),
     inside ? db.InventoryNote.where({ assetId: id }).orderBy((n) => n.createdAt.desc()).select("id", "serviceId", "text", "createdAt", "updatedAt", "authorId").include("author", (u) => u.select("id", "name")).all() : [],
@@ -66,9 +75,10 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     db.InventoryDns.where({ assetId: id }).orderBy([(d) => d.type.asc(), (d) => d.value.asc()]).limit(1000).all(),
     db.InventoryRelation.where({ fromId: id }).limit(1000).all(),
     db.InventoryRelation.where({ toId: id }).limit(1000).all(),
-    can(user, "inventory.review") ? count(db.InventoryProposal.where({ assetId: id, state: "open" })) : 0,
+    inventoryMay(user).review ? count(db.InventoryProposal.where({ assetId: id }).where(await reviewable(user, asset.customerId))) : 0,
     subnetOf(user, asset),
   ]);
+  const [port, page] = [typePolicy(policy, "service"), typePolicy(policy, "endpoint")];
   // The other ends of what it is related to, those they can see.
   const others = await db.InventoryAsset.where((a) => a.id.in([...new Set([...from.map((r) => r.toId), ...to.map((r) => r.fromId)])]))
     .where(inventoryScope(user))
@@ -79,8 +89,8 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     ...from.map((r) => ({ r, out: true, asset: other.get(r.toId) })),
     ...to.map((r) => ({ r, out: false, asset: other.get(r.fromId) })),
   ].flatMap(({ r, out, asset: a }) => (a ? [{ id: r.id, kind: r.kind, out, asset: { id: a.id, type: a.type as AssetType, key: a.key, name: a.name, hostname: a.hostname, exposure: a.exposure as Exposure, provider: providerName(a.provider), region: a.region }, source: sources.get(r.sourceId ?? "")?.name ?? "", firstSeenAt: iso(r.firstSeenAt)!, lastSeenAt: iso(r.lastSeenAt)!, endedAt: iso(r.endedAt) }] : []));
-  const seen = await findingsOf(user, findings.map((f) => f.finding.id));
-  const listed = findings.flatMap((l) => { const f = seen.get(l.finding.id); return f ? [{ link: l.id, serviceId: l.serviceId, endpointId: l.endpointId, ...f }] : []; });
+  const theirs = await findingsOf(user, findings.map((f) => f.finding.id));
+  const listed = findings.flatMap((l) => { const f = theirs.get(l.finding.id); return f ? [{ link: l.id, serviceId: l.serviceId, endpointId: l.endpointId, ...f }] : []; });
 
   return {
     id,
@@ -104,16 +114,18 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     region: asset.region,
     firstSeenAt: iso(asset.firstSeenAt),
     lastSeenAt: iso(asset.lastSeenAt),
-    stale: !!asset.lastSeenAt && !!policy.types[asset.type as AssetType]?.staleDays && Date.now() - asset.lastSeenAt.getTime() > policy.types[asset.type as AssetType]!.staleDays * 86_400_000,
+    stale: isOld(asset.lastSeenAt, typePolicy(policy, asset.type as AssetType).staleDays),
+    /** The settings leave these out for every asset. */
+    without: { services: !port.shown, endpoints: !page.shown },
     revision: asset.revision,
-    facts: await factsOf(asset, { defs, facts, contacts, system, sources, shared }),
-    services: services.map((s) => ({
+    facts: await factsOf(user, asset, { defs: [...seen.fields.values()], facts, contacts, system, sources, order: typePolicy(policy, asset.type as AssetType).details }),
+    services: (port.shown ? services : []).map((s) => ({
       id: s.id, port: s.port, transport: s.transport, state: s.state, name: s.name, product: s.product, version: s.version, tls: s.tls, held: s.held,
       ...(s.data as ServiceData),
       banner: inside ? (s.data as ServiceData).banner : undefined,
       source: sources.get(s.sourceId ?? "")?.name ?? "", sourceKind: sources.get(s.sourceId ?? "")?.kind ?? "",
-      firstSeenAt: iso(s.firstSeenAt)!, lastSeenAt: iso(s.lastSeenAt)!,
-      endpoints: s.endpoints.map((e) => ({ id: e.id, host: e.host, path: e.path, kind: e.kind, ...(e.data as { responses?: Response[]; technologies?: string[] }), firstSeenAt: iso(e.firstSeenAt)!, lastSeenAt: iso(e.lastSeenAt)! })),
+      firstSeenAt: iso(s.firstSeenAt)!, lastSeenAt: iso(s.lastSeenAt)!, stale: isOld(s.lastSeenAt, port.staleDays),
+      endpoints: (page.shown ? s.endpoints : []).map((e) => ({ id: e.id, host: e.host, path: e.path, kind: e.kind, ...(e.data as { responses?: Response[]; technologies?: string[] }), firstSeenAt: iso(e.firstSeenAt)!, lastSeenAt: iso(e.lastSeenAt)!, stale: isOld(e.lastSeenAt, page.staleDays) })),
     })),
     certificates: certificates.map((u) => ({
       id: u.id, serviceId: u.serviceId, sha256: u.certificate.sha256, subject: u.certificate.subject, issuer: u.certificate.issuer, names: u.certificate.names, serial: u.certificate.serial,
@@ -126,20 +138,12 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     findings: listed,
     counts: { images, changes, review },
     may: inventoryMay(user),
+    /** The plugins that may look it up: their buttons are on its page. */
+    plugins: inventoryMay(user).edit ? await lookupsFor(asset) : [],
   };
 }
 interface Response { url?: string; protocol?: string; status?: number; reason?: string; title?: string | null; server?: string; size?: number; versions?: string[] }
 export type AssetDetail = Awaited<ReturnType<typeof assetDetail>>;
-
-/** Pictures: those outside see the ones that were shared with them. */
-export const imagesFor = (user: SessionUser) => (user.outside ? { visibility: "owners" } : {});
-
-/** The findings behind these links that this person may see. */
-async function findingsOf(user: SessionUser, ids: string[]) {
-  if (!ids.length) return new Map<string, never>();
-  const rows = await db.Finding.where((f) => f.id.in(ids)).where(await findingScope(user)).select("id", "number", "title", "severity", "state", "status", "releasedAt").include("engagement", (e) => always(e.select("id", "code", "title"))).all();
-  return new Map(rows.map((f) => [f.id, { id: f.id, ref: f.number ? findingRef(f.number, f.engagement.code) : null, title: f.title, severity: f.severity, state: f.state, status: f.releasedAt ? f.status : null, engagement: f.engagement }]));
-}
 
 /** The network it is in: the smallest that is known, or its /24. */
 async function subnetOf(user: SessionUser, a: Asset): Promise<{ net: string; id: string | null; name: string } | null> {
@@ -202,24 +206,27 @@ async function withPages(user: SessionUser, asset: Asset, names: NameOnPage[]): 
 
 type Contact = { field: string; name: string; sourceId: string | null; user: { id: string; name: string } | null; group: { id: string; name: string } | null };
 async function factsOf(
+  user: SessionUser,
   asset: Asset,
-  { defs, facts, contacts, system, sources, shared }: { defs: Awaited<ReturnType<typeof assetFields>>; facts: Row<"InventoryFact">[]; contacts: Contact[]; system: { id: string; key: string; name: string } | null; sources: Map<string, { name: string }>; shared: Set<string> | null },
+  { defs, facts, contacts, system, sources, order }: { defs: AssetField[]; facts: Row<"InventoryFact">[]; contacts: Contact[]; system: { id: string; key: string; name: string } | null; sources: Map<string, { name: string; staleDays: number; leads: string[] }>; order: string[] },
 ): Promise<FactOnPage[]> {
   const winners = (asset.winners ?? {}) as Record<string, { source?: string; at?: string; held?: boolean } | undefined>;
-  const people = await peopleIn(facts);
-  const systems = new Map((await db.System.where((s) => s.id.in(facts.filter((f) => f.field === "system").map((f) => String(f.value)))).select("id", "name").all()).map((s) => [s.id, s.name]));
+  const people = await whoIn(facts.map((f) => f.value));
+  const systems = new Map((await db.System.where(systemScope(user.inventory?.through ?? user)).where((s) => s.id.in(facts.filter((f) => f.field === "system").map((f) => String(f.value)))).select("id", "name").all()).map((s) => [s.id, s.name]));
   const said = (key: string, isPeople: boolean): SaidBy[] => {
-    const all = facts.filter((f) => f.field === key);
-    return all.map((f) => ({ source: sources.get(f.sourceId)?.name ?? "", held: f.held, value: key === "system" ? (systems.get(String(f.value)) ?? "") : f.value, ...(isPeople && { who: (Array.isArray(f.value) ? f.value : [f.value]).map((w) => people(w as Who)) }), observedAt: iso(f.observedAt)! }));
+    const all = facts.filter((f) => f.field === key).sort((a, b) => Number(b.sourceId === winners[key]?.source) - Number(a.sourceId === winners[key]?.source));
+    const why = (f: (typeof all)[number]): SaidBy["counts"] => (f.sourceId !== winners[key]?.source ? "" : f.held ? "held" : all.length === 1 ? "only" : sources.get(f.sourceId)?.leads.includes(key) ? "leads" : "newest");
+    return all.map((f) => ({ id: f.id, counts: why(f), source: sources.get(f.sourceId)?.name ?? "", held: f.held, value: key === "system" ? (systems.get(String(f.value)) ?? "") : key === "provider" ? providerName(String(f.value)) : f.value, ...(isPeople && { who: (Array.isArray(f.value) ? f.value : [f.value]).map((w) => people(w as Who)) }), observedAt: iso(f.observedAt)!, old: isOld(f.observedAt, sources.get(f.sourceId)?.staleDays ?? 0) }));
   };
-  const of = (key: string) => ({ source: sources.get(winners[key]?.source ?? "")?.name ?? "", held: !!facts.find((f) => f.field === key && f.held), observedAt: winners[key]?.at ?? null });
-  const columns: FactOnPage[] = COLUMN_FACTS.filter((k) => k !== "environment" || !defs.some((d) => d.key === ENVIRONMENT_FIELD)).map((key) => ({
+  const old = (w: { source?: string; at?: string } | undefined) => !!w?.at && isOld(new Date(w.at), sources.get(w.source ?? "")?.staleDays ?? 0);
+  const of = (key: string) => ({ source: sources.get(winners[key]?.source ?? "")?.name ?? "", held: !!facts.find((f) => f.field === key && f.held), observedAt: winners[key]?.at ?? null, old: old(winners[key]) });
+  const columns: FactOnPage[] = COLUMN_FACTS.map((key) => ({
     key, label: "", type: key === "system" ? "system" : key === "asn" ? "asn" : "text", options: [], unit: "", help: "", multiple: false, required: false, custom: false,
     value: key === "system" ? system : key === "provider" ? (asset.provider ? providerName(asset.provider) : "") : key === "asn" ? (asset.asn ? { asn: asset.asn, name: asset.asnName } : null) : asset[key as "hostname"],
     ...of(key), said: said(key, false),
   }));
   const custom: FactOnPage[] = defs
-    .filter((d) => appliesTo(d, asset.type as AssetType) && (!shared || d.shared))
+    .filter((d) => appliesTo(d, asset.type as AssetType))
     .map((d) => {
       const who = d.type === "person" || d.type === "group";
       return {
@@ -229,19 +236,8 @@ async function factsOf(
         ...of(d.key), said: said(d.key, who),
       };
     });
-  return [...columns, ...custom];
-}
-
-/** Finds the people and groups in facts, so that a page says their names. */
-async function peopleIn(facts: Row<"InventoryFact">[]): Promise<(w: Who) => OwnerOf> {
-  const all = facts.flatMap((f) => (Array.isArray(f.value) ? f.value : [f.value])).filter((v): v is Record<string, string> => !!v && typeof v === "object");
-  const [users, groups] = await Promise.all([
-    db.User.where((u) => u.id.in(all.flatMap((w) => (w.user ? [w.user] : [])))).select("id", "name").all(),
-    db.Group.where((g) => g.id.in(all.flatMap((w) => (w.group ? [w.group] : [])))).select("id", "name").all(),
-  ]);
-  return (w) => {
-    if ("user" in w) return { id: w.user, name: users.find((u) => u.id === w.user)?.name ?? "", kind: "human" };
-    if ("group" in w) return { id: w.group, name: groups.find((g) => g.id === w.group)?.name ?? "", kind: "group" };
-    return { id: "", name: w.name, kind: "" };
-  };
+  // As the settings say, then who answers for it, then the rest.
+  const first = [...order, "system", OWNER_FIELD, TEAM_FIELD];
+  const place = (key: string) => { const i = first.indexOf(key); return i < 0 ? first.length : i; };
+  return [...columns, ...custom].sort((a, b) => place(a.key) - place(b.key));
 }

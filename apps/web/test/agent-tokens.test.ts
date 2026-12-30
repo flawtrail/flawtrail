@@ -72,8 +72,8 @@ describe.skipIf(!hasDb)("an API key of an agent", () => {
   });
 
   describe("does only what was chosen for it", () => {
-    // Text of reports and themes: agent-report.test.ts and agent-themes.test.ts.
-    const DO: Record<Exclude<TokenRight, "engagements" | "report" | "themes">, ((agent: Agent, findingId: string) => Promise<unknown>)[]> = {
+    // Text of reports, themes and the asset inventory: agent-report.test.ts, agent-themes.test.ts and agent-inventory.test.ts.
+    const DO: Record<Exclude<TokenRight, "engagements" | "report" | "themes" | "inventory" | "inventory_read">, ((agent: Agent, findingId: string) => Promise<unknown>)[]> = {
       findings: [
         (a) => submitFinding(a, shop, agentFindingSchema.parse({ title: "Open redirect" })),
         (a, f) => addComment(a, f, agentCommentSchema.parse({ text: "Again" })),
@@ -357,7 +357,7 @@ describe.skipIf(!hasDb)("an API key of an agent", () => {
       const b = wants({ engagementIds: [shop, lab], expiresInDays: 30 });
       const actor = await person("aisha");
       const join = await check("aisha", b);
-      const { row, secret } = await db.transaction((tx) => issueToken(tx, actor, "recon", b, join));
+      const { row, secret } = await db.transaction((tx) => issueToken(tx, actor, { id: "recon", name: "Recon" }, b, join));
       expect(JSON.stringify(row)).not.toContain(secret);
       expect(row).toMatchObject({ rights: ["findings"], everywhere: false, followsOwner: false, engagementIds: [shop, lab], createdById: "aisha" });
       expect(reachOf(row)).toBe("some");

@@ -1,10 +1,9 @@
 import type { IncomingMessage } from "node:http";
+import { REQUEST_MAX } from "../utils/validate";
 
 // How much one request may send. Uploads and imports have closer limits of
 // their own; this is what the server is willing to hold in memory at all.
 const MB = 1024 * 1024;
-/** Room for the eight pictures the assistant takes at once. */
-const MAX = 45 * MB;
 /** Routes that anyone can call, without an account. */
 const OPEN: [string, number][] = [
   ["/api/auth/", 64 * 1024],
@@ -18,10 +17,10 @@ const tooLarge = (statusMessage = "The request is too large.") => createError({ 
 
 export default defineEventHandler(async (event) => {
   if (!WITH_BODY.has(event.method)) return;
-  const max = OPEN.find(([path]) => event.path.startsWith(path))?.[1] ?? MAX;
+  const max = OPEN.find(([path]) => event.path.startsWith(path))?.[1] ?? REQUEST_MAX;
   const declared = getHeader(event, "content-length");
   if (declared !== undefined) {
-    if (!(Number(declared) <= max)) throw tooLarge();
+    if (!(Number(declared) <= max)) throw tooLarge(max >= MB ? `The request is too large (max ${max / MB} MB).` : undefined);
     return;
   }
   if (!getHeader(event, "transfer-encoding")) return;

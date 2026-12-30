@@ -7,7 +7,7 @@ import { toast, type MenuEntry } from "@flawtrail/ui";
 
 export type PluginUi = InternalApi["/api/plugins/ui"]["get"][number];
 export type PluginAction = PluginUi["actions"][number];
-export type PluginPlace = { engagementId?: string; findingId?: string; settings?: boolean };
+export type PluginPlace = { engagementId?: string; findingId?: string; assetId?: string; settings?: boolean };
 /** The column a plugin's screen is in, in pixels. */
 export type PluginFrame = { gutter: number; width: number; top: number };
 type ActionPlace = PluginAction["places"][number];

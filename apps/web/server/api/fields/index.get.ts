@@ -1,15 +1,15 @@
 import { z } from "zod";
-import { everything, sql } from "@flawtrail/db";
+import { sql } from "@flawtrail/db";
 
 const query = z.object({ entity: z.enum(FIELD_ENTITIES).optional() });
 
-// Custom fields for engagements, findings and systems. Everyone signed in can
+// Custom fields for engagements, findings and systems; those of assets are in the settings of the inventory. Everyone signed in can
 // read the definitions (they label values everywhere); fields.manage edits them,
 // and only then hears how many records of all customers have a value.
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event);
   const { entity } = queryValid(event, query);
-  const fields = await db.FieldDefinition.where(entity ? (f) => f.entity.eq(entity) : everything).orderBy([(f) => f.entity.asc(), (f) => f.order.asc(), (f) => f.label.asc()]).all();
+  const fields = await db.FieldDefinition.where((f) => (entity ? f.entity.eq(entity) : f.entity.in([...FIELD_ENTITIES]))).orderBy([(f) => f.entity.asc(), (f) => f.order.asc(), (f) => f.label.asc()]).all();
   const row = (f: (typeof fields)[number], usedIn: number | null) => ({ ...f, createdAt: f.createdAt.toISOString(), updatedAt: f.updatedAt.toISOString(), usedIn });
   if (!can(user, "fields.manage")) return fields.map((f) => row(f, null));
   const keys = (e: string) => fields.filter((f) => f.entity === e).map((f) => f.key);

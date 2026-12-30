@@ -8,11 +8,17 @@ import { Button, Dialog, EmptyState, Icon, Menu, Segmented, Select, TextArea, Te
 // keeps up to date comes and goes by itself: of that, only the system is chosen.
 // On a narrow screen a target is text, and its fields come when it is pressed.
 
-const { engagement: e, refresh } = useEngagement();
+const { engagement: e, refresh: reload } = useEngagement();
 const { data: ws, load } = useWorkspace();
 const canEdit = computed(() => e.value.access.canManage);
 useHead({ title: () => `Scope: ${e.value.code}` });
 if (canEdit.value) await load();
+
+// ── What the asset inventory says about the targets ──
+const team = computed(() => e.value.access.view === "full");
+const { data: inventory, refresh: look } = canFail(await useFetch<ScopeInventory>(() => `/api/engagements/${e.value.id}/inventory`, { immediate: team.value, watch: false }));
+const refresh = async () => void (await Promise.all([reload(), team.value && look()]));
+const may = computed(() => inventory.value?.may ?? { enrich: false, give: false });
 
 interface Target { key: string; kind: ScopeKind; value: string; notes: string; inScope: boolean; systemId: string }
 interface Row extends Target { /** Written here just now. */ fresh?: boolean }
@@ -83,6 +89,36 @@ const choice = computed(() => ws.value?.systems.filter((s) => s.customerId === (
 const systemOptions = computed(() => [{ value: "none", label: "No system" }, ...choice.value.map((s) => ({ value: s.id, label: `${s.key}  ${s.name}` }))]);
 const systemKey = (id: string) => (ws.value?.systems ?? e.value.systems).find((s) => s.id === id)?.key;
 
+// ── What was taken from the inventory ──
+/** What the team took over about a target. One that was just rewritten is another target. */
+const takenFor = (t: { kind: string; value: string }) => (t.value.trim() ? inventory.value?.targets.find((x) => x.target === scopeTarget(t)) : undefined);
+/** The window that is open: for all targets or only one, everything about one target, or what goes back. */
+const enriching = ref<{ target?: string } | null>(null);
+const looking = ref<string | null>(null);
+const giving = ref(false);
+const looked = computed(() => {
+  const t = [...rows.value, ...brought.value].find((x) => x.inScope && scopeTarget(x) === looking.value);
+  const taken = t && takenFor(t);
+  return t && taken?.fields.length ? { t, row: rows.value.find((r) => r.key === t.key) ?? null, fields: taken.fields } : null;
+});
+watch(looked, (now) => !now && (looking.value = null));
+const isSaved = (t: Target) => e.value.scope.some((s) => s.inScope && scopeTarget(s) === scopeTarget(t));
+const withNews = computed(() => inventory.value?.targets.filter((t) => t.fields.some((f) => f.news)) ?? []);
+/** The next target with news, or the first one. */
+const showNews = () => (looking.value = withNews.value.find((t) => t.target !== looking.value)?.target ?? null);
+/** Both are saved with the rest of the scope, where it is checked who may choose which system. */
+function useSystem(id: string) {
+  const { t, row } = looked.value!;
+  if (row) row.systemId = id;
+  else chosen.value = { ...chosen.value, [t.key]: id };
+  looking.value = null;
+}
+function addNote(text: string) {
+  const row = looked.value?.row;
+  if (row) row.notes = [row.notes.trim(), text].filter(Boolean).join(" ");
+  looking.value = null;
+}
+
 // ── Editing ──
 /** The target whose fields show where there is no room for all of them. */
 const opened = ref<string | null>(null);
@@ -116,6 +152,7 @@ function rowMenu(r: Row, list: Row[]): MenuEntry[] {
     { label: "Move up", icon: "arrow-up", disabled: i === 0, onSelect: () => move(r, -1) },
     { label: "Move down", icon: "arrow-down", disabled: i === list.length - 1, onSelect: () => move(r, 1) },
     { label: r.inScope ? "Move out of scope" : "Move into scope", icon: "arrow-left-right", onSelect: () => (r.inScope = !r.inScope) },
+    ...(may.value.enrich && r.inScope ? [{ label: $t("inventory.scope.button"), icon: "network", disabled: !isSaved(r), onSelect: () => void (enriching.value = { target: scopeTarget(r) }) }] : []),
     { separator: true },
     { label: "Remove", icon: "trash-2", danger: true, onSelect: () => remove(r) },
   ];
@@ -220,7 +257,17 @@ onBeforeRouteLeave((to) => {
         <h2 class="text-sm font-semibold text-ink">Targets</h2>
         <p class="mt-0.5 text-sm text-muted">{{ canEdit ? "What the team may test, and what it must not. Shown in the scope section of the report." : "What the team may test, and what it must not." }}</p>
       </div>
-      <Button v-if="canEdit" variant="secondary" size="sm" icon="list-plus" @click="openBulk">Paste a list</Button>
+      <div class="flex flex-wrap gap-2">
+        <Button v-if="canEdit" variant="secondary" size="sm" icon="list-plus" @click="openBulk">Paste a list</Button>
+        <Button v-if="may.enrich && e.scope.some((s) => s.inScope)" variant="secondary" size="sm" icon="network" @click="enriching = {}">{{ $t("inventory.scope.button") }}</Button>
+        <Button v-if="may.give" variant="secondary" size="sm" icon="upload" @click="giving = true">{{ $t("inventory.gives.open") }}</Button>
+      </div>
+    </div>
+
+    <div v-if="withNews.length" class="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-line bg-raised px-4 py-3 text-sm">
+      <Icon name="refresh-cw" :size="16" class="shrink-0 text-info" />
+      <p class="min-w-0 flex-1 basis-64 text-ink-2"><span class="font-medium text-ink">{{ $t("inventory.scope.news", { count: withNews.length }) }}.</span> {{ $t("inventory.scope.newsHelp") }}</p>
+      <Button variant="secondary" size="sm" @click="showNews">{{ $t("inventory.scope.look") }}</Button>
     </div>
 
     <p v-for="k in keepers" :key="k.from.id" class="mb-5 flex items-start gap-3 rounded-lg border border-line bg-raised px-4 py-3 text-sm text-ink-2">
@@ -259,7 +306,7 @@ onBeforeRouteLeave((to) => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="{ t, row: r, from, both } in section.shown" :key="t.key" :data-scope-row="t.key" :data-open="canEdit && isOpen(t, r) || undefined">
+                <tr v-for="{ t, row: r, from, both } in section.shown" :key="t.key" :data-scope-row="t.key" :data-open="canEdit && isOpen(t, r) || undefined" :data-more="both || (t.inScope && !!takenFor(t)) || undefined">
                   <td class="scope-text">
                     <component :is="canEdit ? 'button' : 'div'" :type="canEdit ? 'button' : undefined" :class="['flex w-full items-start gap-2.5 rounded-md text-left', canEdit && 'outline-offset-4 hover:bg-hover']" @click="canEdit && openRow(t.key)">
                       <Icon :name="SCOPE_KIND_META[t.kind]?.icon ?? 'box'" :size="15" class="mt-0.5 shrink-0 text-faint" />
@@ -272,12 +319,14 @@ onBeforeRouteLeave((to) => {
                         <span v-if="canEdit" class="sr-only">{{ $t("app.common.edit") }}</span>
                       </span>
                     </component>
+                    <EngInventoryLine v-if="t.inScope && takenFor(t)" class="pl-[1.5625rem]" :about="t.value" :fields="takenFor(t)!.fields" @open="looking = scopeTarget(t)" />
                   </td>
                   <template v-if="canEdit && r">
                     <td class="py-1.5"><Select v-model="r.kind" :options="kindOptions" size="xs" :aria-label="`Type of ${r.value || 'target'}`" /></td>
                     <td class="py-1.5">
                       <TextField v-model="r.value" :placeholder="SCOPE_KIND_META[r.kind].placeholder" input-class="font-mono text-[0.75rem] pointer-coarse:text-[1rem]" :error="showErrors && !r.value.trim() ? 'Fill in the target or remove the row.' : null" aria-label="Target" />
                       <p v-if="both" class="mt-1 flex items-center gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="12" />{{ BOTH(r) }}</p>
+                      <EngInventoryLine v-if="r.inScope && takenFor(r)" class="px-[0.6875rem]" :about="r.value" :fields="takenFor(r)!.fields" @open="looking = scopeTarget(r)" />
                     </td>
                     <td class="hidden py-1.5 md:table-cell"><TextField v-model="r.notes" placeholder="Accounts, restrictions, testing hours" aria-label="Notes" /></td>
                     <td class="hidden py-1.5 sm:table-cell"><Select v-model="r.systemId" :options="systemOptions" size="xs" aria-label="System" /></td>
@@ -288,17 +337,18 @@ onBeforeRouteLeave((to) => {
                     </td>
                   </template>
                   <template v-else>
-                    <td class="text-ink-2">
+                    <td class="scope-words text-ink-2">
                       <span class="inline-flex items-center gap-1.5"><Icon :name="SCOPE_KIND_META[t.kind]?.icon ?? 'box'" :size="14" class="text-faint" />{{ SCOPE_KIND_META[t.kind]?.label ?? t.kind }}</span>
                     </td>
-                    <td class="py-2">
+                    <td class="scope-words py-2">
                       <TechText :text="t.value" class="font-mono text-[0.75rem] text-ink" />
                       <p v-if="both" class="mt-1 flex items-center gap-1.5 text-xs text-warning"><Icon name="triangle-alert" :size="12" />{{ BOTH(t) }}</p>
+                      <EngInventoryLine v-if="t.inScope && takenFor(t)" :about="t.value" :fields="takenFor(t)!.fields" @open="looking = scopeTarget(t)" />
                     </td>
-                    <td class="hidden py-2 text-muted md:table-cell">{{ t.notes }}</td>
+                    <td class="scope-words hidden py-2 text-muted md:table-cell">{{ t.notes }}</td>
                     <td v-if="canEdit" class="hidden py-1.5 sm:table-cell"><Select :model-value="chosen[t.key] ?? t.systemId" :options="systemOptions" size="xs" :aria-label="`System of ${t.value}`" @update:model-value="chosen[t.key] = $event ?? 'none'" /></td>
-                    <td v-else class="hidden font-mono text-[0.75rem] text-ink-2 sm:table-cell">{{ t.systemId !== "none" ? systemKey(t.systemId) : "" }}</td>
-                    <td v-if="canEdit" class="py-1.5 scope-actions"><template v-if="from"><PluginIcon :plugin="from" :size="18" class="mx-auto" :title="`From ${pluginOrigin(from)}`" /><span class="sr-only">From {{ pluginOrigin(from) }}</span></template></td>
+                    <td v-else class="scope-words hidden font-mono text-[0.75rem] text-ink-2 sm:table-cell">{{ t.systemId !== "none" ? systemKey(t.systemId) : "" }}</td>
+                    <td v-if="canEdit" class="py-1.5 scope-actions scope-brought"><template v-if="from"><PluginIcon :plugin="from" :size="18" class="mx-auto" :title="`From ${pluginOrigin(from)}`" /><span class="sr-only">From {{ pluginOrigin(from) }}</span></template></td>
                   </template>
                 </tr>
               </tbody>
@@ -319,6 +369,29 @@ onBeforeRouteLeave((to) => {
       </div>
     </div>
 
+    <LazyEngInventoryDialog v-if="enriching" :engagement-id="e.id" :target="enriching.target" @close="enriching = null" @done="look()" />
+    <LazyEngInventoryGive v-if="giving" :engagement-id="e.id" @close="giving = false" @sent="look()" />
+    <LazyEngInventorySheet
+      v-if="looked"
+      :key="looking!"
+      :engagement-id="e.id"
+      :about="looked.t.value"
+      :target="looking!"
+      :fields="looked.fields"
+      :write="inventory!.write"
+      :can-change="may.enrich"
+      :customer="e.customer?.id ?? null"
+      :systems="canEdit ? choice : null"
+      :system-id="looked.row ? looked.row.systemId : (chosen[looked.t.key] ?? looked.t.systemId)"
+      :notes="canEdit && !!looked.row"
+      :next="withNews.filter((t) => t.target !== looking).length"
+      @close="looking = null"
+      @changed="look()"
+      @next="showNews"
+      @system="useSystem"
+      @note="addNote"
+    />
+
     <Dialog v-model:open="bulkOpen" title="Paste a list of targets" description="One target per line. The type (URL, host, IP range) is detected automatically." size="md">
       <div class="flex flex-col gap-4">
         <TextArea v-model="bulk.text" aria-label="Targets" :rows="7" mono autofocus placeholder="https://portal.example.com&#10;api.example.com&#10;10.20.0.0/24" />
@@ -338,6 +411,13 @@ onBeforeRouteLeave((to) => {
 
 <style scoped>
 .scope-text { display: none; }
+/* With more under a target, everything beside it stays on the target's line: fields by their top edge, text and buttons in the middle of it. */
+@container (width >= 50rem) {
+  .scope-rows tr[data-more] > td { vertical-align: top; }
+  .scope-rows tr[data-more] > .scope-actions { padding-top: 0.625rem; }
+  .scope-rows tr[data-more] > .scope-brought { padding-top: 0.9375rem; }
+  .scope-rows tr[data-more] > .scope-words { padding-top: 0.875rem; line-height: 1.25rem; }
+}
 @container (width < 50rem) {
   .scope-rows, .scope-rows tbody { display: block; }
   .scope-rows thead { display: none; }

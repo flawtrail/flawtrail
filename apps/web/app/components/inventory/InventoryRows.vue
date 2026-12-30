@@ -97,7 +97,7 @@ const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key
                 <span v-else class="text-muted">{{ $t("inventory.list.unassigned") }}</span>
               </template>
               <span v-else-if="c.value === 'tags'" class="flex min-w-0 items-center gap-1 overflow-hidden" :title="tagsOf(a).join(', ')"><Tag v-for="t in tagsOf(a).slice(0, ROOM)" :key="t" class="min-w-0 truncate py-0.5 !text-xs">{{ t }}</Tag><span v-if="tagsOf(a).length > ROOM" class="shrink-0 text-xs text-muted">+{{ tagsOf(a).length - ROOM }}</span></span>
-              <time v-else-if="c.value === 'lastSeen' || c.value === 'firstSeen'" class="whitespace-nowrap text-muted tabular-nums" :datetime="(c.value === 'lastSeen' ? a.lastSeenAt : a.firstSeenAt) ?? undefined" :title="fullDate(c.value === 'lastSeen' ? a.lastSeenAt : a.firstSeenAt)">{{ timeAgo(c.value === "lastSeen" ? a.lastSeenAt : a.firstSeenAt) || $t("inventory.list.never") }}</time>
+              <time v-else-if="c.value === 'lastSeen' || c.value === 'firstSeen'" class="whitespace-nowrap text-muted tabular-nums" :datetime="(c.value === 'lastSeen' ? a.lastSeenAt : a.firstSeenAt) ?? undefined" :title="fullDate(c.value === 'lastSeen' ? a.lastSeenAt : a.firstSeenAt)">{{ timeAgo(c.value === "lastSeen" ? a.lastSeenAt : a.firstSeenAt) || $t("inventory.list.never") }}</time><OldMark v-if="c.value === 'lastSeen' && a.stale" class="ml-1.5 align-[-0.15em]" />
               <span v-else class="block truncate text-ink-2" :title="cell(a, c.value)">{{ cell(a, c.value) }}</span>
             </td>
           </tr>
@@ -119,7 +119,7 @@ const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key
         <NuxtLink :to="`/inventory/${a.id}`" class="min-w-0 flex-1" @click="emit('open')">
           <span class="flex items-baseline justify-between gap-3"><span class="min-w-0 truncate font-mono text-[0.84375rem] font-medium text-ink">{{ nameOf(a) }}</span><time class="shrink-0 text-xs text-muted" :datetime="a.lastSeenAt ?? undefined">{{ timeAgo(a.lastSeenAt) || $t("inventory.list.never") }}</time></span>
           <span v-if="tab === 'hosts' ? a.hostname : a.leadsTo[0]" class="mt-0.5 block truncate text-sm text-ink-2">{{ tab === "hosts" ? a.hostname : a.leadsTo[0]!.value }}</span>
-          <span class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"><ExposureLabel :exposure="a.exposure" /><span class="text-muted">{{ a.owner?.name ?? $t("inventory.list.unassigned") }}</span><span v-if="tagsOf(a).length" class="flex flex-wrap gap-1"><Tag v-for="t in tagsOf(a).slice(0, 3)" :key="t" class="py-0.5">{{ t }}</Tag></span></span>
+          <span class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs"><ExposureLabel :exposure="a.exposure" /><span class="text-muted">{{ a.owner?.name ?? $t("inventory.list.unassigned") }}</span><OldMark v-if="a.stale" /><span v-if="tagsOf(a).length" class="flex flex-wrap gap-1"><Tag v-for="t in tagsOf(a).slice(0, 3)" :key="t" class="py-0.5">{{ t }}</Tag></span></span>
         </NuxtLink>
       </li>
     </ul>

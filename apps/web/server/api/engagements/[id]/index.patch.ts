@@ -1,4 +1,5 @@
 import { ENGAGEMENT_TYPES, languageSchema } from "@flawtrail/core";
+import { engagementGivesSchema } from "@flawtrail/core/inventory";
 import { z } from "zod";
 import { json, there } from "@flawtrail/db";
 
@@ -21,6 +22,8 @@ const body = z
     aiExcluded: z.boolean(),
     pluginsExcluded: z.boolean(),
     agentsInReport: z.boolean(),
+    /** What it gives to the asset inventory, of what the settings allow. */
+    gives: engagementGivesSchema,
   })
   .partial();
 
@@ -47,7 +50,7 @@ export default defineEventHandler(async (event) => {
     if (!version) throw createError({ statusCode: 400, statusMessage: `That theme has no version ${keep.version}.` });
     themeVersionId = version.id;
   }
-  there(await db.Engagement.where({ id }).updateFirst({ ...b, themeVersionId, fields: json(b.fields) }));
+  there(await db.Engagement.where({ id }).updateFirst({ ...b, themeVersionId, fields: json(b.fields), gives: json(b.gives) }));
   await recordActivity(event, { actor: a.user, action: "updated_engagement", entityType: "engagement", entityId: id, engagementId: id, metadata: { changed: [...Object.keys(b), ...(keep === undefined ? [] : ["themeVersion"])] } });
   return { ok: true };
 });

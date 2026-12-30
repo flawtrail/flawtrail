@@ -92,9 +92,9 @@ export const ListMore = show(
 );
 
 /** A filter over a list. Empty, it is an invitation; filled, it says with what. */
-export const EngFilterChip = show(
+export const FilterChip = show(
   `<div class="flex flex-wrap items-center gap-2">
-    <EngFilterChip v-model="none" label="System" :options="systems" /><EngFilterChip v-model="one" label="Severity" :options="severities" /><EngFilterChip v-model="many" label="Severity" :options="severities" />
+    <FilterChip v-model="none" label="System" :options="systems" /><FilterChip v-model="one" label="Severity" :options="severities" /><FilterChip v-model="many" label="Severity" :options="severities" />
   </div>`,
   () => ({
     none: ref([]),

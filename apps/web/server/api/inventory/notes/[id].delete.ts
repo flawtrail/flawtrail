@@ -5,8 +5,8 @@ import { logChange } from "@flawtrail/db/inventory";
 export default defineEventHandler(async (event) => {
   const user = await requireInventory(event, "edit");
   const note = await db.InventoryNote.where({ id: param(event) }).where((n) => n.asset.some((a) => inventoryScope(user)(a))).select("id", "authorId").include("asset", (a) => always(a.select("id", "key", "customerId"))).first();
-  if (!note) notFound("That note");
-  if (note.authorId !== user.id && !inventoryMay(user).review) deny("Somebody else wrote this note.");
+  if (!note) throw sayError(404, "missing.note");
+  if (note.authorId !== user.id && !inventoryMay(user).review) throw sayError(403, "inventory.notYourNote");
   const by = await byPerson(user);
   await db.transaction(async (tx) => {
     await tx.InventoryNote.where({ id: note.id }).deleteFirst();

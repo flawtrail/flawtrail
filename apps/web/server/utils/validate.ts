@@ -19,6 +19,9 @@ function fail(error: z.ZodError): never {
   throw createError({ statusCode: 400, statusMessage: `${field && `${field}: `}${message || "Invalid request"}`.slice(0, 200), data: { issues } });
 }
 
+/** What the server is willing to hold in memory of one request (middleware/02.body-size.ts): room for the eight pictures the assistant takes at once. */
+export const REQUEST_MAX = 45 * 1024 * 1024;
+
 /** A link people can click: never javascript: or another scheme that does something else. */
 export const webLink = z
   .string()

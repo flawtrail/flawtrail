@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button, LoadingText, Select, Sheet, SuggestField, TextField, toast } from "@flawtrail/ui";
-import { ASSET_TYPES, sameValue, type AssetFieldType, type AssetType } from "@flawtrail/core/inventory";
+import { sameValue, type AssetFieldType, type AssetType } from "@flawtrail/core/inventory";
 import type { InputField } from "./InventoryFieldInput.vue";
 
 // Adds an asset, or changes one. What a person fills in here counts until they let go of it, whatever a scan or another
@@ -47,6 +47,9 @@ watch(open, async (on) => {
   await execute();
   const now: Record<string, unknown> = { name: props.asset?.name ?? "" };
   for (const f of props.asset?.facts ?? []) now[f.key] = f.who ?? (f.key === "system" ? (props.asset!.system?.id ?? null) : f.value);
+  // The usual value of a field is shown, not sent: the server fills it in by itself, and then nobody holds it.
+  if (!props.asset) for (const f of known.value?.fields ?? []) if (f.preset !== null) now[f.key] = f.preset;
+  if (!props.asset && known.value && !known.value.types.includes(type.value)) type.value = known.value.types[0] ?? "ip";
   start.value = now;
   values.value = { ...now };
   // The fields weren't there yet when it opened.
@@ -56,13 +59,7 @@ watch(open, async (on) => {
 const blank = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length);
 const changed = (key: string) => !(blank(values.value[key]) && blank(start.value[key])) && !sameValue(values.value[key], start.value[key]);
 
-/** People and groups go by id. A name that nobody here has stays the name it was. */
-function sent(f: InputField): unknown {
-  const v = values.value[f.key];
-  if (blank(v)) return null;
-  if (f.type === "person" || f.type === "group") return (v as { id: string; name: string; kind: string }[]).map((w) => (w.kind === "group" ? { group: w.id } : { person: w.id || w.name }));
-  return v;
-}
+const sent = (f: InputField) => fieldSent(f, values.value[f.key]);
 async function save() {
   error.value = "";
   const custom: Record<string, unknown> = {};
@@ -105,7 +102,7 @@ async function save() {
     busy.value = false;
   }
 }
-const EXAMPLE: Record<AssetType, string> = { ip: "10.42.16.24", network: "10.42.0.0/16", domain: "portal.example.com", host: "portal-01", application: "Customer portal", device: "Printer, 2nd floor" };
+const example = computed<Record<AssetType, string>>(() => ({ ip: "10.42.16.24", network: "10.42.0.0/16", domain: "portal.example.com", host: "portal-01", application: $t("inventory.form.example.application"), device: $t("inventory.form.example.device") }));
 const levels = computed(() => [{ value: "", label: $t(props.asset ? "inventory.form.asItIs" : "inventory.exposure.unknown") }, ...(["exposed", "restricted", "internal"] as const).map((l) => ({ value: l, label: exposureLabel(l), icon: EXPOSURE_LOOK[l].icon }))]);
 const heldReach = computed(() => !!props.asset?.exposures.some((e) => e.held));
 const flip = (key: string) => (letGo.value = letGo.value.includes(key) ? letGo.value.filter((k) => k !== key) : [...letGo.value, key]);
@@ -117,8 +114,8 @@ const flip = (key: string) => (letGo.value = letGo.value.includes(key) ? letGo.v
       <LoadingText v-if="!known">{{ $t("app.filter.loading") }}</LoadingText>
       <template v-else>
         <template v-if="!asset">
-          <Select v-model="type" :label="$t('inventory.form.type')" :options="ASSET_TYPES.map((t) => ({ value: t, label: $t(`inventory.types.${t}`) }))" />
-          <TextField ref="at" v-model="value" :label="$t(`inventory.form.value.${type}`)" :placeholder="EXAMPLE[type]" input-class="font-mono" />
+          <Select v-model="type" :label="$t('inventory.form.type')" :options="known.types.map((t) => ({ value: t, label: $t(`inventory.types.${t}`) }))" />
+          <TextField ref="at" v-model="value" :label="$t(`inventory.form.value.${type}`)" :placeholder="example[type]" input-class="font-mono" />
         </template>
         <div v-for="f in fields" :key="f.key">
           <SuggestField v-if="f.key === 'provider'" :model-value="String(values.provider ?? '')" :label="f.label" :suggestions="known.providers" @update:model-value="(v: string) => (values.provider = v)" />
@@ -128,7 +125,10 @@ const flip = (key: string) => (letGo.value = letGo.value.includes(key) ? letGo.v
             <button v-if="factOf(f.key)!.held" type="button" class="text-accent-text hover:underline" @click="flip(f.key)">{{ $t(letGo.includes(f.key) ? "inventory.form.keepMine" : "inventory.form.letGo") }}</button>
           </p>
         </div>
-        <TextField v-if="!asset" v-model="tags" :label="$t('inventory.facts.tags')" :placeholder="$t('inventory.tags.placeholder')" :help="$t('inventory.form.commas')" />
+        <div v-if="!asset">
+          <TextField v-model="tags" :label="$t('inventory.facts.tags')" :placeholder="$t('inventory.tags.placeholder')" :help="$t('inventory.form.commas')" />
+          <TagOffer v-model="tags" :offered="known.tags" class="mt-2" />
+        </div>
         <template v-if="type !== 'network'">
           <Select v-model="reach.level" :label="$t('inventory.list.exposure')" :options="levels" />
           <p v-if="heldReach && !reach.level" class="-mt-3 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">

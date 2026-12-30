@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { encryptSecret, hashPassword, db, and, count, each, there } from "@flawtrail/db";
+import { deleteInventoryOf } from "@flawtrail/db/inventory";
 import { newTotpSecret, totpCode, totpStep } from "../server/utils/totp";
 import { expectUsable } from "./accessible";
 import { tokenFor } from "./agent-helpers";
@@ -150,9 +151,9 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   await expect(page.getByText(p.name)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
-  // Nothing is chosen for them, and only what they can write in is offered. The third is about the report.
+  // Nothing is chosen for them, and only what they can write in is offered. The third is about the report, the last two about the asset inventory.
   const boxes = page.getByRole("checkbox"), report = page.getByRole("checkbox", { name: "Edit the report" });
-  await expect(boxes).toHaveCount(3);
+  await expect(boxes).toHaveCount(5);
   for (const box of await boxes.all()) await expect(box).not.toBeChecked();
   const allow = page.getByRole("button", { name: "Allow", exact: true });
   await expect(allow).toBeDisabled();
@@ -207,6 +208,60 @@ test("connect an app: sign in with a second step, choose, allow, and it works un
   const events = await db.ActivityEvent.where((a) => and(a.actorId.in([p.id, agent]), a.action.notIn(["signed_in"]))).orderBy((a) => a.createdAt.asc()).select("action", "tokenId", "actorId").all();
   expect(events.map((e) => e.action)).toEqual(["connected_app", "updated_team", "agent_submitted_finding", "refused_app", "disconnected_app"]);
   expect(events[2]).toMatchObject({ actorId: agent, tokenId: (await connectionOf(p)).id });
+});
+
+test("the asset inventory: only when they choose it, and only of the customer they choose", async ({ page }) => {
+  // An administrator, who can open all of them.
+  const p = await newPerson({ role: "admin", nowhere: true });
+  const stamp = randomBytes(4).toString("hex");
+  const [aster, orbit] = await Promise.all(["Aster AS", "Orbit AS"].map((name) => db.Customer.select("id", "name", "key").create({ name: `${name} ${stamp}`, key: `${name[0]}${stamp}`.toUpperCase() })));
+  try {
+    await letEverybody(true);
+    const app = await newClient();
+    await page.goto(app.authorizeUrl());
+    await typePassword(page, p);
+    const allow = page.getByRole("button", { name: "Allow", exact: true });
+    const reads = page.getByRole("checkbox", { name: "Read the asset inventory" }), adds = page.getByRole("checkbox", { name: "Add to the asset inventory" });
+    for (const box of [reads, adds]) await expect(box).not.toBeChecked();
+    await expect(allow).toBeDisabled();
+    await page.getByText("Add to the asset inventory", { exact: true }).click();
+    await expect(page.getByText("It can only add assets.", { exact: false })).toBeVisible();
+    await page.getByText("Read the asset inventory", { exact: true }).click();
+    await expect(page.getByText("Select whose asset inventory it opens.")).toBeVisible();
+    // No engagement is needed for that.
+    await page.getByRole("textbox", { name: "Find a customer" }).fill(aster!.name);
+    await page.getByText(aster!.name, { exact: true }).click();
+    await expect(allow).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+    await expectUsable(page, "/oauth/authorize with the asset inventory");
+    await allow.click();
+    await page.getByText("You can close this page.").waitFor();
+    await app.keep(await app.redeem((await app.answer()).get("code")!));
+
+    expect(await listed(app)).toEqual([]);
+    expect(await app.tool("list_inventories")).toMatchObject({ inventories: [{ id: aster!.id }] });
+    const assets = [{ type: "ip", value: "10.42.16.24" }];
+    expect(await app.tool("report_assets", { assets })).toMatchObject({ customer: { id: aster!.id }, counts: { review: 1 } });
+    expect((await app.tool("report_assets", { assets, customer: orbit!.key })).error).toBeTruthy();
+    expect((await app.tool("search_assets", { customer: orbit!.key })).error).toBeTruthy();
+
+    // One that wasn't given it doesn't even see the tools.
+    const other = await newClient();
+    await other.keep(await other.redeem(await codeFor(await signedIn(p), other, everywhere())));
+    expect((await other.toolNames()).filter((n) => /asset|inventor/.test(n))).toEqual([]);
+
+    // The account page says what it reaches.
+    await page.goto("/settings/account");
+    await expect(page.locator("section", { has: page.getByRole("heading", { level: 2, name: "Connected apps" }) })).toContainText(aster!.name);
+  } finally {
+    const agents = (await db.User.where({ ownerId: p.id }).select("id").all()).map((u) => u.id);
+    for (const c of [aster!, orbit!])
+      await db.transaction(async (tx) => {
+        await deleteInventoryOf(tx, c.id);
+        await tx.Customer.where({ id: c.id }).deleteFirst();
+      });
+    await db.InventorySource.where((s) => s.key.in(agents.map((id) => `agent:${id}`))).deleteAndCount();
+  }
 });
 
 test("somebody who may not connect apps reads why, and who to ask", async ({ page }) => {

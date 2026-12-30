@@ -40,7 +40,7 @@ async function revoke() {
           <span class="font-mono text-xs text-muted">{{ k.prefix }}…</span>
           <Badge v-if="!k.works" tone="warning">{{ $t("settings.keys.stopped") }}</Badge>
         </p>
-        <p class="mt-0.5 text-sm text-ink-2">{{ $t("settings.keys.canDo", { what: rightsInWords(k.rights) }) }} <template v-if="k.works">{{ reach(k) }}.</template></p>
+        <p class="mt-0.5 text-sm text-ink-2">{{ $t("settings.keys.canDo", { what: rightsInWords(k.rights) }) }} <template v-if="k.works">{{ reach(k) }}. <template v-if="k.inventories">{{ $t("settings.keys.reach.inventory", { whose: inventoriesInWords(k.inventories) }) }}</template></template></p>
         <p class="mt-0.5 text-xs text-muted">{{ keyFacts(k) }}</p>
         <p v-if="!k.works" class="mt-1 text-xs text-muted">{{ everybody ? $t("settings.keys.stoppedTheirs") : $t("settings.keys.stoppedYours") }}</p>
       </div>
