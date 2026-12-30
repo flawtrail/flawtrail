@@ -61,16 +61,19 @@ defineExpose({ focus: () => search.value?.focus() });
     <Menu :items="others" width="min-w-52"><Button size="xs" variant="ghost" icon="list-filter" class="max-sm:min-h-9">{{ $t("inventory.search.add") }}</Button></Menu>
     <Button v-if="filtered" size="xs" variant="ghost" class="max-sm:min-h-9" @click="emit('change', Object.fromEntries(FILTERS.map((k) => [k, undefined])))">{{ $t("inventory.list.clear") }}</Button>
     <span class="flex-1 max-sm:hidden" />
-    <Popover placement="bottom-end" content-class="w-80 p-4">
-      <Button size="xs" variant="ghost" square icon="columns-3" class="max-sm:size-9" :aria-label="$t('inventory.filter.columns')" :title="$t('inventory.filter.columns')" />
-      <template #content>
-        <fieldset>
-          <legend class="float-left mb-2 w-full text-sm font-medium text-ink">{{ $t("inventory.filter.columns") }}</legend>
-          <div class="clear-both grid grid-cols-2 gap-x-3 gap-y-2">
-            <Checkbox v-for="c in columns" :key="c.value" :model-value="shown.includes(c.value)" :label="c.label" @update:model-value="(on: boolean) => (shown = on ? [...shown, c.value] : shown.filter((x) => x !== c.value))" />
-          </div>
-        </fieldset>
-      </template>
-    </Popover>
+    <!-- Cards, where there is no room for a table, have no columns. -->
+    <div class="@max-[46rem]/page:hidden">
+      <Popover placement="bottom-end" content-class="w-80 p-4">
+        <Button size="xs" variant="ghost" square icon="columns-3" class="max-sm:size-9" :aria-label="$t('inventory.filter.columns')" :title="$t('inventory.filter.columns')" />
+        <template #content>
+          <fieldset>
+            <legend class="float-left mb-2 w-full text-sm font-medium text-ink">{{ $t("inventory.filter.columns") }}</legend>
+            <div class="clear-both grid grid-cols-2 gap-x-3 gap-y-2">
+              <Checkbox v-for="c in columns" :key="c.value" :model-value="shown.includes(c.value)" :label="c.label" @update:model-value="(on: boolean) => (shown = on ? [...shown, c.value] : shown.filter((x) => x !== c.value))" />
+            </div>
+          </fieldset>
+        </template>
+      </Popover>
+    </div>
   </div>
 </template>

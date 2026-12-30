@@ -6,6 +6,7 @@ import { count, json } from "../query";
 import { queuePluginEvents } from "../plugins";
 import { sql } from "../sql";
 import { queueWebhooks } from "../webhooks";
+import { BULK_JOB } from "./bulk";
 import { lockInventory, networksCount, resettle, writeChanges } from "./edit";
 import { tidyHistory } from "./history";
 import { tidyInventoryImages } from "./images";
@@ -50,7 +51,7 @@ export async function tidyInventory(db: Db, job: FollowJob = {}, now = new Date(
     out.changes += await shorten(db, customerId, policy);
   }
   out.images = (await tidyInventoryImages()).images;
-  await db.Job.where((j) => and(j.type.eq(TIDY_JOB), j.id.neq(TIDY_JOB), j.status.in(["done", "failed"]), j.finishedAt.lt(new Date(now.getTime() - 3 * DAY_MS)))).deleteAndCount();
+  await db.Job.where((j) => and(j.type.in([TIDY_JOB, BULK_JOB]), j.id.neq(TIDY_JOB), j.status.in(["done", "failed"]), j.finishedAt.lt(new Date(now.getTime() - 3 * DAY_MS)))).deleteAndCount();
   return out;
 }
 

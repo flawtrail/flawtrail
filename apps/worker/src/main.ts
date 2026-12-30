@@ -34,7 +34,7 @@ import {
   type Row,
 } from "@flawtrail/db";
 import { startOverWhenDue } from "@flawtrail/db/demo";
-import { IMPORT_JOB, followEngagement, followFinding, queueInventoryTidy, tidyInventory, tidyScanFiles, type FollowJob } from "@flawtrail/db/inventory";
+import { BULK_JOB, IMPORT_JOB, followEngagement, followFinding, queueInventoryTidy, tidyInventory, tidyScanFiles, type FollowJob } from "@flawtrail/db/inventory";
 import { lookAfterCleanUps, lookAfterLocks } from "@flawtrail/db/lock";
 import { startTelemetry, stopTelemetry, telemetryWanted, timed, watch } from "@flawtrail/telemetry";
 // A release has one version, and the web app holds it (docs/RELEASING.md).
@@ -47,6 +47,7 @@ import { makeLightCopies } from "./light";
 import { lockPause, runLock, runUnlock, tell } from "./locks";
 import { log } from "./log";
 import { claimJob, completeJob, failJob, heartbeat, reclaimStaleJobs, releaseJob, type Pause } from "./queue";
+import { runInventoryBulk } from "./inventory-bulk";
 import { runInventoryImport } from "./inventory-import";
 import { pluginPause, startPlugin } from "./plugins";
 import { runThemeFile, tidyThemeFiles } from "./theme-files";
@@ -118,7 +119,7 @@ type Handler = (job: Row<"Job">) => Promise<object>;
 const webhooks: Record<string, Handler> = { webhook: (job) => deliverWebhook(db, job) };
 const plugins: Record<string, Handler> = { plugin: (job) => startPlugin(ORIGIN, job) };
 const email: Record<string, Handler> = { email: (job) => sendEmails(db, job) };
-const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { "theme-sheet": runThemeSheet, "theme-pdf": (job) => runThemeFile(ORIGIN, job), "theme-docx": (job) => runThemeFile(ORIGIN, job) }, { backup: (job) => runBackup(db, job) }, { lock: (job) => runLock(db, job, { version: web.version }), unlock: (job) => runUnlock(db, job) }, { pictures: () => makeLightCopies(db) }, { "inventory-tidy": (job) => tidyInventory(db, job.payload as FollowJob), "inventory-finding": (job) => followFinding(db, (job.payload as { findingId: string }).findingId).then(() => ({})), "inventory-engagement": (job) => followEngagement(db, (job.payload as { engagementId: string }).engagementId).then(() => ({})) }, { [IMPORT_JOB]: (job) => runInventoryImport(db, ORIGIN, job) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
+const LANES: Record<string, Handler>[] = [{ pdf: (job) => runReport(job, "pdf") }, { docx: (job) => runReport(job, "docx") }, { "theme-sheet": runThemeSheet, "theme-pdf": (job) => runThemeFile(ORIGIN, job), "theme-docx": (job) => runThemeFile(ORIGIN, job) }, { backup: (job) => runBackup(db, job) }, { lock: (job) => runLock(db, job, { version: web.version }), unlock: (job) => runUnlock(db, job) }, { pictures: () => makeLightCopies(db) }, { "inventory-tidy": (job) => tidyInventory(db, job.payload as FollowJob), "inventory-finding": (job) => followFinding(db, (job.payload as { findingId: string }).findingId).then(() => ({})), "inventory-engagement": (job) => followEngagement(db, (job.payload as { engagementId: string }).engagementId).then(() => ({})) }, { [IMPORT_JOB]: (job) => runInventoryImport(db, ORIGIN, job) }, { [BULK_JOB]: (job) => runInventoryBulk(ORIGIN, job) }, webhooks, webhooks, webhooks, plugins, plugins, email, email];
 
 // Job types that wait longer between attempts than the queue's own seconds.
 const PAUSES: Record<string, Pause> = { webhook: webhookPause, plugin: pluginPause, email: emailPause, backup: backupPause, lock: lockPause, unlock: lockPause };

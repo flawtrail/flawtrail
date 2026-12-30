@@ -1715,5 +1715,27 @@
     "filters": "Søk og filtre",
     "add": "Legg til filter",
     "meant": "Søket ser etter navn og adresser. Mente du en av disse?"
+  },
+  "bulk": {
+    "tagging_one": "Endrer taggene på {{count}} eiendel",
+    "tagging_other": "Endrer taggene på {{count}} eiendeler",
+    "archiving_one": "Arkiverer {{count}} eiendel",
+    "archiving_other": "Arkiverer {{count}} eiendeler",
+    "restoring_one": "Gjenoppretter {{count}} eiendel",
+    "restoring_other": "Gjenoppretter {{count}} eiendeler",
+    "far": "{{done}} av {{total}}",
+    "leave": "Du kan forlate siden. Det fortsetter.",
+    "stop": "Stopp",
+    "done_one": "Ferdig. {{count}} eiendel er endret.",
+    "done_other": "Ferdig. {{count}} eiendeler er endret.",
+    "stopped_one": "Stoppet. {{count}} eiendel ble endret før det.",
+    "stopped_other": "Stoppet. {{count}} eiendeler ble endret før det.",
+    "failed": "Dette stoppet før det var ferdig. {{done}} av {{total}} eiendeler ble endret.",
+    "archiveAll_one": "Arkivere {{count}} eiendel?",
+    "archiveAll_other": "Arkivere {{count}} eiendeler?",
+    "archiveHelp": "De forsvinner fra listene og tallene. Alt som er kjent om dem, beholdes, og du kan gjenopprette dem.",
+    "restoreAll_one": "Gjenopprette {{count}} eiendel?",
+    "restoreAll_other": "Gjenopprette {{count}} eiendeler?",
+    "restoreHelp": "De kommer tilbake i listene og tallene."
   }
 }

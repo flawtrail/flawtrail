@@ -11,7 +11,7 @@ const busy = ref(false);
 const listOf = (s: string) => [...new Set(s.split(",").map((t) => t.trim()).filter(Boolean))];
 const body = computed(() => ({ target: props.target, add: listOf(add.value), remove: listOf(remove.value) }));
 const any = computed(() => !!(body.value.add.length || body.value.remove.length));
-type Said = { add: { tag: string; count: number }[]; remove: { tag: string; count: number }[]; changes: number; stays: number };
+type Said = { add: { tag: string; count: number }[]; remove: { tag: string; count: number }[]; changes: number; stays: number; /** The worker is at it. */ job: string | null };
 const said = ref<Said | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let asked = 0;
@@ -30,7 +30,7 @@ async function save() {
   busy.value = true;
   try {
     const r = await api<Said>("/api/inventory/tags", { method: "POST", body: body.value });
-    toast.success($t("inventory.tags.done", { count: r.changes }));
+    if (!r.job) toast.success($t("inventory.tags.done", { count: r.changes }));
     open.value = false;
     emit("saved");
   } catch {

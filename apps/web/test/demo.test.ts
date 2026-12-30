@@ -28,7 +28,7 @@ const CANT = [
   /^evidence\/\[id\]\/picture\.post$/,
   /^engagements\/\[id\]\/(findings\/(draft|import)|imports\/index)\.post$/,
   /^engagements\/\[id\]\/log\/imports\//,
-  /^inventory\/(images|import|settings|sources)\//,
+  /^inventory\/(bulk|images|import|settings|sources)\//,
   /^inventory\/assets\/\[id\]\/(images\.post|index\.delete)$/,
   /^(engagements|findings)\/\[id\]\/index\.delete$/,
   /^checklists\/\[id\]\.delete$/,

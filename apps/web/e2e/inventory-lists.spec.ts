@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from "@playwright/test";
-import { closeDb, db } from "@flawtrail/db";
-import { approve, assetFields, byHand, liveOf, takeIn } from "@flawtrail/db/inventory";
+import { closeDb, db, json } from "@flawtrail/db";
+import { BULK_JOB, approve, assetFields, byHand, liveOf, takeIn } from "@flawtrail/db/inventory";
+import { runInventoryBulk } from "../../worker/src/inventory-bulk";
 import { expectUsable } from "./accessible";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, hydrated, isMobile, test } from "./fixtures";
@@ -342,4 +343,81 @@ test("only who sees the whole inventory is offered to add to it", async ({ brows
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Add an asset", "Import a file"]);
   await page.keyboard.press("Escape");
+});
+
+/** Where no worker runs, this does its part, and only for this customer. */
+async function asTheWorker(origin: string, customerId: string) {
+  const job = (await db.Job.where({ type: BULK_JOB, status: "queued" }).all()).find((j) => (j.payload as { customerId?: string }).customerId === customerId);
+  if (!job || !(await db.Job.where({ id: job.id, status: "queued" }).updateAndCount({ status: "running", attempts: 1, lockedAt: new Date(), lockedBy: "e2e" }))) return;
+  const result = await runInventoryBulk(origin, job);
+  await db.Job.where({ id: job.id, status: "running" }).updateAndCount({ status: "done", result: json(result), finishedAt: new Date(), lockedAt: null, lockedBy: null });
+}
+
+test("all that a list shows is changed at once, also when there are thousands", async ({ page, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const c = await customer(admin);
+  const MANY = 2100;
+  await add(c.id, [...Array.from({ length: MANY }, (_, i) => ip(`10.42.${i >> 8}.${i & 255}`, { network: "Office" })), ip("10.50.0.1", { network: "Lab" })]);
+  await page.goto(`/inventory?customer=${c.id}&q=10.42.`);
+  await expect(total(page)).toContainText("2,100");
+  const all = async () => {
+    await box(page, "Select all on this page").click();
+    await page.getByRole("button", { name: "Select all 2,100" }).click();
+    await expect(page.getByText("All 2,100 are selected")).toBeVisible();
+  };
+  await all();
+  await page.getByRole("button", { name: "Tags", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Tag 2,100 assets" });
+  await dialog.getByLabel("Tags to add").fill("Reviewed");
+  await expect(dialog.getByText("2,100 assets get Reviewed")).toBeVisible();
+  await dialog.getByRole("button", { name: "Change tags" }).click();
+  await expect(dialog).toBeHidden();
+  const far = page.getByRole("progressbar", { name: "Changing the tags of 2,100 assets" });
+  await expect(far.or(page.getByText("Finished. 2,100 assets changed."))).toBeVisible();
+  await expect.poll(async () => (await asTheWorker(baseURL!, c.id), page.getByText("Finished. 2,100 assets changed.").count()), { timeout: 60_000 }).toBe(1);
+  await expect(far).toHaveCount(0);
+  if (!isMobile(page)) await expect(page.getByRole("row").filter({ hasText: "10.42." }).first()).toContainText("Reviewed");
+  await expect.poll(async () => (await db.InventoryAsset.where({ customerId: c.id }).select("tags").all()).filter((a) => a.tags.includes("Reviewed")).length).toBe(MANY);
+
+  // Archiving a whole list is asked about first.
+  await all();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  const ask = page.getByRole("dialog", { name: "Archive 2,100 assets?" });
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toBeHidden();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await ask.getByRole("button", { name: "Archive" }).click();
+  await expect.poll(async () => (await asTheWorker(baseURL!, c.id), db.InventoryAsset.where({ customerId: c.id, state: "active" }).select("key").all()), { timeout: 60_000 }).toEqual([{ key: "10.50.0.1" }]);
+  await expect(page.getByText("10.42.0.0", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
+});
+
+test("a change that takes long says how far it is, also after coming back, and can be stopped", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const c = await customer(admin);
+  await add(c.id, [ip("10.42.0.1"), ip("10.42.0.2")]);
+  const me = (await db.User.where({ email: seedAdmin().email }).select("id").first())!.id;
+  // Its turn comes tomorrow, so nothing takes it before it is stopped.
+  const payload = { customerId: c.id, filters: { kind: "hosts" }, change: { add: ["Reviewed"], remove: [] }, total: 90_000 };
+  const { id } = await db.Job.select("id").create({ type: BULK_JOB, payload: json(payload), result: json({ done: 36_000, last: "a" }), createdById: me, runAfter: new Date(Date.now() + 86_400_000) });
+  try {
+    await page.goto(`/inventory?customer=${c.id}`);
+    const far = page.getByRole("progressbar", { name: "Changing the tags of 90,000 assets" });
+    await expect(far).toHaveAttribute("aria-valuenow", "40");
+    await expect(page.getByText("36,000 of 90,000")).toBeVisible();
+    await db.Job.where({ id }).updateFirst({ result: json({ done: 45_000, last: "b" }) });
+    await expect(far).toHaveAttribute("aria-valuenow", "50");
+    await hydrated(page);
+    await expectNoHorizontalOverflow(page);
+    await expectUsable(page);
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(page.getByText("Stopped. 45,000 assets were changed before that.")).toBeVisible();
+    await expect(far).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(far).toHaveCount(0);
+  } finally {
+    await db.Job.where({ id }).deleteAndCount();
+  }
 });

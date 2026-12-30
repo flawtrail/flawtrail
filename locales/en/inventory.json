@@ -1715,5 +1715,27 @@
     "filters": "Search and filters",
     "add": "Add filter",
     "meant": "The search looks at names and addresses. Did you mean one of these?"
+  },
+  "bulk": {
+    "tagging_one": "Changing the tags of {{count}} asset",
+    "tagging_other": "Changing the tags of {{count}} assets",
+    "archiving_one": "Archiving {{count}} asset",
+    "archiving_other": "Archiving {{count}} assets",
+    "restoring_one": "Restoring {{count}} asset",
+    "restoring_other": "Restoring {{count}} assets",
+    "far": "{{done}} of {{total}}",
+    "leave": "You can leave this page. It goes on.",
+    "stop": "Stop",
+    "done_one": "Finished. {{count}} asset changed.",
+    "done_other": "Finished. {{count}} assets changed.",
+    "stopped_one": "Stopped. {{count}} asset was changed before that.",
+    "stopped_other": "Stopped. {{count}} assets were changed before that.",
+    "failed": "This stopped before it was finished. {{done}} of {{total}} assets were changed.",
+    "archiveAll_one": "Archive {{count}} asset?",
+    "archiveAll_other": "Archive {{count}} assets?",
+    "archiveHelp": "They leave the lists and the counts. Everything known about them is kept, and you can restore them.",
+    "restoreAll_one": "Restore {{count}} asset?",
+    "restoreAll_other": "Restore {{count}} assets?",
+    "restoreHelp": "They are back in the lists and the counts."
   }
 }

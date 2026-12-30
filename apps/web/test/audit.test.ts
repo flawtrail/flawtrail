@@ -39,6 +39,8 @@ const CHANGE_NOTHING: Record<string, string> = {
   "api/inventory/import/files/[id].delete.ts": "throws away a file that was chosen and not imported",
   "api/inventory/sources/[id]/try.post.ts": "says what a source's record would do and stores nothing",
   "api/plugins/inspect.post.ts": "shows what a plugin asks for and stores nothing",
+  "api/inventory/bulk/[id]/index.delete.ts": "stops a change of one's own, which state.post.ts or tags.post.ts recorded",
+  "api/inventory/bulk/[id]/next.post.ts": "the worker goes on with a change that state.post.ts or tags.post.ts recorded",
   "api/plugins/jobs/[id].post.ts": "what the plugin changes is recorded in utils/plugins/calls.ts",
   "api/test-requests/[id]/index.delete.ts": "throws away a draft that nobody else has seen; one that was sent is withdrawn, and recorded, in withdraw.post.ts",
   "api/account/passkeys/options.post.ts": "hands out a challenge; the new passkey is recorded in index.post.ts",

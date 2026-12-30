@@ -3,6 +3,7 @@ import { and, only, or, sql } from "@flawtrail/db";
 import { inventoryPolicy } from "@flawtrail/db/inventory";
 import { z } from "zod";
 import { countAssets } from "../../utils/inventory/list";
+import { bulksOf } from "../../utils/inventory/targets";
 import { roomIn } from "../../utils/inventory/tree";
 import { assetsFor } from "../../utils/inventory/where";
 
@@ -18,7 +19,7 @@ export default defineEventHandler(async (event) => {
   const seen = await listRules(user, customerId);
   // Domains and hosts are in a place in other ways, so then those are asked for one by one.
   const apart = !!(q.space || q.net || q.provider || q.region || q.registered);
-  const [kinds, domainsThere, hostsUnder, policy, space, asset] = await Promise.all([
+  const [kinds, domainsThere, hostsUnder, policy, space, asset, working] = await Promise.all([
     db.rows(sql`SELECT type, count(*)::int AS n FROM ${only("InventoryAsset", await assetsFor(user, customerId, q, seen))} GROUP BY 1`, { type: "text", n: "int" }),
     apart ? countAssets(user, customerId, { ...q, kind: "domains" }, seen) : null,
     q.registered ? db.rows(sql`SELECT type, count(*)::int AS n FROM ${only("InventoryAsset", await assetsFor(user, customerId, { ...q, kind: "hosts" }, seen))} GROUP BY 1`, { type: "text", n: "int" }) : null,
@@ -27,6 +28,7 @@ export default defineEventHandler(async (event) => {
     net && q.space
       ? db.InventoryAsset.where(inventoryScope(user)).where((a) => and(a.spaceId.eq(q.space!), a.type.eq("network"), or(a.key.eq(net.text), a.key.eq(q.net!)), a.mergedIntoId.isNull())).select("id", "name", "key", "tags").first()
       : null,
+    bulksOf(user, customerId),
   ]);
   const of = (kind: ListKind, rows = kinds) => rows.reduce((n, r) => n + ((LIST_KINDS[kind] as readonly string[]).includes(r.type) ? r.n : 0), 0);
   const owner = ownersSeen(seen).length > 0;
@@ -40,6 +42,8 @@ export default defineEventHandler(async (event) => {
     applications: of("applications"),
     networks: of("networks"),
     space,
+    /** What this person is changing here with the worker's hand. */
+    working,
     room: net ? roomIn(net) : null,
     /** The network itself, when it is in the inventory. */
     named: asset ? { id: asset.id, name: asset.name === asset.key ? "" : asset.name, tags: asset.tags } : null,

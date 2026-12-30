@@ -116,7 +116,8 @@ const nameOf = (a: AssetRow) => (props.tab === "hosts" ? a.key : a.name || a.key
     </table>
     </div>
 
-    <ul class="sk-card divide-y divide-line @[46rem]/page:hidden">
+    <Checkbox v-if="selects" class="mb-2 pl-[calc(0.875rem+1px)] text-sm @[46rem]/page:hidden" :model-value="all" :some="some" :label="$t('inventory.list.selectPage')" @update:model-value="chooseAll" />
+    <ul class="sk-card divide-y divide-line overflow-hidden @[46rem]/page:hidden">
       <li v-for="(a, i) in items" :key="a.id" :class="['flex items-start gap-3 p-3.5', chosen.includes(a.id) && 'bg-active']">
         <Checkbox v-if="selects" class="pt-0.5 select-none" @click.capture="shift = $event.shiftKey" :model-value="chosen.includes(a.id)" :aria-label="$t('inventory.list.select', { name: a.key })" @update:model-value="(on: boolean) => choose(i, on)" />
         <NuxtLink :to="`/inventory/${a.id}`" class="min-w-0 flex-1" @click="emit('open')">

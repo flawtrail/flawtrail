@@ -3,6 +3,7 @@ export * from "./finder";
 export * from "./intake";
 export * from "./runs";
 export * from "./edit";
+export * from "./bulk";
 export * from "./merge";
 export * from "./review";
 export * from "./history";

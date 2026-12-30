@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onKeyStroke } from "@vueuse/core";
-import { Button, EmptyState, LoadingText, Menu, Select, Tabs, Tag, toast, type MenuEntry } from "@flawtrail/ui";
+import { Button, Dialog, EmptyState, LoadingText, Menu, Select, Tabs, Tag, toast, type MenuEntry } from "@flawtrail/ui";
 
 // A part of the inventory: a network, what a provider hosts, a domain, or all of it. What is chosen is in the page's
 // address, so that it can be sent to somebody, and so that Back works.
@@ -163,13 +163,17 @@ async function deleteView() {
 
 // ── Changing them ──
 const putting = ref(false);
+/** All that a list shows can be a great many, so that is asked about first. */
+const asking = ref(false);
 /** Puts them away, or takes them back when the list shows those that were put away. */
 const putAway = computed(() => q.value.state !== "archived" && q.value.state !== "retired");
 async function setState() {
   putting.value = true;
   try {
-    const { changes } = await api<{ changes: number }>("/api/inventory/state", { method: "POST", body: { target: target.value, state: putAway.value ? "archived" : "active" } });
-    toast.success($t(putAway.value ? "inventory.form.archived" : "inventory.form.restored", { count: changes }));
+    const { changes, job } = await api<{ changes: number; job: string | null }>("/api/inventory/state", { method: "POST", body: { target: target.value, state: putAway.value ? "archived" : "active" } });
+    asking.value = false;
+    // With a job, the page says itself how far it is.
+    if (!job) toast.success($t(putAway.value ? "inventory.form.archived" : "inventory.form.restored", { count: changes }));
     await done();
   } catch {
     // Said already.
@@ -222,6 +226,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
         </div>
       </header>
 
+      <InventoryBulk :jobs="about?.working ?? []" @ended="done" />
       <EmptyState v-if="nothingAtAll" icon="network" :title="$t('inventory.list.nothing')" :description="$t(may.add ? 'inventory.list.nothingHelp' : 'inventory.list.nothingYet')">
         <template v-if="may.add">
           <Button variant="primary" icon="file-input" @click="navigateTo(`/inventory/import?customer=${customer}`)">{{ $t("inventory.list.import") }}</Button>
@@ -241,10 +246,11 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
             <div v-if="chosen.length && may.edit" class="sticky top-2 z-[2] mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-line-strong bg-raised px-3 py-2 text-sm shadow-float" role="status">
               <span class="font-medium text-ink tabular-nums">{{ whole ? $t("inventory.list.allChosen", { count: formatNumber(total) }) : $t("inventory.list.chosen", { count: chosen.length }) }}</span>
               <button v-if="!whole && chosen.length < total && chosen.length >= items.length" type="button" class="text-accent-text hover:underline" @click="whole = true">{{ $t("inventory.list.chooseAll", { count: formatNumber(total) }) }}</button>
-              <span class="flex-1" />
-              <Button size="xs" icon="tags" @click="tagging = true">{{ $t("inventory.list.tabs.tags") }}</Button>
-              <Button size="xs" :icon="putAway ? 'archive' : 'archive-restore'" :loading="putting" @click="setState">{{ $t(putAway ? "inventory.form.archive" : "inventory.form.restore") }}</Button>
-              <Button size="xs" variant="ghost" @click="chosen = []">{{ $t("inventory.list.unselect") }}</Button>
+              <div class="ml-auto flex items-center gap-2 max-sm:-ml-0.5">
+                <Button size="xs" icon="tags" @click="tagging = true">{{ $t("inventory.list.tabs.tags") }}</Button>
+                <Button size="xs" :icon="putAway ? 'archive' : 'archive-restore'" :loading="putting && !asking" @click="whole ? (asking = true) : setState()">{{ $t(putAway ? "inventory.form.archive" : "inventory.form.restore") }}</Button>
+                <Button size="xs" variant="ghost" @click="chosen = []">{{ $t("inventory.list.unselect") }}</Button>
+              </div>
             </div>
             <InventoryRows v-model:chosen="chosen" :tab="listed" :items="items" :columns="columns" :sort="sort" :dir="dir" :selects="may.edit" :class="list.pending.value && 'opacity-60 transition-opacity'" @sort="setSort" @open="remember" />
             <footer class="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm text-muted">
@@ -263,6 +269,13 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
       </template>
       <AssetSheet v-model:open="adding" :customer="customer" :kind="listed === 'domains' ? 'domain' : listed === 'applications' ? 'application' : 'ip'" :network="about?.space?.kind === 'public' ? undefined : about?.space?.name" @saved="added" />
       <TagDialog v-model:open="tagging" :target="target" :count="count" :offered="offered" @saved="done" />
+      <Dialog v-model:open="asking" :title="$t(putAway ? 'inventory.bulk.archiveAll' : 'inventory.bulk.restoreAll', { count })" size="sm">
+        <p class="text-sm text-ink-2">{{ $t(putAway ? "inventory.bulk.archiveHelp" : "inventory.bulk.restoreHelp") }}</p>
+        <template #footer>
+          <Button variant="ghost" @click="asking = false">{{ $t("app.common.cancel") }}</Button>
+          <Button variant="primary" :loading="putting" @click="setState">{{ $t(putAway ? "inventory.form.archive" : "inventory.form.restore") }}</Button>
+        </template>
+      </Dialog>
       <SaveViewDialog v-model:open="saving" :customer="customer" :query="viewQuery" :shares="may.edit" @saved="savedView" />
     </template>
   </PageBody>
