@@ -15,7 +15,7 @@ const chosen = computed({ get: () => String(minutes.value), set: (v) => (minutes
 
 <template>
   <Field :label="$t('inventory.plugins.often')" :help="$t('inventory.plugins.oftenHelp')">
-    <Select v-model="chosen" :aria-label="$t('inventory.plugins.often')" :options="options" class="max-w-64" />
+    <Select v-model="chosen" :aria-label="$t('inventory.plugins.often')" :options="options" />
     <NuxtLink v-if="plugin && can('plugins.manage')" :to="`/settings/plugins/${plugin}`" class="sk-link self-start text-sm">{{ $t("inventory.plugins.page") }}</NuxtLink>
   </Field>
 </template>

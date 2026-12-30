@@ -28,7 +28,7 @@ function tick(id: string, on: boolean) {
 <template>
   <Field :label="label" :help="help" :error="error">
     <Segmented v-model="reach" :options="[{ label: $t('inventory.settings.everybody'), value: 'all' }, { label: $t('inventory.settings.some'), value: 'some' }]" />
-    <div v-if="reach === 'some'" class="mt-1 max-w-md rounded-md border border-line">
+    <div v-if="reach === 'some'" class="mt-1 rounded-md border border-line">
       <div v-if="items.length > 6" class="border-b border-line p-2"><TextField v-model="find" icon="search" :placeholder="$t('settings.keys.findCustomer')" :aria-label="$t('settings.keys.findCustomer')" /></div>
       <div class="max-h-64 divide-y divide-line overflow-y-auto">
         <Checkbox v-for="c in shown" :key="c.id" :model-value="model.includes(c.id)" :label="c.name" :help="c.key || undefined" class="px-3 py-2" @update:model-value="(on: boolean) => tick(c.id, on)" />
