@@ -219,6 +219,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("files into the asset inventory"
     expect(await count(db.InventoryProposal.where({ customerId: aster, what: "orbit.example", state: "open" }))).toBe(1);
   });
 
+  it("doesn't ask whose a name is when the domain is further down in the file", async () => {
+    const { counts, results } = await takeIn(db, { source, customerId: aster, assets: [{ type: "ip", value: "192.0.2.20", hostname: "www.kelpie.example" }, { type: "domain", value: "kelpie.example" }] });
+    expect(counts).toMatchObject({ created: 2, review: 0 });
+    expect(results.map((r) => r.what)).toEqual(["192.0.2.20", "kelpie.example"]);
+    expect(await count(db.InventoryProposal.where({ what: "kelpie.example" }))).toBe(0);
+    expect(await count(db.InventoryAsset.where({ key: "www.kelpie.example" }))).toBe(1);
+  });
+
   it("takes a private AS number without losing the others in the file", async () => {
     const { counts } = await takeIn(db, { source, customerId: aster, assets: [{ type: "ip", value: "192.0.2.10", hosting: { provider: "Harbour Hosting", asn: 4_200_000_001 } }, { type: "ip", value: "192.0.2.11" }] });
     expect(counts).toMatchObject({ created: 2, rejected: 0 });

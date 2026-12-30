@@ -20,6 +20,10 @@ export const VENDOR = {
 export const CUSTOMERS = [
   { key: "FJELL", name: "Fjellnett", contactName: "Kari Vik", contactEmail: "kari.vik@fjellnett.example", notes: "Yearly agreement: one web test and one retest. They want the report a week before the board meets.", created: -190 },
   { key: "KYST", name: "Kystkraft", contactName: "Per Holm", contactEmail: "per.holm@kystkraft.example", notes: "First test this winter.", created: -20 },
+  // These have an asset inventory (inventory.ts).
+  { key: "ASTER", name: "Aster AS", contactName: "Ingrid Lund", contactEmail: "ingrid.lund@aster.example", notes: "Shops, an online shop and the network between them. We keep their inventory.", created: -240 },
+  { key: "ORBIT", name: "Orbit AS", contactName: "Marit Moen", contactEmail: "marit.moen@orbit.example", notes: "A warehouse that uses the same private addresses as Aster.", created: -120 },
+  { key: "HAVSUND", name: "Havsund Ferries", contactName: "Tor Eide", contactEmail: "tor.eide@havsund.example", notes: "Everything is in the cloud.", created: -80 },
 ];
 
 export interface PersonSpec {
@@ -53,6 +57,7 @@ export const PEOPLE: PersonSpec[] = [
   { key: "sofie", email: "sofie.lund@fjordsecurity.example", name: "Sofie Lund", role: "consultant", title: "Security consultant", vendor: true },
   { key: "emil", email: "emil.aas@fjordsecurity.example", name: "Emil Aas", role: "consultant", title: "Security consultant", vendor: true, worksFor: ["KYST"] },
   { key: "kari", email: "kari.vik@fjellnett.example", name: "Kari Vik", role: "customer", title: "IT manager", phone: "+47 00 00 00 31", customer: "FJELL" },
+  { key: "lund", email: "ingrid.lund@aster.example", name: "Ingrid Lund", role: "customer", title: "Senior engineer, Platform", phone: "+47 00 00 00 24", customer: "ASTER" },
   { key: "maria", email: `maria.haugen@${ORG_DOMAIN}`, name: "Maria Haugen", role: "system_owner", title: "Product owner, customer portal and app", phone: "+47 00 00 00 12" },
   { key: "henrik", email: `henrik.moe@${ORG_DOMAIN}`, name: "Henrik Moe", role: "system_owner", title: "Tech lead, customer portal" },
   { key: "ida", email: `ida.nygaard@${ORG_DOMAIN}`, name: "Ida Nygaard", role: "developer", title: "Developer, customer portal" },
@@ -228,6 +233,42 @@ export const SYSTEMS: SystemSpec[] = [
     url: "https://api.kystkraft.example",
     tags: ["partner-facing"],
     customer: "KYST",
+    owners: [],
+  },
+  {
+    key: "APORTAL",
+    name: "Aster customer portal",
+    description: "Where customers of the shops see their orders, receipts and points.",
+    kind: "web_app",
+    criticality: "high",
+    dataLabel: "confidential",
+    url: "https://portal.aster.example",
+    tags: ["customer-facing"],
+    customer: "ASTER",
+    owners: [["lund", "technical"]],
+  },
+  {
+    key: "AIDENT",
+    name: "Aster sign-in",
+    description: "Accounts and sign-in for the portal, the online shop and the staff.",
+    kind: "web_app",
+    criticality: "high",
+    dataLabel: "confidential",
+    url: "https://accounts.aster.example",
+    tags: ["customer-facing"],
+    customer: "ASTER",
+    owners: [],
+  },
+  {
+    key: "ACORE",
+    name: "Aster core API",
+    description: "Orders, stock and prices, for the tills and the online shop.",
+    kind: "api",
+    criticality: "high",
+    dataLabel: "internal",
+    url: "https://api.aster.example",
+    tags: ["partner-facing"],
+    customer: "ASTER",
     owners: [],
   },
 ];

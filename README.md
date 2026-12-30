@@ -167,13 +167,13 @@ The administrator is `admin@flawtrail.local`. The others:
 | `lars.eriksen@fjordsecurity.example` | External consultant (Fjord Security) |
 | `maria.haugen@nordlys.example` | System owner: customer portal and mobile app |
 | `erik.dahl@nordlys.example` | System owner: payments API |
-| `kari.vik@fjellnett.example` | Customer contact: works at Fjellnett, one of the two customers |
+| `kari.vik@fjellnett.example` | Customer contact: works at Fjellnett, one of the customers |
 | `ole.strand@nordlys.example` | Viewer (CISO) |
 
 Open a second browser as a system owner to see what they see, or as a second
 tester to write a finding together.
 
-The eight engagements cover the whole life cycle:
+The nine engagements cover the whole life cycle:
 
 | Engagement | Status | Shows |
 |---|---|---|
@@ -184,7 +184,11 @@ The eight engagements cover the whole life cycle:
 | PT-26-003 Intranet | Closed | Everything fixed and retested |
 | FJELL-26-001 Customer pages | Delivered | For a customer, whose own IT manager follows the fixes |
 | KYST-26-001 Outage API | Testing | For another customer, with a consultant who sees nothing else |
+| ASTER-26-001 Portal and data centre | Testing | Targets and findings that are linked to the customer's asset inventory |
 | PT-27-001 Remote access VPN | Planned | Scope and checklists ready, testing not started |
+
+Three customers have an [asset inventory](docs/INVENTORY.md): 700 addresses and domains,
+with what runs on them, who looks after them and what waits for an answer.
 
 `pnpm storybook` opens the design system and the report renderer in
 Storybook.

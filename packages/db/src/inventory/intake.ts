@@ -115,7 +115,8 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
   const now = d.observedAt ?? new Date();
   // The same asset twice in one delivery: the second meets what the first one made. Only their places are kept here, and
   // each is read again when its turn comes: a large scan would be in memory twice otherwise.
-  const rounds: number[][] = [];
+  // Domains go first: whose a name is, is no question when the file says so further down.
+  const rounds: { domains: number[]; others: number[] }[] = [];
   const nth = new Map<string, number>();
   for (let at = 0; at < d.assets.length; at++) {
     const read = readOne(d.assets.at(at), at, d, now);
@@ -126,13 +127,15 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
     const key = `${read.type} ${read.network ?? ""} ${read.key}`;
     const n = nth.get(key) ?? 0;
     nth.set(key, n + 1);
-    (rounds[n] ??= []).push(at);
+    const round = (rounds[n] ??= { domains: [], others: [] });
+    (read.type === "domain" ? round.domains : round.others).push(at);
   }
   counts.rejected = results.length;
   const made = new Set<string>();
   const would: Would[] = [];
   const known = await context(db, d);
-  for (const round of rounds) {
+  for (const { domains, others } of rounds) {
+    const round = [...domains, ...others];
     for (let i = 0; i < round.length; i += AT_ONCE) {
       const part = round.slice(i, i + AT_ONCE).map((at) => readOne(d.assets.at(at), at, d, now) as Wanted);
       const some = d.preview

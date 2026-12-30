@@ -1,9 +1,9 @@
 import type { AssetReport, SourceRules } from "@flawtrail/core/inventory";
 import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db } from "../client";
-import { byHand, deliver, sourceFor, takeIn, type Source } from "../inventory";
+import { approve, assetFields, byHand, deliver, liveOf, sourceFor, takeIn, targetOf, USUALLY_TAKEN, type Source } from "../inventory";
 import { addInventoryDefaults } from "../inventory/policy";
-import { addAll } from "../query";
+import { addAll, there } from "../query";
 import { sql } from "../sql";
 
 // An example of an asset inventory: Aster AS with a large internal network, addresses spread over several cloud
@@ -20,10 +20,9 @@ const OLDER: Record<string, string> = { nginx: "1.26", OpenSSH: "9.7", PostgreSQ
 export interface InventoryExamples {
   /** Known addresses in the internal network of Aster AS. */
   hosts: number;
-  /** Role ids by key, and a password hash for the person who works there. */
-  ownerRoleId: string;
   adminId: string;
-  passwordHash: string | null;
+  /** Their ids, by key (org.ts). */
+  customers: Record<string, string>;
 }
 
 const TEAMS = ["Platform", "Identity", "Core API", "Dev tools", "Retail", "Data", "IT Ops"] as const;
@@ -76,25 +75,9 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
   await addInventoryDefaults(db);
   const now = Date.now();
   const at = (minutes: number) => new Date(now - minutes * MINUTE).toISOString();
-  const customer = async (key: string, name: string, contactName: string, contactEmail: string) =>
-    (await db.Customer.where({ key }).select("id").first()) ?? (await db.Customer.select("id").create({ key, name, contactName, contactEmail }));
-  const aster = (await customer("ASTER", "Aster AS", "Ingrid Lund", "ingrid.lund@aster.example")).id;
-  const orbit = (await customer("ORBIT", "Orbit AS", "Marit Moen", "marit.moen@orbit.example")).id;
-  const havsund = (await customer("HAVSUND", "Havsund Ferries", "Tor Eide", "tor.eide@havsund.example")).id;
+  const [aster, orbit, havsund] = [o.customers.ASTER!, o.customers.ORBIT!, o.customers.HAVSUND!];
   await addAll(db, "Group", TEAMS.map((name) => ({ name, customerId: aster, description: "" })), { skip: true });
   await addAll(db, "Group", [{ name: "Customer experience", customerId: aster, description: "" }], { skip: true });
-  const ingrid = await db.User.select("id").upsert({
-    create: { email: "ingrid.lund@aster.example", name: "Ingrid Lund", title: "Senior engineer, Platform", phone: "+47 00 00 00 24", kind: "human", customerId: aster, roleId: o.ownerRoleId, passwordHash: o.passwordHash },
-    update: {}, conflictOn: ["email"],
-  });
-  const system = async (key: string, name: string, tags: string[]) => {
-    const s = (await db.System.where({ key }).select("id").first()) ?? (await db.System.select("id").create({ key, name, customerId: aster, kind: "web_app", criticality: "high", environment: "production", tags }));
-    return s.id;
-  };
-  const portal = await system("APORTAL", "Customer portal", ["customer-facing"]);
-  await system("AIDENT", "Sign-in", ["customer-facing"]);
-  await system("ACORE", "Core API", []);
-  await addAll(db, "SystemOwner", [{ systemId: portal, userId: ingrid.id, role: "technical" }], { skip: true });
   await addAll(db, "FieldDefinition", [{ entity: "asset", key: "technical_contact", label: "Technical contact", type: "person", multiple: true, appliesTo: ["ip", "host", "application"], help: "People responsible for technical questions.", filterable: true, order: 3 }], { skip: true });
 
   const everybody: Partial<SourceRules> = { customers: ["*"] };
@@ -193,9 +176,49 @@ export async function addInventoryExamples(db: Db, o: InventoryExamples): Promis
     aws("203.0.113.61", "tickets.havsund.example"), aws("192.0.2.77", "api.havsund.example"), aws("198.51.100.120", "", "eu-west-1"), cloud("203.0.113.44", "www.havsund.example", "cloudflare", "", 13335, "Cloudflare, Inc.", "US"),
     domain("havsund.example", "203.0.113.44"), domain("www.havsund.example", "203.0.113.44"), domain("tickets.havsund.example", "203.0.113.61"), domain("api.havsund.example", "192.0.2.77"), domain("crew.havsund.example", "198.51.100.120"),
   ], { externalId: "nmap-havsund-1", fileName: "havsund.xml" });
+  await addWork(db, { aster, adminId: o.adminId, serviceNow, person });
+
   // As if it had come in when it was seen, and not all at once.
   await db.run(sql`UPDATE "InventoryChange" SET at = "observedAt" WHERE "customerId" = ANY(${[aster, orbit, havsund]}::text[])`);
   return { assets };
+}
+
+/** What people did with it: findings that are linked, details that an engagement took over, and what waits for an answer. */
+async function addWork(db: Db, { aster, adminId, serviceNow, person }: { aster: string; adminId: string; serviceNow: Source; person: Source }) {
+  const now = Date.now();
+  const assetOf = async (key: string) => there(await db.InventoryAsset.where({ customerId: aster, key }).first());
+
+  // The finding is about the portal on both servers, and on the first one about the page behind it too.
+  const engagement = there(await db.Engagement.where({ code: "ASTER-26-001" }).select("id").first());
+  for (const [number, places] of [[1, [["10.42.16.24", 443], ["10.42.16.24", 8443], ["10.42.16.25", null]]], [2, [["10.42.33.47", null]]]] as const) {
+    const finding = there(await db.Finding.where({ engagementId: engagement.id, number }).select("id", "createdById").first());
+    for (const [key, port] of places) {
+      const asset = await assetOf(key);
+      const at = port && there(await db.InventoryService.where({ assetId: asset.id, port, transport: "tcp" }).select("id").first());
+      await db.InventoryFinding.create({ findingId: finding.id, assetId: asset.id, serviceId: at ? at.id : null, key: `${finding.id}:${asset.id}:${at ? at.id : ""}:`, createdById: finding.createdById });
+    }
+  }
+
+  // What the team brought along for its targets. ServiceNow has changed its mind about one of them since.
+  const fields = new Map((await assetFields(db)).map((f) => [f.key, f]));
+  for (const key of ["10.42.16.24", "10.42.16.25"]) {
+    const asset = await assetOf(key);
+    const live = ((await liveOf(db, [asset], fields)).get(asset.id) ?? []).filter((l) => USUALLY_TAKEN.includes(l.field));
+    await approve(db, { engagementId: engagement.id, target: targetOf({ kind: "host", value: key }), asset, live, byId: adminId });
+  }
+  await deliver(db, { source: serviceNow, customerId: aster, assets: [{ type: "ip", value: "10.42.16.25", externalId: "CI100001", team: { group: "Customer experience" }, observedAt: new Date(now).toISOString() }], externalId: "sync-aster-moved" });
+
+  // And what waits: a new address from an agent that has to ask, a value against one that a person set, and a name nobody has.
+  const fuzzer = await sourceFor(db, "agent", "agent:fuzzer-examples", "Fuzzer CI", { customers: [aster], creates: "review", sees: "auto", exposure: "review", tags: "review", others: "review" });
+  await deliver(db, {
+    source: fuzzer, customerId: aster, externalId: "fuzzer-1",
+    assets: [{ type: "ip", value: "198.51.100.219", hostname: "dev.aster.example", observedAt: new Date(now - 50 * MINUTE).toISOString(), services: [service(8000, "http", "gunicorn", "23.0")] }, { type: "ip", value: "10.42.32.56", observedAt: new Date(now - 50 * MINUTE).toISOString(), tags: ["Production"] }],
+  });
+  await takeIn(db, { source: person, customerId: aster, assets: [{ type: "ip", value: "10.42.33.47", environment: "Production" }], byId: adminId, held: true });
+  await deliver(db, {
+    source: serviceNow, customerId: aster, externalId: "sync-aster-asks",
+    assets: [{ type: "ip", value: "10.42.33.47", externalId: "CI100007", environment: "Staging", observedAt: new Date(now - 20 * MINUTE).toISOString() }, { type: "ip", value: "10.42.17.38", externalId: "CI100002", owner: { person: "Tom Bakke" }, observedAt: new Date(now - 20 * MINUTE).toISOString() }],
+  });
 }
 
 const service = (port: number, name: string, product: string, version: string, more: Partial<NonNullable<AssetReport["services"]>[number]> = {}): NonNullable<AssetReport["services"]>[number] => ({ port, name, ...(product && { product }), ...(version && { version }), ...more });

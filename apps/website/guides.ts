@@ -25,7 +25,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
       { file: "docs/OPERATIONS.md", label: "Install, update and back up", icon: "server", logo: "simple-icons:docker", colour: "text-[#1d7fd6]", says: "Run it with Docker or without, behind a proxy, with email, backups and safe updates." },
       { file: "docs/KUBERNETES.md", label: "On Kubernetes", icon: "ship", logo: "simple-icons:kubernetes", colour: "text-[#326ce5] dark:text-[#6b98f2]", says: "The Helm chart: secrets, Ingress or Gateway API, storage, a PostgreSQL of your own, Argo CD and Flux." },
       { file: "docs/MONITORING.md", label: "Monitoring", icon: "activity", logo: "simple-icons:grafana", colour: "text-[#e8620c]", says: "Traces and metrics over OpenTelemetry, a Grafana dashboard, and what is worth an alert." },
-      { file: "docs/DEMO.md", label: "Look around in the example data", icon: "eye", says: "A made-up energy company with eight engagements: who to sign in as, and what to try." },
+      { file: "docs/DEMO.md", label: "Look around in the example data", icon: "eye", says: "A made-up energy company with nine engagements: who to sign in as, and what to try." },
     ],
   },
   {
