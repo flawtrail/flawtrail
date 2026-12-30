@@ -8,6 +8,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./imports": "./src/security/imports/index.ts",
+    "./inventory": "./src/inventory/index.ts",
+    "./inventory/domains": "./src/inventory/domains.ts",
+    "./inventory/formats": "./src/inventory/formats/index.ts",
     "./unzip": "./src/unzip.ts"
   },
   "scripts": {
@@ -20,6 +23,7 @@
     "ae-cvss-calculator": "1.0.13",
     "diff": "^9.0.0",
     "fast-xml-parser": "^5.12.1",
+    "tldts": "^7.6.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {

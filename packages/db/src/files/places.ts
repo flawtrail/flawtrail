@@ -37,7 +37,7 @@ const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? "";
 const failedIn = (name: string) => (what: string, e: unknown) => new AssetError(503, `${name} didn't ${what}${codeOf(e) && ` (${codeOf(e)})`}.`, { cause: e });
 export const isGone = (e: unknown) => ["ENOENT", "ENOTDIR"].includes(codeOf(e));
 
-const KINDS = ["image", "font", "logo", "pdf", "docx", "evidence", "locked"];
+const KINDS = ["image", "font", "logo", "pdf", "docx", "evidence", "locked", "inventory", "scan"];
 /** kind / start of the hash / sha256 of the original content . ending */
 export const ASSET_PATH = new RegExp(`^(${KINDS.join("|")})/[0-9a-f]{2}/[0-9a-f]{64}\\.[a-z0-9]{2,5}$`);
 export const PART = /\.[0-9a-f-]{36}\.part$/;

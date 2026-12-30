@@ -69,6 +69,10 @@ export const TABLES: Record<ModelName, Fate> = {
   // What a plugin stored without saying what it is about can't be found.
   PluginStore: { fate: "file", points: ["findingId", "engagementId"], rows: `"engagementId" = :id OR "findingId" IN (${FINDINGS})`, without: "leave out" },
   PluginRequest: { fate: "file", points: ["findingId", "engagementId"], rows: `"engagementId" = :id OR "findingId" IN (${FINDINGS})`, without: "leave out" },
+  // The assets stay: they belong to the customer. What ties them to this engagement goes with it.
+  InventoryFinding: { fate: "file", points: ["findingId"], rows: `"findingId" IN (${FINDINGS})`, without: "leave out" },
+  InventorySnapshot: { fate: "file", points: ["engagementId"], rows: `"engagementId" = :id` },
+  InventoryProposal: { fate: "file", points: ["engagementId", "findingId"], rows: `"engagementId" = :id OR "findingId" IN (${FINDINGS})`, without: "leave out" },
   // The audit log keeps who did what kind of thing and when.
   ActivityEvent: {
     fate: "cut",
@@ -101,6 +105,7 @@ export const TABLES: Record<ModelName, Fate> = {
   LiveMessage: { fate: "stays", why: "what web servers told each other goes after a minute" },
   LightCopy: { fate: "stays", why: "has the paths of pictures, and goes with their files" },
   RemovedFile: { fate: "stays", why: "has the paths of files that are to be deleted" },
+  InventoryImage: { fate: "stays", points: ["evidenceId", "fileId", "redactedId"], why: "is a picture of an asset of the customer, with a file of its own" },
 
   // ── What is about something else ──
   User: { fate: "other" },
@@ -142,6 +147,27 @@ export const TABLES: Record<ModelName, Fate> = {
   PluginRepository: { fate: "other" },
   PluginCatalog: { fate: "other" },
   Counter: { fate: "other" },
+  InventorySpace: { fate: "other" },
+  InventoryAsset: { fate: "other" },
+  InventorySource: { fate: "other" },
+  InventoryRun: { fate: "other" },
+  InventoryExternal: { fate: "other" },
+  InventoryFact: { fate: "other" },
+  InventoryContact: { fate: "other" },
+  InventoryService: { fate: "other" },
+  InventoryEndpoint: { fate: "other" },
+  InventoryObservation: { fate: "other" },
+  InventoryRecord: { fate: "other" },
+  InventoryRelation: { fate: "other" },
+  InventoryDns: { fate: "other" },
+  InventoryCertificate: { fate: "other" },
+  InventoryCertificateUse: { fate: "other" },
+  InventoryExposure: { fate: "other" },
+  InventoryChange: { fate: "other" },
+  InventoryMerge: { fate: "other" },
+  InventoryNote: { fate: "other" },
+  InventoryView: { fate: "other" },
+  InventoryPolicy: { fate: "other" },
 };
 
 type Of<F extends Fate["fate"]> = Extract<Fate, { fate: F }> & { name: ModelName };

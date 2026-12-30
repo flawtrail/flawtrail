@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./backup": "./src/backup/index.ts",
     "./demo": "./src/demo/index.ts",
+    "./inventory": "./src/inventory/index.ts",
     "./lock": "./src/lock/index.ts"
   },
   "scripts": {

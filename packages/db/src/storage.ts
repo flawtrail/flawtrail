@@ -20,10 +20,11 @@ import { sql } from "./sql";
  * evidence: files attached to findings — served only to people who can see the finding, and never as
  * what they are unless it is a picture or a PDF.
  * pdf, docx: reports. A Word file is for whoever asked for it, and goes again after a day.
+ * inventory: screenshots of assets. scan: a file that is being imported into the inventory, and goes after that.
  */
-export type AssetKind = "image" | "font" | "logo" | "pdf" | "docx" | "evidence";
+export type AssetKind = "image" | "font" | "logo" | "pdf" | "docx" | "evidence" | "inventory" | "scan";
 
-export const ASSET_LIMITS: Record<AssetKind, number> = { image: 15 * 1024 * 1024, logo: 5 * 1024 * 1024, font: 6 * 1024 * 1024, pdf: 80 * 1024 * 1024, docx: 80 * 1024 * 1024, evidence: 25 * 1024 * 1024 };
+export const ASSET_LIMITS: Record<AssetKind, number> = { image: 15 * 1024 * 1024, logo: 5 * 1024 * 1024, font: 6 * 1024 * 1024, pdf: 80 * 1024 * 1024, docx: 80 * 1024 * 1024, evidence: 25 * 1024 * 1024, inventory: 25 * 1024 * 1024, scan: 256 * 1024 * 1024 };
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -48,12 +49,15 @@ function kindAllows(kind: AssetKind, mime: string): boolean {
   if (kind === "font") return mime.startsWith("font/");
   if (kind === "pdf") return mime === "application/pdf";
   if (kind === "docx") return mime === DOCX;
+  if (kind === "inventory") return mime.startsWith("image/") && mime !== "image/svg+xml";
   if (kind === "evidence") return mime === "application/pdf" || (mime.startsWith("image/") && mime !== "image/svg+xml");
   return mime.startsWith("image/");
 }
 
 /** What a file is kept as. Refuses what this kind of upload can't be, unless evidence can be `anything`. */
 function typeFor(buf: Buffer, kind: AssetKind, name: string, anything = false): string {
+  // Read by our parsers and served to nobody.
+  if (kind === "scan") return "application/octet-stream";
   const mime = sniffMime(buf);
   if (mime && kindAllows(kind, mime)) return mime;
   if (kind === "evidence") {
@@ -82,7 +86,7 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
   const hash = sha256(buf);
   // Evidence is read by whoever may read where it is attached, and a Word file by whoever asked for it, so the same one from somebody else is a record of its own.
   // What isn't shown as what it is goes by its name, so with another name it is another file.
-  const existing = await db.Asset.first({ sha256: hash, kind: o.kind, engagementId: o.engagementId ?? null, ...((o.kind === "evidence" || o.kind === "docx") && { createdById: o.userId }), ...(other && { originalName }) });
+  const existing = await db.Asset.first({ sha256: hash, kind: o.kind, engagementId: o.engagementId ?? null, ...(["evidence", "docx", "inventory", "scan"].includes(o.kind) && { createdById: o.userId }), ...(other && { originalName }) });
   const { main, before } = places();
   if (existing) {
     // After a lost folder or key, uploading a file again brings it back.
@@ -106,7 +110,7 @@ export async function storeAsset(buf: Buffer, o: { kind: AssetKind; originalName
     throw e;
   }
   // Somebody is going to look at it. If this fails, the first look asks again.
-  if (o.kind === "evidence" || o.engagementId) await askForLight(asset).catch(() => undefined);
+  if (o.kind === "evidence" || o.kind === "inventory" || o.engagementId) await askForLight(asset).catch(() => undefined);
   return asset;
 }
 
