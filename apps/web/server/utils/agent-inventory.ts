@@ -280,7 +280,7 @@ export async function agentSearchAssets(agent: SessionUser, q: z.infer<typeof ag
   const whose = await whoseFor(agent, q.customer);
   const { limit, page, sort, ...asked } = q;
   const [filters, seen] = await Promise.all([filtersOf(whose, asked), listRules(agent, whose.id)]);
-  const { items, total } = await listAssets(agent, whose.id, { ...filters, customer: whose.id ?? OWN_INVENTORY, sort, page, per: limit }, seen);
+  const { items, total } = await listAssets(agent, whose.id, { ...filters, customer: whose.id ?? OWN_INVENTORY, sort, page, per: limit }, { seen });
   const found = await foundOn(items.map((i) => i.id), filters, seen);
   const spaces = new Map((await db.InventoryAsset.where((a) => a.id.in(items.map((i) => i.id))).where((a) => a.space.some((s) => s.kind.eq("internal"))).include("space", (s) => s.select("name")).select("id").all()).map((a) => [a.id, a.space?.name ?? null]));
   return { customer: shown(whose), assets: items.map((i) => rowFor(i, spaces.get(i.id) ?? null, found.get(i.id))), total, page, pages: Math.max(1, Math.ceil(total / limit)) };

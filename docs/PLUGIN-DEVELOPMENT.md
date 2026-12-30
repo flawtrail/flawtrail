@@ -132,7 +132,8 @@ the newest one that does work. Without the line, they would install it and see i
 ### An icon of its own
 
 Put a drawing called `icon.svg` beside `plugin.json`. People see it in the list
-of plugins, on the plugin's page, before they install it and above its panels.
+of plugins, on the plugin's page, before they install it, above its panels and
+beside its buttons in a menu.
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -141,7 +142,7 @@ of plugins, on the plugin's page, before they install it and above its panels.
 </svg>
 ```
 
-- Flawtrail shows it just as it is, 20 to 48 pixels wide, on light and on dark
+- Flawtrail shows it just as it is, 18 to 48 pixels wide, on light and on dark
   pages. So give it a background with rounded corners, like the one above.
 - It is square, says so with a `viewBox`, and is at most 8 kB.
 - It can have shapes, groups, gradients, masks and a `<style>` with colours.

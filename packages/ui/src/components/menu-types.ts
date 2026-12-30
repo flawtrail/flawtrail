@@ -5,6 +5,8 @@ export type MenuEntry =
       label: string;
       value?: string;
       icon?: string | Component;
+      /** The address of a picture instead of the icon: a logo. */
+      image?: string;
       shortcut?: string;
       description?: string;
       danger?: boolean;

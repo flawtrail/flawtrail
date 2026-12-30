@@ -72,3 +72,5 @@ The Lookups page says what went wrong, and so does the source in the inventory. 
 - Search Censys for new addresses. It only looks up those that are in the inventory.
 - Look up domain names.
 - Say that a port is closed because Censys doesn't mention it.
+
+The Censys name and logo belong to Censys, Inc. and are used with their permission. They aren't part of this plugin's MIT licence. This plugin isn't made or supported by Censys.

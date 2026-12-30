@@ -6,6 +6,7 @@ import { expectUsable } from "./accessible";
 import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, hydrated, isMobile, test } from "./fixtures";
 import { apiAs, goInApp } from "./helpers";
+import { paint } from "./picture-helpers";
 
 // The list of assets and what stands beside it: each row beside it opens as many as it says, filters take any name, several
 // are chosen at once, and everything is of the customer whose asset is open. Each test has a customer of its own.
@@ -210,6 +211,33 @@ test("an address is never cut, and a small laptop has a table too", async ({ pag
   await page.goto(`/inventory?customer=${c.id}&tab=domains`);
   await hydrated(page);
   expect(await lines("staging.portal.eu-north-1.aster.example")).toBeGreaterThan(0);
+});
+
+test("every heading puts the list in its order, and none of them is cut by the arrow", async ({ page, playwright, baseURL }) => {
+  test.skip(isMobile(page), "a phone has cards, without headings");
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const c = await customer(admin);
+  const [, pictured] = await add(c.id, [ip("198.51.100.10"), ip("198.51.100.11"), ip("198.51.100.12", { services: [{ port: 22 }, { port: 443 }] })]);
+  const file = await paint(page, 640, 400);
+  const sent = await admin.post(`/api/inventory/assets/${pictured}/images`, { multipart: { file: { name: "shot.png", mimeType: "image/png", buffer: file }, about: "{}" } });
+  expect(sent.ok(), await sent.text()).toBe(true);
+  const columns = ["screenshot", "ports", "os", "country", "asn", "region", "system", "provider", "environment", "exposure", "owner", "lastSeen", "firstSeen"];
+  await page.context().addCookies([{ name: "sk-inventory-columns", value: encodeURIComponent(JSON.stringify({ hosts: columns })), url: baseURL! }]);
+  await page.goto(`/inventory?customer=${c.id}`);
+  await hydrated(page);
+  const first = page.locator("main tbody tr").first();
+  const headings = page.locator("main thead").getByRole("columnheader").filter({ has: page.getByRole("button") });
+  await expect(headings).toHaveCount(columns.length + 1);
+  for (const heading of await headings.all()) {
+    const button = heading.getByRole("button");
+    await button.click();
+    await expect(heading).toHaveAttribute("aria-sort", /ascending|descending/);
+    expect(await button.locator("span").evaluate((s) => s.scrollWidth - s.clientWidth), (await button.textContent())!).toBe(0);
+  }
+  await page.getByRole("button", { name: "Screenshot", exact: true }).click();
+  await expect(first).toContainText("198.51.100.11");
+  await page.getByRole("button", { name: "Open ports", exact: true }).click();
+  await expect(first).toContainText("198.51.100.12");
 });
 
 test("Shift chooses everything from one row to another, also after the order has changed", async ({ page, playwright, baseURL }) => {

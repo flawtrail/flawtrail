@@ -976,7 +976,8 @@
         "rejected": "Left out",
         "other": "Taken in, except for:"
       }
-    }
+    },
+    "plugin": "Plugin settings"
   },
   "import": {
     "title": "Import files",
@@ -1764,7 +1765,8 @@
           "retire": "That it is gone"
         },
         "mapped": "Found by the mapping:"
-      }
+      },
+      "pluginOf": "Settings of {{name}}"
     }
   },
   "search": {

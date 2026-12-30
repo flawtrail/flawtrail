@@ -34,6 +34,10 @@ const COLUMNS = ["creates", "sees", "exposure", "tags", "others"] as const;
 const SIGNS = { auto: { icon: "check", look: "text-success" }, review: { icon: "git-compare", look: "text-info" }, never: { icon: "minus", look: "text-muted" } } as const;
 const mapped = (s: Source) => s.mapping.fields.length;
 const extra = (s: Source) => Object.values(s.rules.fields).filter((m) => m !== s.rules.others).length;
+/** Its key, how many lookups and so on are on the page of the plugin itself. */
+const { can } = useMe();
+const pluginAt = (s: Source) => (s.plugin && can("plugins.manage") ? `/settings/plugins/${s.plugin}` : "");
+const withPlugins = computed(() => items.value.some(pluginAt));
 const nameOfField = (key: string) => { const f = data.value!.fields.find((x) => x.key === key); return f?.label || sourceFieldName(key); };
 </script>
 
@@ -53,6 +57,7 @@ const nameOfField = (key: string) => { const f = data.value!.fields.find((x) => 
           <th v-for="c in COLUMNS" :key="c" scope="col" class="pr-2 pb-2 text-center font-medium">{{ $t(`inventory.settings.sources.short.${c}`) }}</th>
           <th scope="col" class="w-[14%] pr-3 pb-2 font-medium">{{ $t("inventory.settings.sources.leads") }}</th>
           <th scope="col" class="w-[4.5rem] pb-2 font-medium">{{ $t("inventory.settings.sources.old") }}</th>
+          <th v-if="withPlugins" scope="col" class="w-10 pb-2 @min-[62rem]/fields:w-28"><span class="sr-only">{{ $t("app.menu.settings") }}</span></th>
         </tr>
       </thead>
       <tbody class="divide-y divide-line">
@@ -62,8 +67,8 @@ const nameOfField = (key: string) => { const f = data.value!.fields.find((x) => 
             <span v-else class="font-medium text-ink [overflow-wrap:anywhere]">{{ nameOf(s) }}</span>
             <span v-if="!isOwn(s.kind)" class="block text-xs text-muted">{{ $t(`inventory.source.${s.kind}`) }}<template v-if="s.state === 'paused'">, {{ $t("inventory.settings.sources.paused") }}</template></span>
           </td>
-          <template v-if="s.kind === 'finding' || s.kind === 'engagement'"><td :colspan="8" class="py-2.5 text-muted">{{ $t("inventory.settings.sources.inEnrichment") }}</td></template>
-          <template v-else-if="s.kind === 'manual'"><td :colspan="8" class="py-2.5 text-muted">{{ $t("inventory.settings.sources.byHand") }}</td></template>
+          <template v-if="s.kind === 'finding' || s.kind === 'engagement'"><td :colspan="withPlugins ? 9 : 8" class="py-2.5 text-muted">{{ $t("inventory.settings.sources.inEnrichment") }}</td></template>
+          <template v-else-if="s.kind === 'manual'"><td :colspan="withPlugins ? 9 : 8" class="py-2.5 text-muted">{{ $t("inventory.settings.sources.byHand") }}</td></template>
           <template v-else>
             <td class="py-2.5 pr-3 text-ink-2 [overflow-wrap:anywhere]">{{ whose(s) }}</td>
             <td v-for="c in COLUMNS" :key="c" class="py-2.5 pr-2 text-center">
@@ -72,15 +77,16 @@ const nameOfField = (key: string) => { const f = data.value!.fields.find((x) => 
             </td>
             <td class="py-2.5 pr-2 text-ink-2 [overflow-wrap:anywhere]">{{ s.rules.leads.map(nameOfField).join(", ") || $t("inventory.settings.sources.none") }}<span v-if="mapped(s)" class="block text-xs text-muted">{{ $t("inventory.settings.sources.mapped", { count: mapped(s) }) }}</span></td>
             <td class="py-2.5 text-ink-2 tabular-nums">{{ s.rules.staleDays ? $t("inventory.settings.day", { count: s.rules.staleDays }) : $t("inventory.settings.never") }}</td>
+            <td v-if="withPlugins" class="py-1.5 text-right"><LinkButton v-if="pluginAt(s)" :to="pluginAt(s)" size="sm" icon="settings" class="@max-[62rem]/fields:w-8 @max-[62rem]/fields:px-0" :title="$t('inventory.settings.sources.pluginOf', { name: nameOf(s) })" :aria-label="$t('inventory.settings.sources.pluginOf', { name: nameOf(s) })" @click.stop><span class="@max-[62rem]/fields:hidden">{{ $t("app.menu.settings") }}</span></LinkButton></td>
           </template>
         </tr>
-        <tr v-for="k in missing" :key="k"><td class="py-2.5 pr-3 font-medium text-ink">{{ $t(`inventory.settings.sources.kind.${k}`) }}</td><td :colspan="8" class="py-2.5"><NuxtLink :to="{ query: { tab: 'enrichment' } }" class="sk-link">{{ $t("inventory.settings.sources.inEnrichment") }}</NuxtLink></td></tr>
+        <tr v-for="k in missing" :key="k"><td class="py-2.5 pr-3 font-medium text-ink">{{ $t(`inventory.settings.sources.kind.${k}`) }}</td><td :colspan="withPlugins ? 9 : 8" class="py-2.5"><NuxtLink :to="{ query: { tab: 'enrichment' } }" class="sk-link">{{ $t("inventory.settings.sources.inEnrichment") }}</NuxtLink></td></tr>
       </tbody>
     </table>
     <!-- Not wide enough: source by source. -->
     <ul class="divide-y divide-line @min-[50rem]/fields:hidden">
-      <li v-for="s in items" :key="s.id">
-        <component :is="to(s) ? NuxtLink : 'div'" v-bind="to(s) ? { to: to(s), ariaCurrentValue: 'false' } : {}" :class="['flex items-center gap-3 py-3', to(s) && 'hover:bg-hover']">
+      <li v-for="s in items" :key="s.id" class="flex items-center gap-2">
+        <component :is="to(s) ? NuxtLink : 'div'" v-bind="to(s) ? { to: to(s), ariaCurrentValue: 'false' } : {}" :class="['flex min-w-0 flex-1 items-center gap-3 py-3', to(s) && 'hover:bg-hover']">
           <span class="min-w-0 flex-1">
             <span class="block text-sm font-medium text-ink [overflow-wrap:anywhere]">{{ nameOf(s) }}</span>
             <span v-if="!isOwn(s.kind)" class="block text-xs text-muted">{{ $t(`inventory.source.${s.kind}`) }}<template v-if="to(s)">, {{ whose(s) }}</template><template v-if="s.state === 'paused'">, {{ $t("inventory.settings.sources.paused") }}</template></span>
@@ -88,6 +94,7 @@ const nameOfField = (key: string) => { const f = data.value!.fields.find((x) => 
           </span>
           <Icon v-if="to(s)" name="chevron-right" :size="15" class="shrink-0 text-faint" />
         </component>
+        <LinkButton v-if="pluginAt(s)" :to="pluginAt(s)" size="sm" square icon="settings" :aria-label="$t('inventory.settings.sources.pluginOf', { name: nameOf(s) })" />
       </li>
     </ul>
     <p class="text-sm text-muted">{{ $t("inventory.settings.sources.runs") }} <NuxtLink to="/inventory/sources" class="sk-link">{{ $t("inventory.settings.sources.toRuns") }}</NuxtLink></p>

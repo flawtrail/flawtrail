@@ -52,12 +52,12 @@ const cell = (a: AssetRow, key: string): string => {
   if (key === "system") return a.system?.name ?? "";
   return ({ environment: a.environment, provider: a.provider, region: a.region, country: countryName(a.country, appLocale()), os: a.os } as Record<string, string>)[key] ?? "";
 };
-/** How much room each needs, in rem. They share what there is in these proportions, and with many of them the table scrolls sideways. */
-const ROOMS: Record<string, number> = { hostname: 8.5, leadsTo: 13.5, owner: 8.5, tags: 7.5, ports: 6.5, asn: 6, country: 6, system: 9, environment: 8, provider: 9, region: 7 };
+/** How much room each needs, in rem, its heading with the arrow of the order included. They share what there is in these proportions, and with many of them the table scrolls sideways. */
+const ROOMS: Record<string, number> = { hostname: 8.5, leadsTo: 13.5, owner: 8.5, tags: 7.5, ports: 8.75, os: 11.25, asn: 6, country: 7, system: 9, environment: 9, provider: 9, region: 7 };
 /** Out on the internet a hostname is the whole name, and few have tags. */
 const outside = computed(() => props.tab === "hosts" && props.items.length > 0 && props.items.every((a) => { const ip = parseIp(a.key); return !!ip && !isPrivate(ip.key); }));
 /** Always as wide as what is in them. */
-const SET: Record<string, number> = { exposure: 9.5, screenshot: 6.5, lastSeen: 7.25, firstSeen: 7.25 };
+const SET: Record<string, number> = { exposure: 9.5, screenshot: 7.5, lastSeen: 7.25, firstSeen: 7.25 };
 const roomFor = (c: string) => (outside.value && c === "hostname" ? 12 : outside.value && c === "tags" ? 5 : (SET[c] ?? ROOMS[c] ?? 8));
 /** With pictures in it the rows are higher. */
 const pictures = computed(() => props.columns.some((c) => c.value === "screenshot"));

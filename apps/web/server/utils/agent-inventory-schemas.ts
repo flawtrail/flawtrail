@@ -28,7 +28,7 @@ export const agentAssetsQuery = z.object({
   state: z.enum([...ASSET_STATES, "any"]).default("active").describe("retired: a source says that it is gone. archived: a person put it away."),
   changed: z.coerce.number().int().min(1).max(3650).optional().describe("Changed in the last so many days."),
   stale: z.coerce.number().int().min(1).max(3650).optional().describe("Not seen for so many days."),
-  sort: z.enum(["seen", "first", "address", "hostname", "exposure", "owner", "environment", "provider"]).default("seen").describe("seen: the one seen last comes first."),
+  sort: z.enum(["seen", "first", "address", "hostname", "exposure", "owner", "environment", "system", "provider", "region", "asn", "country", "os", "ports", "screenshot"]).default("seen").describe("seen: the one seen last comes first. ports: the one with the most open ports. screenshot: the one with the newest screenshot, and those without one last."),
   page: z.coerce.number().int().min(1).max(100_000).default(1).describe("Which page, from 1."),
   limit: z.coerce.number().int().min(1).max(200).default(50).describe("How many on a page, at most 200."),
 });

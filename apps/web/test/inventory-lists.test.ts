@@ -36,6 +36,8 @@ vi.stubGlobal("readValid", async (e: Asking, schema: { parse: (v: unknown) => un
 vi.stubGlobal("queryValid", (e: Asking, schema: { parse: (v: unknown) => unknown }) => schema.parse(e.query ?? {}));
 vi.stubGlobal("param", (e: Asking) => e.id);
 vi.stubGlobal("recordActivity", async (_: unknown, a: unknown) => told(a));
+let language = "en";
+vi.stubGlobal("languageOf", async () => language);
 /** Asks an endpoint, with whatever it answers. */
 const ask = async (path: string, e: Asking): Promise<any> => ((await import(/* @vite-ignore */ join(SERVER, "api", `${path}.ts`))).default as (e: H3Event) => Promise<unknown>)(e as unknown as H3Event);
 const refused = (statusCode: number, part = "") => ({ statusCode, message: expect.stringContaining(part) });
@@ -171,6 +173,51 @@ describe.skipIf(!hasDb)("the lists of the inventory", () => {
     expect(view).toMatchObject({ count: 1, query: { owner: "name:Nordmann%2C Ola" } });
     expect(await ask("inventory/state.post", { as: "ada", body: { target: { customer: aster, filters: { kind: "hosts", tag: inFilter(["one, two"]) } }, state: "archived" } })).toMatchObject({ changes: 1 });
     expect(await keys({})).toEqual(["10.42.16.25", "10.42.16.26"]);
+  });
+
+  // ── The order ──
+
+  it("can be put in order by every column that has one, with those that have nothing in it last", async () => {
+    const [first, second, third, bare] = ["203.0.113.1", "203.0.113.2", "203.0.113.3", "203.0.113.4"] as const;
+    await give([
+      ip(first, { os: "Ubuntu", hosting: { provider: "aws", region: "eu-west-1", asn: 64500, country: "NO" }, services: [{ port: 443 }] }),
+      ip(second, { os: "debian", hosting: { provider: "aws", region: "eu-north-1", asn: 64510, country: "DE" }, services: [{ port: 22 }, { port: 80 }, { port: 443 }] }),
+      ip(third, { os: "Windows", hosting: { provider: "aws", region: "us-east-1", asn: 64496, country: "ES" }, services: [{ port: 22 }, { port: 3389 }] }),
+      ip(bare),
+    ]);
+    const systems = await Promise.all((["Webshop", "Accounts"] as const).map((name) => db.System.create({ key: name.toUpperCase(), name, customerId: aster, ...(name === "Webshop" && { owners: (o: { create: (x: object[]) => unknown }) => o.create([{ userId: "sam" }]) }) })));
+    await db.InventoryAsset.where({ key: first }).updateAndCount({ systemId: systems[0]!.id });
+    await db.InventoryAsset.where({ key: second }).updateAndCount({ systemId: systems[1]!.id });
+    const picture = async (key: string, day: number, visibility = "internal") => {
+      const file = await db.Asset.create({ kind: "inventory", mime: "image/png", size: 1, sha256: "0".repeat(64), path: `inventory/${key}-${day}.png` });
+      await db.InventoryImage.create({ assetId: (await asset(key)).id, fileId: file.id, capturedAt: new Date(Date.UTC(2026, 10, day)), visibility });
+    };
+    await picture(first, 1);
+    await picture(first, 9);
+    await picture(third, 5, "shared");
+
+    const order = async (sort: string, more: object = {}, as = "ada") => (await list({ sort, ...more }, as)).items.map((a) => a.key);
+    // Those with the newest screenshot first, and turned round the oldest.
+    expect(await order("screenshot")).toEqual([first, third, second, bare]);
+    expect(await order("screenshot", { dir: "asc" })).toEqual([third, first, second, bare]);
+    expect(await order("ports")).toEqual([second, third, first, bare]);
+    expect(await order("os")).toEqual([second, first, third, bare]);
+    expect(await order("asn")).toEqual([third, first, second, bare]);
+    expect(await order("region")).toEqual([second, first, third, bare]);
+    expect(await order("system")).toEqual([second, first, third, bare]);
+    // Germany, Norway, Spain. In Norwegian: Norge, Spania, Tyskland.
+    expect(await order("country")).toEqual([second, first, third, bare]);
+    language = "nb";
+    expect(await order("country")).toEqual([first, third, second, bare]);
+    language = "en";
+    // Page by page they are the same ones.
+    expect([...(await order("ports", { per: 10, page: 1 })), ...(await order("ports", { per: 10, page: 2 }))]).toEqual([second, third, first, bare]);
+
+    // Somebody outside the team knows of the shared one only, and the order doesn't say that there is another.
+    await db.User.create({ id: "contact", email: "contact@aster.example", name: "contact", roleId: "admin", customerId: aster });
+    expect(await order("screenshot", {}, "contact")).toEqual([third, first, second, bare]);
+    // Sam owns one of the systems, and sees the assets of it.
+    expect(await order("system", {}, "sam")).toEqual([first]);
   });
 
   // ── The history ──

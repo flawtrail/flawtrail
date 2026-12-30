@@ -12,6 +12,7 @@ export default defineEventHandler(async (event) => {
   const visible = <T extends { audience: "team" | "everyone" }>(items: T[]) => items.filter((i) => team || i.audience === "everyone");
   const mayPress = { view: true, edit: can(user, "findings.write"), remediate: can(user, "findings.write") || can(user, "remediation.manage") };
   const changesAssets = inventoryMay(user).edit;
+  const buttons = (m: PluginManifest) => m.actions.filter((a) => mayPress[a.who] || (changesAssets && a.places.includes("asset")));
   const manages = can(user, "plugins.manage");
   const imports = can(user, "imports.run");
   /** Where they add a format of their own, for a plugin that takes those. */
@@ -25,10 +26,10 @@ export default defineEventHandler(async (event) => {
       repository,
       name: m.name,
       icon: m.icon,
-      // Only panels and widgets show it, and this goes along with every page.
-      iconImage: visible(m.panels).length || visible(m.widgets).length ? iconSource(iconSvg) : "",
+      // Only panels, widgets and menus show it, and this goes along with every page.
+      iconImage: visible(m.panels).length || visible(m.widgets).length || buttons(m).some((a) => a.places.some((p) => p !== "palette")) ? iconSource(iconSvg) : "",
       drafts: m.permissions.includes("read:drafts"),
-      actions: m.actions.filter((a) => mayPress[a.who] || (changesAssets && a.places.includes("asset"))),
+      actions: buttons(m),
       panels: visible(m.panels),
       widgets: visible(m.widgets).map(({ standard: _, ...w }) => w),
       views: visible(m.views).filter((v) => v.place !== "settings"),

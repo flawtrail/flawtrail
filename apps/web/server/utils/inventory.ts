@@ -61,7 +61,7 @@ export const byPerson = async (user: SessionUser): Promise<By> => ({ byId: user.
 /** The tabs of the list, and what is in them. */
 export const LIST_KINDS = { hosts: ["ip", "host", "device"], networks: ["network"], domains: ["domain"], applications: ["application"] } as const satisfies Record<string, AssetType[]>;
 export type ListKind = keyof typeof LIST_KINDS;
-export const SORTS = ["seen", "first", "address", "hostname", "exposure", "owner", "environment", "provider"] as const;
+export const SORTS = ["seen", "first", "address", "hostname", "exposure", "owner", "environment", "system", "provider", "region", "asn", "country", "os", "ports", "screenshot"] as const;
 
 /** Several values with commas between them. A comma in one of them is written %2C: inFilter() in the app's utils/inventory.ts. */
 const list = (max: number) =>

@@ -18,6 +18,7 @@ need something from you, and says so here.
     expire, and suggestions to review.
   - **Findings are linked to the assets they are about**, and **Enrich from inventory** in an engagement's scope brings what is known about its
     targets. The engagement keeps what it took until somebody accepts something newer.
+  - **Sort the list by any of its columns**, also by open ports, operating system or country, or with those that have a screenshot first.
   - **Take it with you** as CSV, JSON or a list of targets for Nmap and other tools: one asset, those you ticked, or everything a
     filter finds.
   - **Ask which assets a new vulnerability affects.** Paste the advisory or write the software and its versions, and you see which
@@ -29,6 +30,7 @@ need something from you, and says so here.
   full the disk is, and which settings give some of it back. Backups are counted from the next one on.
 - The audit log says who downloaded a piece of evidence, a screenshot of an asset or a file that a plugin made.
 - The filters above lists can be searched when they have many choices.
+- A plugin's button in a menu has the plugin's own icon.
 
 **After the update:** administrators, security leads and pentesters see the inventory, and so does a role of your own that opens every
 engagement and writes findings. Consultants, system owners and people at customers don't until you

@@ -5,7 +5,7 @@ import { ANY_INVENTORY, type SourceRules } from "@flawtrail/core/inventory";
 // On the page of a plugin that looks things up: whose assets it may, and how often it does so by itself. The other rules
 // of the source are in the settings of the inventory.
 const props = defineProps<{ plugin: { id: string; name: string } }>();
-const { data, refresh, error } = await useFetch("/api/inventory/settings/sources", { key: "inventory-sources" });
+const { data, refresh, error } = await useFetch("/api/inventory/settings/sources", { key: "inventory-settings-sources" });
 const source = computed(() => data.value?.items.find((s) => s.plugin === props.plugin.id));
 const customers = ref<string[]>([]);
 const minutes = ref(0);

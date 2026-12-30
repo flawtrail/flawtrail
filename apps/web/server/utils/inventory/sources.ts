@@ -53,6 +53,8 @@ export interface SourceOnPage {
   kind: SourceKind;
   name: string;
   state: "active" | "paused" | "disconnected";
+  /** The plugin behind it, while it is installed. */
+  plugin: string | null;
   /** It may send to the inventory that the page is about. */
   here: boolean;
   /** Whose inventories it reaches, of those that this person can open. `all`: every one, also of customers that come later. `more`: how many besides. */
@@ -88,7 +90,7 @@ export async function sourcesOnPage(user: SessionUser, customerId: string | null
     review ? db.rows(sql`SELECT "sourceId" AS id, count(*)::int AS n FROM ${only("InventoryProposal", await reviewable(user, customerId))} GROUP BY 1`, { id: "text", n: "int" }) : null,
     db.FieldDefinition.where({ entity: "asset" }).select("key", "label").all(),
     db.PluginSchedule.where((s) => s.pluginId.in(pluginIds)).select("pluginId", "nextRunAt").all(),
-    db.Plugin.where((p) => p.id.in(pluginIds)).where({ enabled: true }).select("id").all(),
+    db.Plugin.where((p) => p.id.in(pluginIds)).select("id", "enabled").all(),
   ]);
   const label = (key: string) => ({ key, label: labels.find((l) => l.key === key)?.label ?? "" });
   const latest = (list: (Date | null)[]) => list.reduce((a, b) => (b && (!a || b > a) ? b : a), null);
@@ -102,9 +104,10 @@ export async function sourcesOnPage(user: SessionUser, customerId: string | null
       const everywhere = reaches(customers, "");
       const names = everywhere ? [] : these.filter((c) => customers.includes(c.id));
       const next = turns.filter((t) => pluginSource(t.pluginId) === s.key).map((t) => t.nextRunAt);
-      const works = s.state === "active" && next.length > 0 && plugins.some((p) => pluginSource(p.id) === s.key);
+      const plugin = plugins.find((p) => pluginSource(p.id) === s.key);
+      const works = s.state === "active" && next.length > 0 && !!plugin?.enabled;
       return {
-        id: s.id, kind: s.kind as SourceKind, name: s.name, state: s.state as SourceOnPage["state"],
+        id: s.id, kind: s.kind as SourceKind, name: s.name, state: s.state as SourceOnPage["state"], plugin: plugin?.id ?? null,
         here: s.state !== "disconnected" && reaches(customers, customerId),
         reach: { all: everywhere, names, more: manage && !everywhere ? customers.length - names.length : 0 },
         may: { creates, sees, exposure, tags, others, fields: Object.entries(fields).map(([key, mode]) => ({ ...label(key), mode })), leads: leads.map(label) },

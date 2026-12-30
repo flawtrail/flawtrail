@@ -4,6 +4,7 @@ import { show } from "../show";
 
 const meta: Meta = { title: "UI/Overlays" };
 export default meta;
+const LOGO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#0b6aa8"/><path d="M18 33l9 9 19-20" fill="none" stroke="#fff" stroke-width="6"/></svg>')}`;
 
 export const Menu = show(
   `<div class="flex items-center gap-3"><Menu :items="items"><Button icon="ellipsis" square aria-label="More" /></Menu><Menu :items="sort"><Button icon-right="chevron-down">Sorted by severity</Button></Menu></div>`,
@@ -13,6 +14,8 @@ export const Menu = show(
       { label: "Rename", icon: "pencil-line", shortcut: "F2" },
       { label: "Duplicate", icon: "copy", shortcut: "Mod+D" },
       { label: "Translate", icon: "languages", children: [{ label: "To Norwegian" }, { label: "To English" }] },
+      // A logo in place of the icon, for something that a plugin does.
+      { label: "Create an issue", image: LOGO },
       { label: "Merge", icon: "git-merge", description: "Needs another finding on the same system", disabled: true },
       { separator: true },
       { label: "Archive", icon: "archive" },

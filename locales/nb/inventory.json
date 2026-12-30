@@ -976,7 +976,8 @@
         "rejected": "Utelatt",
         "other": "Tatt inn, bortsett fra:"
       }
-    }
+    },
+    "plugin": "Innstillinger for pluginen"
   },
   "import": {
     "title": "Importer filer",
@@ -1764,7 +1765,8 @@
           "retire": "At den er borte"
         },
         "mapped": "Funnet av koblingen:"
-      }
+      },
+      "pluginOf": "Innstillinger for {{name}}"
     }
   },
   "search": {

@@ -1,10 +1,11 @@
-import { ENVIRONMENT_FIELD, parseNetwork, providerName, readRules, typePolicy, type AssetType, type Exposure, type SourceKind } from "@flawtrail/core/inventory";
+import { ENVIRONMENT_FIELD, countryNames, parseNetwork, providerName, readRules, typePolicy, type AssetType, type Exposure, type SourceKind } from "@flawtrail/core/inventory";
 import { asIs, only, sql, type Sql } from "@flawtrail/db";
 import { inventoryPolicy } from "@flawtrail/db/inventory";
 import type { z } from "zod";
 import type { SessionUser } from "../auth";
 import type { Filters, ListRules, SORTS, listSchema } from "../inventory";
 import { calledIn } from "./facets";
+import { imagesFor } from "./images";
 import { roomIn } from "./tree";
 import { assetsFor } from "./where";
 
@@ -50,7 +51,8 @@ export interface AssetRow {
   fields: Record<string, unknown>;
 }
 
-const ORDER: Record<Exclude<(typeof SORTS)[number], "owner">, { by: string; dir: "asc" | "desc" }> = {
+type Sort = (typeof SORTS)[number];
+const ORDER: Record<Exclude<Sort, "owner" | "screenshot" | "ports" | "system" | "country">, { by: string; dir: "asc" | "desc" }> = {
   seen: { by: `"lastSeenAt"`, dir: "desc" },
   first: { by: `"firstSeenAt"`, dir: "desc" },
   address: { by: `COALESCE("ipKey", 'x' || key)`, dir: "asc" },
@@ -58,16 +60,35 @@ const ORDER: Record<Exclude<(typeof SORTS)[number], "owner">, { by: string; dir:
   exposure: { by: `array_position(ARRAY['exposed','restricted','internal','unknown'], exposure)`, dir: "asc" },
   environment: { by: `NULLIF(environment, '')`, dir: "asc" },
   provider: { by: `NULLIF(provider || ' ' || region, ' ')`, dir: "asc" },
+  region: { by: `NULLIF(region, '')`, dir: "asc" },
+  asn: { by: "asn", dir: "asc" },
+  os: { by: `NULLIF(lower(os), '')`, dir: "asc" },
 };
 
 /** By what somebody sees: the order would tell the rest. */
-function orderOf(sort: (typeof SORTS)[number], seen: ListRules): { by: string; dir: "asc" | "desc"; join: Sql } {
+function orderOf(user: SessionUser, sort: Sort, seen: ListRules, language: string): { by: string; dir: "asc" | "desc"; join: Sql } {
   const none = asIs("");
   if (sort === "environment" && !seen.fields.has(ENVIRONMENT_FIELD)) return { ...ORDER.seen, join: none };
+  // What is counted or looked up is so for all of them together: asked for one asset at a time, a large inventory takes seconds.
+  if (sort === "screenshot") {
+    // Those with the newest first.
+    const rows = sql`SELECT "assetId", max(COALESCE("capturedAt", "createdAt")) AS at FROM ${only("InventoryImage", imagesFor(user))} GROUP BY 1`;
+    return { by: "picture.at", dir: "desc", join: sql`LEFT JOIN (${rows}) picture ON picture."assetId" = "InventoryAsset".id` };
+  }
+  if (sort === "ports") return { by: "open.n", dir: "desc", join: sql`LEFT JOIN (SELECT "assetId", count(*) AS n FROM "InventoryService" WHERE state = 'open' GROUP BY 1) open ON open."assetId" = "InventoryAsset".id` };
+  if (sort === "system") {
+    const rows = sql`SELECT id AS of, lower(name) AS called FROM ${only("System", systemScope(user.inventory?.through ?? user))}`;
+    return { by: "belongs.called", dir: "asc", join: sql`LEFT JOIN (${rows}) belongs ON belongs.of = "InventoryAsset"."systemId"` };
+  }
+  if (sort === "country") {
+    // By what it is called in the language of whoever reads it.
+    const { codes, names } = countryNames(language);
+    return { by: `COALESCE(land.called, NULLIF(lower(country), ''))`, dir: "asc", join: sql`LEFT JOIN unnest(${codes}::text[], ${names}::text[]) land(code, called) ON land.code = upper(country)` };
+  }
   if (sort !== "owner") return { ...ORDER[sort], join: none };
   const owners = ownersSeen(seen);
   if (!owners.length) return { ...ORDER.seen, join: none };
-  // The first one of each asset, all of them together: asked for one asset at a time, a large inventory takes seconds.
+  // The first one of each asset.
   return {
     by: "lower(owner.name)",
     dir: "asc",
@@ -76,10 +97,10 @@ function orderOf(sort: (typeof SORTS)[number], seen: ListRules): { by: string; d
   };
 }
 
-export async function listAssets(user: SessionUser, customerId: string | null, q: z.output<typeof listSchema>, given?: ListRules) {
-  const seen = given ?? (await listRules(user, customerId));
+export async function listAssets(user: SessionUser, customerId: string | null, q: z.output<typeof listSchema>, o: { seen?: ListRules; /** For what is in the order of the alphabet. */ language?: string } = {}) {
+  const seen = o.seen ?? (await listRules(user, customerId));
   const where = await assetsFor(user, customerId, q, seen);
-  const order = orderOf(q.sort, seen);
+  const order = orderOf(user, q.sort, seen, o.language ?? "en");
   const dir = asIs(`${q.dir ?? order.dir} NULLS LAST`);
   const [ids, total, called] = await Promise.all([
     // The key makes the order the same every time, so nothing is on two pages.

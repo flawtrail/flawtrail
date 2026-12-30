@@ -17,6 +17,9 @@ const reach = computed(() => {
 /** Findings and engagements have their rules somewhere else. */
 const isGiver = computed(() => s.value.kind === "finding" || s.value.kind === "engagement");
 const rulesAt = computed(() => (isGiver.value ? "/settings/inventory?tab=enrichment" : `/settings/inventory?tab=sources&source=${s.value.id}`));
+/** Its key, how many lookups and so on. */
+const { can } = useMe();
+const pluginAt = computed(() => (s.value.plugin && can("plugins.manage") ? `/settings/plugins/${s.value.plugin}` : ""));
 const nameOf = (f: { key: string; label: string }) => f.label || sourceFieldName(f.key);
 const may = computed(() => {
   const m = s.value.may;
@@ -35,6 +38,7 @@ const next = computed(() => {
 });
 const menu = computed<MenuEntry[]>(() => [
   { label: $t("inventory.sources.rules"), icon: "sliders-horizontal", onSelect: () => void navigateTo(rulesAt.value) },
+  ...(pluginAt.value ? [{ label: $t("inventory.sources.plugin"), icon: "settings", onSelect: () => void navigateTo(pluginAt.value) }] : []),
   ...(isGiver.value ? [] : [
     s.value.state === "active" ? { label: $t("inventory.sources.pause"), icon: "circle-pause", onSelect: () => emit("state", "paused") } : { label: $t(s.value.state === "paused" ? "inventory.sources.resume" : "inventory.sources.connect"), icon: "play", onSelect: () => emit("state", "active") },
     ...(s.value.state === "disconnected" ? [] : [{ label: $t("inventory.sources.disconnect"), icon: "circle-slash", danger: true, onSelect: () => emit("state", "disconnected") }]),
@@ -72,7 +76,10 @@ const menu = computed<MenuEntry[]>(() => [
 
     <div v-if="s.state !== 'disconnected' && !isGiver" class="border-t border-line px-4 py-3 sm:px-5">
       <dl class="grid gap-y-1 text-sm [--fact-label:9rem]"><InventoryFact v-for="x in may" :key="x.label" :label="x.label">{{ x.list.join(", ") }}</InventoryFact></dl>
-      <NuxtLink v-if="manage" :to="rulesAt" class="sk-link mt-2 inline-block text-sm">{{ $t("inventory.sources.rules") }}</NuxtLink>
+      <p v-if="manage || pluginAt" class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <NuxtLink v-if="manage" :to="rulesAt" class="sk-link min-h-6">{{ $t("inventory.sources.rules") }}</NuxtLink>
+        <NuxtLink v-if="pluginAt" :to="pluginAt" class="sk-link min-h-6">{{ $t("inventory.sources.plugin") }}</NuxtLink>
+      </p>
     </div>
 
     <div class="border-t border-line px-4 py-3 sm:px-5">

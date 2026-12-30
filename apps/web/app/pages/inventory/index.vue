@@ -52,7 +52,7 @@ function change(over: ListQuery) {
 const PER = ["25", "50", "100", "200"];
 const per = useCookie<string>("sk-inventory-per", { default: () => "50", sameSite: "lax", maxAge: 400 * 24 * 3600 });
 const filters = computed(() => ({ customer: customer.value ?? "own", kind: listed.value ? KIND_OF[listed.value] : undefined, ...at.value, ...Object.fromEntries(FILTERS.flatMap((k) => (q.value[k] ? [[k, q.value[k]]] : []))) }));
-const DOWN = new Set(["seen", "first"]);
+const DOWN = new Set(["seen", "first", "ports", "screenshot"]);
 const sort = computed(() => q.value.sort ?? "seen");
 const dir = computed(() => (q.value.dir as "asc" | "desc" | undefined) ?? (DOWN.has(sort.value) ? "desc" : "asc"));
 const ask = computed(() => ({ ...filters.value, sort: sort.value, dir: dir.value, page: q.value.page ?? "1", per: PER.includes(per.value) ? per.value : "50" }));
@@ -74,13 +74,13 @@ const all = computed(() => {
     ...(listed.value === "hosts" ? [{ value: "hostname", label: $t("inventory.facts.hostname"), sort: "hostname" }] : []),
     { value: "exposure", label: $t("inventory.list.exposure"), sort: "exposure" },
     { value: "environment", label: $t("inventory.facts.environment"), sort: "environment" },
-    { value: "system", label: $t("inventory.facts.system") },
+    { value: "system", label: $t("inventory.facts.system"), sort: "system" },
     { value: "provider", label: $t("inventory.facts.provider"), sort: "provider" },
-    { value: "region", label: $t("inventory.facts.region") },
-    { value: "asn", label: $t("inventory.facts.asn") },
-    { value: "country", label: $t("inventory.facts.country") },
-    ...(listed.value === "hosts" ? [{ value: "os", label: $t("inventory.facts.os") }, { value: "ports", label: $t("inventory.list.ports") }] : []),
-    { value: "screenshot", label: $t("inventory.list.screenshot") },
+    { value: "region", label: $t("inventory.facts.region"), sort: "region" },
+    { value: "asn", label: $t("inventory.facts.asn"), sort: "asn" },
+    { value: "country", label: $t("inventory.facts.country"), sort: "country" },
+    ...(listed.value === "hosts" ? [{ value: "os", label: $t("inventory.facts.os"), sort: "os" }, { value: "ports", label: $t("inventory.list.ports"), sort: "ports" }] : []),
+    { value: "screenshot", label: $t("inventory.list.screenshot"), sort: "screenshot" },
     ...(about.value?.fields ?? []).map((f) => ({ value: `field:${f.key}`, label: f.label })),
     { value: "owner", label: $t("inventory.facts.owner"), sort: "owner" },
     { value: "tags", label: $t("inventory.facts.tags") },

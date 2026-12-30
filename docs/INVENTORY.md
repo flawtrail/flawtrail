@@ -44,8 +44,10 @@ fields and dates. Every choice says how many assets there are, and *is not* find
 them, such as *Servers in France and Canada*. A view stands in the list on the left. Point at it and press **…** to rename, share or
 delete it, or use the buttons beside its title when it is open. Deleting a view deletes no assets.
 
-The button with the columns, at the end of the filters, says what the list shows. **Screenshot** shows a small picture of each
-asset that has one. On an asset's page, the network (ASN), provider, country, operating system and the like are links to every other asset with the same.
+The button with the columns, at the end of the filters, says what the list shows. Press a heading to sort by it, and once more to
+turn the order round. **Screenshot** shows a small picture of each asset that has one.
+
+On an asset's page, the network (ASN), provider, country, operating system and the like are links to every other asset with the same.
 
 You can write filters in the search as well. It suggests them while you do:
 

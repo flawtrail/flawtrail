@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countriesCalled, countryName } from "../src/inventory/countries.ts";
+import { countriesCalled, countryName, countryNames } from "../src/inventory/countries.ts";
 import { isCounted } from "../src/inventory/domains.ts";
 
 describe("a name that a hosting company gives by counting", () => {
@@ -22,6 +22,12 @@ describe("a country", () => {
     // What isn't a code stays as it is.
     expect(countryName("Atlantis", "en")).toBe("Atlantis");
     expect(countryName("ZZZ", "en")).toBe("ZZZ");
+  });
+  it("has its place in the alphabet of that language", () => {
+    const at = (locale: string, code: string) => { const { codes, names } = countryNames(locale); return names[codes.indexOf(code)]; };
+    expect([at("en", "DE"), at("nb", "DE"), at("en", "NO")]).toEqual(["germany", "tyskland", "norway"]);
+    // Two letters that no country has aren't among them.
+    expect(countryNames("en").codes).not.toContain("QQ");
   });
   it("is found by its name, in any of the languages, and by the beginning of it", () => {
     expect(countriesCalled("norway", ["en", "nb"])).toEqual(["NO"]);

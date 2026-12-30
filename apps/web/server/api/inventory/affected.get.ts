@@ -17,7 +17,7 @@ export default defineEventHandler(async (event) => {
   const q = { ...said, kind: "hosts" as const };
   const owned = !!ownersSeen(seen).length;
   const [{ items, total }, exposure, owners, nobodys] = await Promise.all([
-    listAssets(user, customerId, { ...q, customer, sort: "exposure", page: 1, per: SHOWN }, seen),
+    listAssets(user, customerId, { ...q, customer, sort: "exposure", page: 1, per: SHOWN }, { seen }),
     facetOf(user, customerId, "exposure", q, { seen }),
     facetOf(user, customerId, "owner", q, { most: 5, seen }),
     owned ? countAssets(user, customerId, { ...q, owner: ["none"] }, seen) : 0,

@@ -1,9 +1,10 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
-import { closeDb, db } from "@flawtrail/db";
+import { closeDb, db, json } from "@flawtrail/db";
 import { byHand, sourceFor, takeIn } from "@flawtrail/db/inventory";
 import { expectUsable } from "./accessible";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { apiAs } from "./helpers";
+import { installFile, pluginFile, remove } from "./plugin-helpers";
 
 // The settings of the asset inventory: a field of one's own from the sheet to an asset's form, what is different for one
 // customer, who sees it, and what a source may do. Each test has a customer, a field, a role or a source of its own, and
@@ -266,6 +267,43 @@ test("a source gets rules and a mapping, tried on a record before they are saved
     if (!isMobile) await expect(page.getByRole("row", { name: new RegExp(`Register ${m}`) })).toContainText("Review");
   } finally {
     await db.InventorySource.where({ id: source.id }).deleteFirst();
+    await c.away();
+  }
+});
+
+test("a plugin that looks addresses up has its settings beside it, and its own icon in the menu", async ({ page, playwright, baseURL }) => {
+  const admin = await apiAs(playwright, baseURL!, "admin");
+  const m = mark();
+  const id = `e2e-look-${m}`, name = `Lookup ${m}`;
+  const c = await customer(admin);
+  // No test asks anybody about an address: this one answers with nothing.
+  const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#1e3c41"/></svg>`;
+  const file = pluginFile({ id, name, permissions: ["read:inventory", "write:inventory"], actions: [{ id: "lookUp", label: `Look up in ${name}`, icon: "radar", places: ["asset"], assets: ["ip"], who: "edit" }] }, "{ actions: { lookUp: async () => ({}) } }", {}, { icon });
+  const { files } = (await (await admin.get("/api/plugins")).json()).policy as { files: boolean };
+  await admin.patch("/api/plugins/policy", { data: { files: true } });
+  try {
+    await installFile(admin, file);
+    expect((await admin.patch(`/api/plugins/${id}`, { data: { enabled: true } })).ok()).toBe(true);
+    const source = (await db.InventorySource.first({ key: `plugin:${id}` }))!;
+    await db.InventorySource.where({ id: source.id }).updateFirst({ rules: json({ ...(source.rules as object), customers: [c.id] }) });
+    const { results } = await takeIn(db, { source: await byHand(db), customerId: c.id, assets: [{ type: "ip", value: "9.9.9.24" }], byId: null, held: true });
+
+    await page.goto(settings("sources"));
+    await page.getByRole("link", { name: `Settings of ${name}` }).filter({ visible: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/settings/plugins/${id}$`));
+    await page.goto(`/inventory/sources?customer=${c.id}`);
+    await page.getByRole("group", { name }).getByRole("link", { name: "Plugin settings" }).click();
+    await expect(page).toHaveURL(new RegExp(`/settings/plugins/${id}$`));
+
+    await page.goto(`/inventory/${results[0]!.assetId}`);
+    await page.getByRole("button", { name: "More actions" }).click();
+    const item = page.getByRole("menuitem", { name: `Look up in ${name}` });
+    await expect.poll(() => item.locator("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+    await expectUsable(page, "the menu with a plugin's icon");
+  } finally {
+    await remove(admin, id);
+    await admin.patch("/api/plugins/policy", { data: { files } });
+    await db.InventorySource.where({ key: `plugin:${id}` }).deleteFirst();
     await c.away();
   }
 });

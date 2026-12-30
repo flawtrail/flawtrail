@@ -6,9 +6,9 @@ import { writePackage, type PluginView } from "@flawtrail/plugin-kit/package";
 // Plugins made for a test, and the calls to install and use them.
 
 /** A plugin file with this backend, given as the object definePlugin takes, in plain JavaScript. */
-export function pluginFile(manifest: Partial<PluginManifestInput> & { id: string }, backend: string, views: Record<string, PluginView> = {}, about: { readme?: string; images?: Record<string, Buffer> } = {}): string {
+export function pluginFile(manifest: Partial<PluginManifestInput> & { id: string }, backend: string, views: Record<string, PluginView> = {}, about: { readme?: string; icon?: string; images?: Record<string, Buffer> } = {}): string {
   const full = { name: manifest.id, version: "1.0.0", api: 1, description: "For a test.", publisher: "Tests", license: "MIT", ...manifest };
-  return writePackage({ manifest: full, server: `var __plugin = { default: ${backend} };`, views, readme: about.readme, images: Object.fromEntries(Object.entries(about.images ?? {}).map(([path, b]) => [path, b.toString("base64")])) });
+  return writePackage({ manifest: full, server: `var __plugin = { default: ${backend} };`, views, readme: about.readme, iconSvg: about.icon, images: Object.fromEntries(Object.entries(about.images ?? {}).map(([path, b]) => [path, b.toString("base64")])) });
 }
 
 export async function installFile(admin: APIRequestContext, file: string): Promise<{ id: string; enabled: boolean; missing: string[] }> {

@@ -84,5 +84,5 @@ export const isInternal = (href: string) => /^\/(?![/\\])/.test(href);
 export function pluginMenu(plugins: PluginUi[], where: ActionPlace, place: PluginPlace, o: { can: (a: PluginAction) => boolean; released?: boolean; done?: () => unknown; /** Something has to be asked first. */ press?: (p: Press) => unknown }): MenuEntry[] {
   return plugins
     .filter((p) => o.released !== false || p.drafts)
-    .flatMap((plugin) => plugin.actions.filter((a) => a.places.includes(where) && o.can(a)).map((action) => ({ label: action.label, icon: action.icon, onSelect: () => void (o.press ?? pressPlugin)({ plugin, action, place, done: o.done }) })));
+    .flatMap((plugin) => plugin.actions.filter((a) => a.places.includes(where) && o.can(a)).map((action) => ({ label: action.label, icon: action.icon, image: plugin.iconImage || undefined, onSelect: () => void (o.press ?? pressPlugin)({ plugin, action, place, done: o.done }) })));
 }

@@ -6,11 +6,12 @@ import { SOURCE_FIELDS } from "../../../utils/inventory/settings";
 /** What each source may do, whose inventories it reaches, and which of its fields go where. */
 export default defineEventHandler(async (event) => {
   await requireInventory(event, "manage");
-  const [sources, customers, fields, turns] = await Promise.all([
+  const [sources, customers, fields, turns, plugins] = await Promise.all([
     db.InventorySource.orderBy([(s) => s.kind.asc(), (s) => s.name.asc()]).all(),
     db.Customer.orderBy((c) => c.name.asc()).select("id", "key", "name", "archived").all(),
     assetFields(db),
     db.PluginSchedule.select("pluginId").all(),
+    db.Plugin.select("id").all(),
   ]);
   const looking = new Map(turns.map((t) => [pluginSource(t.pluginId), t.pluginId]));
   return {
@@ -22,9 +23,10 @@ export default defineEventHandler(async (event) => {
       rules: withRules(s).may,
       mapping: mappingSchema.safeParse(s.mapping).data ?? { fields: [], people: [] },
       lastRunAt: s.lastRunAt?.toISOString() ?? null,
-      /** The plugin behind it, when that one looks by itself. */
+      /** The same, when that one looks by itself. */
       looks: looking.get(s.key) ?? null,
-      plugin: s.key.startsWith(pluginSource("")) ? s.key.slice(pluginSource("").length) : null,
+      /** The plugin behind it, while it is installed. */
+      plugin: plugins.find((p) => pluginSource(p.id) === s.key)?.id ?? null,
     })),
     customers,
     types: ASSET_TYPES,
