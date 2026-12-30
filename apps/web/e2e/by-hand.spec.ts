@@ -49,7 +49,12 @@ const free = (what: Locator) =>
 /** Goes on to another page, and waits until the one before is gone: it stays while the next one loads. */
 async function move(page: Page, to: string, go: () => Promise<unknown>) {
   if (new URL(page.url()).pathname === to) return;
-  await page.evaluate(() => document.querySelector("main .sk-app-page")?.setAttribute("data-before", ""));
+  await page.evaluate(() => {
+    // An editor that fills the window is no .sk-app-page. What is around the pages of an engagement comes first, and stays.
+    const before = document.querySelector("main .sk-app-page") ?? [...document.querySelectorAll("main .h-full")].at(-1);
+    if (!before) throw new Error(`Nothing to tell ${location.pathname} by`);
+    before.setAttribute("data-before", "");
+  });
   await go();
   await page.waitForURL((u) => u.pathname === to, { timeout: 15_000 });
   await expect(page.locator("[data-before]")).toHaveCount(0);
