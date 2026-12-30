@@ -20,8 +20,8 @@ ignoredOptionalDependencies:
 overrides:
   docx>@types/node: ^24.10.1  # asks for a newer one than the rest of the workspace
   glob@13: ^14.0.9          # js-beautify (tests only)
-  minimatch@10: ^11.0.21    # editorconfig, glob, readdir-glob
+  minimatch@10: ^11.0.25    # editorconfig, glob, readdir-glob
   mysql2@3: ^3.27.0         # prisma, db0. Flawtrail doesn't use MySQL
   postcss-selector-parser@7: ^7.1.8  # @remotion/bundler. Only for making the film
-  tar@7: ^8.1.12            # @mapbox/node-pre-gyp, part of Nuxt's build
+  tar@7: ^8.2.1             # @mapbox/node-pre-gyp, part of Nuxt's build
   zod@3: ^4.6.6             # @nuxt/content. Only for building the website
