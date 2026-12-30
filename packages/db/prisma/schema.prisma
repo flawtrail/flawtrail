@@ -2249,6 +2249,8 @@ model InventoryAsset {
   fields Jsonb @default(json`{}`)
   /// Where each of these comes from: { "<field>": { "source", "at", "manual" } }.
   winners Jsonb @default(json`{}`)
+  /// Ids of every source that ever reported it, whether what it said counts or not.
+  sources String[] @default([])
   firstSeenAt Moment?
   lastSeenAt Moment?
   /// active | retired (a source says that it is gone) | archived (nobody needs it in lists)

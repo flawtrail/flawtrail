@@ -465,6 +465,7 @@ class Chunk {
     const again = this.d.preview && this.made.has(`${found.space.key} ${w.type} ${w.key}`);
     if (draft.isNew) this.made.add(`${found.space.key} ${w.type} ${w.key}`);
     if (w.report.externalId) this.out.externals.set(w.report.externalId, { id: newId(), assetId: found.as ?? id, sourceId: this.source.id, scope: this.d.customerId ?? "own", externalId: w.report.externalId });
+    if (!draft.row.sources.includes(this.source.id)) (draft.row = { ...draft.row, sources: [...draft.row.sources, this.source.id] }), (draft.seen = true);
     this.retire(draft, w);
     const record = this.record(draft, w);
     this.values(draft, w, record);
@@ -519,7 +520,7 @@ class Chunk {
     const row: Asset = {
       id: newId(), spaceId: space.id, customerId: this.d.customerId, type, key, name: name.slice(0, 300), hostname: "", names: "", ipKey: ip?.key ?? null, ipLast: ip?.last ?? null, prefix: ip?.prefix ?? null,
       registered: type === "domain" ? registeredDomain(key) : "", exposure: "unknown", exposedVia: "", environment: "", systemId: null, provider: "", region: "", asn: null, asnName: "", country: "", os: "",
-      tags: [], inheritedTags: [], fields: {}, winners: {}, firstSeenAt: null, lastSeenAt: null, state: "active", retiredAt: null, retiredBy: null, mergedIntoId: null, revision: 1, createdById: this.d.byId ?? null, createdAt: this.receivedAt, updatedAt: this.receivedAt,
+      tags: [], inheritedTags: [], fields: {}, winners: {}, sources: [], firstSeenAt: null, lastSeenAt: null, state: "active", retiredAt: null, retiredBy: null, mergedIntoId: null, revision: 1, createdById: this.d.byId ?? null, createdAt: this.receivedAt, updatedAt: this.receivedAt,
     };
     const draft: Draft = { row, isNew: true, touched: true, seen: true, facts: [], was: [], services: new Map(), exposures: [], relink: true };
     this.drafts.set(row.id, draft);
@@ -1127,7 +1128,7 @@ class Chunk {
 
 const ASSET = {
   id: "text", spaceId: "text", customerId: "text", type: "text", key: "text", name: "text", hostname: "text", names: "text", ipKey: "text", ipLast: "text", prefix: "integer", registered: "text", exposure: "text", exposedVia: "text", environment: "text", systemId: "text",
-  provider: "text", region: "text", asn: "float8", asnName: "text", country: "text", os: "text", tags: "text[]", inheritedTags: "text[]", fields: "jsonb", winners: "jsonb", firstSeenAt: "timestamp", lastSeenAt: "timestamp", state: "text", retiredAt: "timestamp", retiredBy: "text", revision: "integer", createdById: "text", createdAt: "timestamp", updatedAt: "timestamp",
+  provider: "text", region: "text", asn: "float8", asnName: "text", country: "text", os: "text", tags: "text[]", inheritedTags: "text[]", fields: "jsonb", winners: "jsonb", sources: "text[]", firstSeenAt: "timestamp", lastSeenAt: "timestamp", state: "text", retiredAt: "timestamp", retiredBy: "text", revision: "integer", createdById: "text", createdAt: "timestamp", updatedAt: "timestamp",
 } as const;
 
 /**

@@ -43,6 +43,7 @@ const nothingMoved = (): Moved => ({ went: {}, grew: {}, facts: [], lists: [], d
 const COLUMN: Record<string, Column> = {
   id: "text", assetId: "text", serviceId: "text", endpointId: "text", fromId: "text", toId: "text", findingId: "text", certificateId: "text", observationId: "text", sourceId: "text", byId: "text", createdById: "text",
   asId: "text", key: "text", hash: "text", kind: "text", state: "text", name: "text", product: "text", version: "text", level: "text", how: "text", note: "text", tls: "boolean", held: "boolean", primary: "boolean", ttl: "integer", data: "jsonb", value: "jsonb",
+  sources: "text[]",
   observedAt: "timestamp", firstSeenAt: "timestamp", lastSeenAt: "timestamp", goneAt: "timestamp", endedAt: "timestamp", createdAt: "timestamp",
 };
 const DROPPED = {
@@ -311,9 +312,12 @@ export async function mergeAssets(db: Db, keptId: string, goneId: string, by: By
     await move.facts(gone, kept, by);
     const [was] = await read(tx, "InventoryAsset", sql`t.id = ${kept.id}`);
     const [other] = await read(tx, "InventoryAsset", sql`t.id = ${gone.id}`);
-    const seen = { firstSeenAt: was!.firstSeenAt && other!.firstSeenAt ? first(was!.firstSeenAt, other!.firstSeenAt) : (was!.firstSeenAt ?? other!.firstSeenAt), lastSeenAt: last(was!.lastSeenAt, other!.lastSeenAt) ?? null };
+    const seen = {
+      firstSeenAt: was!.firstSeenAt && other!.firstSeenAt ? first(was!.firstSeenAt, other!.firstSeenAt) : (was!.firstSeenAt ?? other!.firstSeenAt), lastSeenAt: last(was!.lastSeenAt, other!.lastSeenAt) ?? null,
+      sources: [...new Set([...kept.sources, ...gone.sources])],
+    };
     await set(tx, "InventoryAsset", [{ id: kept.id, ...seen }]);
-    move.moved.grew.InventoryAsset = (["firstSeenAt", "lastSeenAt"] as const).map((k) => ({ id: kept.id, was: { [k]: was![k] ?? null }, is: { [k]: seen[k] ?? null } }));
+    move.moved.grew.InventoryAsset = (["firstSeenAt", "lastSeenAt", "sources"] as const).map((k) => ({ id: kept.id, was: { [k]: was![k] ?? null }, is: { [k]: seen[k] ?? null } }));
 
     const mergeId = newId();
     await tx.InventoryMerge.create({ id: mergeId, customerId: kept.customerId, keptId, goneId, moved: move.moved as never, byId: by.byId });
@@ -476,6 +480,9 @@ export async function separate(db: Db, assetId: string, parts: Parts, target: { 
       // It was seen when what came with it was.
       await tx.run(sql`UPDATE "InventoryAsset" a SET "firstSeenAt" = x.f, "lastSeenAt" = x.l FROM (SELECT min("firstSeenAt") AS f, max("lastSeenAt") AS l FROM "InventoryService" WHERE "assetId" = ${to.id}) x WHERE a.id = ${to.id} AND x.f IS NOT NULL`);
     }
+    // What came with it, came from somewhere. The other one keeps its own: they did report it.
+    await tx.run(sql`UPDATE "InventoryAsset" a SET sources = ARRAY(SELECT unnest(a.sources) UNION SELECT "sourceId" FROM "InventoryFact" WHERE "assetId" = a.id UNION SELECT "sourceId" FROM "InventoryExternal" WHERE "assetId" = a.id
+      UNION SELECT "sourceId" FROM "InventoryObservation" WHERE "assetId" = a.id UNION SELECT "sourceId" FROM "InventoryService" WHERE "assetId" = a.id AND "sourceId" IS NOT NULL) WHERE a.id = ${to.id}`);
     await resettle(tx, [from.id, to.id], by);
     const what = { ports, names, ids: externals };
     await logChange(tx, from, by, "separated", to.key, null, { id: to.id, name: to.name, ...what });

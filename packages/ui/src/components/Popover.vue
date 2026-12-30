@@ -9,6 +9,8 @@ withDefaults(
     gutter?: number;
     modal?: boolean;
     autoFocus?: boolean;
+    /** Where somebody goes on when it opens, if that isn't the first thing in it. */
+    focusOn?: () => HTMLElement | null;
   }>(),
   { placement: "bottom-start", contentClass: "w-72 p-3", gutter: 6, autoFocus: true },
 );
@@ -18,7 +20,7 @@ const trigger = useId();
 </script>
 
 <template>
-  <Popover.Root v-model:open="open" :ids="{ trigger }" :positioning="{ placement, gutter }" :modal="modal" :auto-focus="autoFocus" lazy-mount unmount-on-exit>
+  <Popover.Root v-model:open="open" :ids="{ trigger }" :positioning="{ placement, gutter }" :modal="modal" :auto-focus="autoFocus" :initial-focus-el="focusOn" lazy-mount unmount-on-exit>
     <Popover.Trigger v-if="$slots.default" as-child>
       <slot />
     </Popover.Trigger>

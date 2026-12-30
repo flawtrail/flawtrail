@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 // How a list of assets is narrowed down in words: port:443 os:debian* -tag:PCI web. The page has buttons for the same
 // filters. In the API, for agents and in the search box it can all be written.
 
@@ -98,8 +96,23 @@ export function writeFilter(name: string, values: readonly string[]): string {
   return [yes.length && `${name}:${yes.map(said).join(",")}`, no.length && `-${name}:${no.map(said).join(",")}`].filter(Boolean).join(" ");
 }
 
+/** Whether a text has this in it, in capitals or not. A * stands for anything, and then it is the whole text. */
+export function likeText(said: string, text: string): boolean {
+  const [want, all] = [said.toLowerCase(), text.toLowerCase()];
+  if (!want.includes("*")) return all.includes(want);
+  const parts = want.split("*");
+  const [first, last] = [parts.shift()!, parts.pop()!];
+  if (!all.startsWith(first) || !all.endsWith(last) || all.length < first.length + last.length) return false;
+  let at = first.length;
+  for (const part of parts) {
+    const found = all.indexOf(part, at);
+    if (found < 0) return false;
+    at = found + part.length;
+  }
+  return at <= all.length - last.length;
+}
+
 /** A port or a range of them, and which transport: 443, 443/udp, 8000-8999. */
-export const portRange = z.string().trim().regex(/^!?\d{1,5}(?:-\d{1,5})?(?:\/(?:tcp|udp|sctp))?$/i);
 export function readPorts(said: string): { from: number; to: number; transport: string | null } | null {
   const m = /^(\d{1,5})(?:-(\d{1,5}))?(?:\/(tcp|udp|sctp))?$/i.exec(said.trim());
   if (!m) return null;

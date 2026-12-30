@@ -1,10 +1,12 @@
 import { ENVIRONMENT_FIELD, parseNetwork, providerName, readRules, typePolicy, type AssetType, type Exposure, type SourceKind } from "@flawtrail/core/inventory";
-import { and, asIs, only, sql, type Where } from "@flawtrail/db";
+import { asIs, only, sql, type Sql } from "@flawtrail/db";
 import { inventoryPolicy } from "@flawtrail/db/inventory";
 import type { z } from "zod";
 import type { SessionUser } from "../auth";
 import type { Filters, ListRules, SORTS, listSchema } from "../inventory";
+import { calledIn } from "./facets";
 import { roomIn } from "./tree";
+import { assetsFor } from "./where";
 
 export interface OwnerOf {
   id: string;
@@ -57,29 +59,42 @@ const ORDER: Record<Exclude<(typeof SORTS)[number], "owner">, { by: string; dir:
 };
 
 /** By what somebody sees: the order would tell the rest. */
-function orderOf(sort: (typeof SORTS)[number], seen: ListRules): { by: string; dir: "asc" | "desc" } {
-  if (sort === "environment" && !seen.fields.has(ENVIRONMENT_FIELD)) return ORDER.seen;
-  if (sort !== "owner") return ORDER[sort];
-  const owners = ownersSeen(seen).map((o) => `'${o}'`);
-  if (!owners.length) return ORDER.seen;
-  return { by: `(SELECT lower(COALESCE(u.name, g.name, c.name)) FROM "InventoryContact" c LEFT JOIN "User" u ON u.id = c."userId" LEFT JOIN "Group" g ON g.id = c."groupId" WHERE c."assetId" = "InventoryAsset".id AND c.field IN (${owners.join(", ")}) ORDER BY c.field, c."order" LIMIT 1)`, dir: "asc" };
+function orderOf(sort: (typeof SORTS)[number], seen: ListRules): { by: string; dir: "asc" | "desc"; join: Sql } {
+  const none = asIs("");
+  if (sort === "environment" && !seen.fields.has(ENVIRONMENT_FIELD)) return { ...ORDER.seen, join: none };
+  if (sort !== "owner") return { ...ORDER[sort], join: none };
+  const owners = ownersSeen(seen);
+  if (!owners.length) return { ...ORDER.seen, join: none };
+  // The first one of each asset, all of them together: asked for one asset at a time, a large inventory takes seconds.
+  return {
+    by: "lower(owner.name)",
+    dir: "asc",
+    join: sql`LEFT JOIN (SELECT DISTINCT ON (c."assetId") c."assetId", COALESCE(u.name, g.name, c.name) AS name FROM "InventoryContact" c LEFT JOIN "User" u ON u.id = c."userId" LEFT JOIN "Group" g ON g.id = c."groupId"
+      WHERE c.field = ANY(${owners}::text[]) ORDER BY c."assetId", c.field, c."order") owner ON owner."assetId" = "InventoryAsset".id`,
+  };
 }
 
 export async function listAssets(user: SessionUser, customerId: string | null, q: z.output<typeof listSchema>) {
   const seen = await listRules(user, customerId);
-  const where: Where<"InventoryAsset"> = (a) => and(inventoryScope(user)(a), assetsWhere(customerId, q, seen)(a));
+  const where = await assetsFor(user, customerId, q, seen);
   const order = orderOf(q.sort, seen);
   const dir = asIs(`${q.dir ?? order.dir} NULLS LAST`);
-  const [ids, total] = await Promise.all([
+  const [ids, total, called] = await Promise.all([
     // The key makes the order the same every time, so nothing is on two pages.
-    db.rows(sql`SELECT id FROM ${only("InventoryAsset", where)} ORDER BY ${asIs(order.by)} ${dir}, COALESCE("ipKey", key), id LIMIT ${q.per} OFFSET ${(q.page - 1) * q.per}`, { id: "text" }),
+    db.rows(sql`SELECT "InventoryAsset".id FROM ${rare(q) ? sql`(SELECT * FROM ${only("InventoryAsset", where)} OFFSET 0) "InventoryAsset"` : only("InventoryAsset", where)} ${order.join} ORDER BY ${asIs(order.by)} ${dir}, COALESCE("ipKey", key), id LIMIT ${q.per} OFFSET ${(q.page - 1) * q.per}`, { id: "text" }),
     db.rows(sql`SELECT count(*)::int AS n, count(*) FILTER (WHERE type = 'ip')::int AS ips FROM ${only("InventoryAsset", where)}`, { n: "int", ips: "int" }),
+    calledIn(user, q, seen),
   ]);
   const net = q.net ? parseNetwork(q.net) : null;
-  return { items: await rowsOf(user, customerId, ids.map((r) => r.id), seen), total: total[0]!.n, ips: total[0]!.ips, room: net ? roomIn(net) : null };
+  return { items: await rowsOf(user, customerId, ids.map((r) => r.id), seen), total: total[0]!.n, ips: total[0]!.ips, room: net ? roomIn(net) : null, /** What the chosen people, systems and sources are called. */ called };
 }
+/**
+ * What few have, and those often at the end of the order: no owner, or changed lately. PostgreSQL would go through all of them in
+ * order, to stop at the first fifty, and look every one of them up. With OFFSET 0 it finds them first, and puts them in order after that.
+ */
+const rare = (f: Filters) => !!f.changed || !!f.owner?.includes("none") || /:none|changed:/i.test(f.q ?? "");
 export async function countAssets(user: SessionUser, customerId: string | null, f: Filters, seen: ListRules): Promise<number> {
-  const rows = await db.rows(sql`SELECT count(*)::int AS n FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), assetsWhere(customerId, f, seen)(a)))}`, { n: "int" });
+  const rows = await db.rows(sql`SELECT count(*)::int AS n FROM ${only("InventoryAsset", await assetsFor(user, customerId, f, seen))}`, { n: "int" });
   return rows[0]!.n;
 }
 

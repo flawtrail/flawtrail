@@ -70,6 +70,23 @@ export const same = (column: Text, text: string): Condition => column.ilike(type
 /** Begins with exactly this; with `anyCase`, in capitals or not. */
 export const startsWith = (column: Text, text: string, { anyCase = false } = {}): Condition => (anyCase ? column.ilike(`${typed(text)}%`) : column.like(`${typed(text)}%`));
 
+/** A * in it stands for anything: "prod*". Without one it is the whole text, or with `part` any part of it. In capitals or not. */
+export const matches = (column: Text, text: string, { part = false } = {}): Condition => column.ilike(pattern(text, part));
+const pattern = (text: string, part: boolean) => (text.includes("*") ? typed(text).replaceAll("*", "%") : part ? `%${typed(text)}%` : typed(text));
+/** A part of two columns that are read as one: "nginx 1.28" of a product and its version. With a * it is the whole of them. */
+export const bothMatch = (first: Text, second: Text, text: string): Condition =>
+  // One word is in one of the two. PostgreSQL knows how many rows that will be, which it doesn't of two columns put together.
+  /[\s*]/.test(text) ? raw`(${first} || ' ' || ${second}) ILIKE ${pattern(text, !text.includes("*"))}::text`.returns("pg/bool@1") : or(contains(first, text), contains(second, text));
+
+/** From one text to another, both of them in it. Several of these don't overlap, and are in order. */
+export interface Range {
+  first: string;
+  last: string;
+}
+/** Lies in one of these ranges, however many there are. Compared a character at a time, as in "C": for keys of our own, not for words. */
+export const inRanges = (first: Text, last: Text, ranges: readonly Range[]): Condition =>
+  raw`COALESCE(${last} COLLATE "C" <= (${listOf(ranges.map((r) => r.last))}::text[])[width_bucket(${first} COLLATE "C", ${listOf(ranges.map((r) => r.first))}::text[])], false)`.returns("pg/bool@1");
+
 // ── Order ──
 
 type YesNo = CodecField<Contract, "pg/bool@1">;
@@ -111,6 +128,12 @@ const known = (key: string, value: unknown): unknown => {
 };
 /** Without this key: lacks(event.metadata, "import"). */
 export const lacks = (json: Json, key: string): Condition => raw`(${json} -> ${key}::text) IS NULL`.returns("pg/bool@1");
+
+/** What is under this key is this text, or has it among others. As matches(). */
+export const saysMatch = (json: Json, key: string, text: string): Condition => {
+  const one = pattern(text, false);
+  return raw`((${json} ->> ${key}::text) ILIKE ${one}::text OR (jsonb_typeof(${json} -> ${key}::text) = 'array' AND (${json} ->> ${key}::text) ILIKE ${`%"${one}"%`}::text)) IS TRUE`.returns("pg/bool@1");
+};
 
 // ── Numbers ──
 

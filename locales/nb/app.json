@@ -265,6 +265,10 @@
     "searchMore_one": "{{count}} til. Søk for å finne den.",
     "searchMore_other": "{{count}} til. Søk for å finne dem.",
     "none": "Ingen valg.",
-    "loading": "Laster …"
+    "loading": "Laster …",
+    "isNot": "er ikke",
+    "searchIn": "Søk i {{name}}",
+    "searchOthers": "Dette er de mest brukte. Søk for å finne andre.",
+    "write": "Skriv det du ser etter."
   }
 }

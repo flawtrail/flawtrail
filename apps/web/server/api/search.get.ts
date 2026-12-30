@@ -110,8 +110,7 @@ async function assetsLike(user: SessionUser, q: string) {
   const rows = await db.rows(sql`
     SELECT a.id, a.type, a.key, a.name, a.hostname, c.name AS customer
     FROM "InventoryAsset" a LEFT JOIN "Customer" c ON c.id = a."customerId"
-    WHERE (a.key ILIKE ${`%${like}%`} OR a.hostname ILIKE ${`%${like}%`} OR a.name ILIKE ${`%${like}%`})
-      AND a.id IN (SELECT id FROM ${only("InventoryAsset", (x) => and(inventoryScope(user)(x), x.mergedIntoId.isNull(), x.state.neq("archived")))})
+    WHERE a.id IN (SELECT id FROM ${only("InventoryAsset", (x) => and(inventoryScope(user)(x), contains(x.names, q), x.mergedIntoId.isNull(), x.state.neq("archived")))})
     ORDER BY (a.key ILIKE ${like} OR a.hostname ILIKE ${like}) DESC, (a.key ILIKE ${`${like}%`} OR a.hostname ILIKE ${`${like}%`}) DESC, COALESCE(a."ipKey", a.key), a.id
     LIMIT ${LIMIT}`, { id: "text", type: "text", key: "text", name: "text", hostname: "text", customer: "text?" });
   return rows.map((r) => ({ ...r, type: r.type as AssetType }));

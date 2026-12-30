@@ -30,6 +30,7 @@ CREATE TABLE "InventoryAsset" (
   "retiredAt" timestamp(3),
   "retiredBy" text,
   "revision" int4 DEFAULT 1 NOT NULL,
+  "sources" text[] DEFAULT '{}' NOT NULL,
   "spaceId" text NOT NULL,
   "state" text DEFAULT 'active' NOT NULL,
   "systemId" text,
@@ -39,6 +40,7 @@ CREATE TABLE "InventoryAsset" (
   "winners" jsonb DEFAULT '{}'::jsonb NOT NULL,
   PRIMARY KEY ("id"),
   CONSTRAINT "InventoryAsset_inheritedTags_elem_not_null_f1d5f8eb" CHECK (array_position("inheritedTags", NULL) IS NULL),
+  CONSTRAINT "InventoryAsset_sources_elem_not_null_c1af8fa8" CHECK (array_position("sources", NULL) IS NULL),
   CONSTRAINT "InventoryAsset_tags_elem_not_null_aecbe9e2" CHECK (array_position("tags", NULL) IS NULL)
 );
 

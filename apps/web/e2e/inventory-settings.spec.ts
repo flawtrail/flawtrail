@@ -35,6 +35,7 @@ test("a field of one's own: made with a preview, filled in, put away and deleted
   const c = await customer(admin);
   const name = `Backup contact ${mark()}`;
   const key = name.toLowerCase().replaceAll(" ", "_");
+  const help = `Who to call at night. ${key.slice(-8)}`;
   await page.goto(settings("fields"));
 
   // Escape closes the sheet, nothing is made, and the keyboard is where it was.
@@ -54,10 +55,10 @@ test("a field of one's own: made with a preview, filled in, put away and deleted
   await choose(page, sheet.getByRole("combobox", { name: "Type" }), "Person");
   await sheet.getByText("Some types").click();
   for (const box of [sheet.getByRole("checkbox", { name: "IP addresses" }), sheet.getByRole("checkbox", { name: "Hosts" }), sheet.getByRole("checkbox", { name: "Allow multiple people" })]) await press(box);
-  await sheet.getByRole("textbox", { name: "Help text" }).fill("Who to call at night.");
+  await sheet.getByRole("textbox", { name: "Help text" }).fill(help);
   // The preview is the real input, with its help under it.
   const preview = sheet.getByRole("region", { name: "Preview" });
-  await expect(preview.getByText("Who to call at night.")).toBeVisible();
+  await expect(preview.getByText(help)).toBeVisible();
   await expect(preview.getByPlaceholder("Find a person or a group")).toBeVisible();
   await expectNoHorizontalOverflow(page);
   // Twice quickly makes one.
@@ -69,7 +70,7 @@ test("a field of one's own: made with a preview, filled in, put away and deleted
   // It is in the form of an asset, and not among the fields of findings.
   await page.goto(`/inventory/${c.asset}`);
   await page.getByRole("button", { name: "Edit" }).click();
-  await expect(page.getByRole("dialog").getByText("Who to call at night.")).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(help)).toBeVisible();
   await page.goto("/library/fields");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(name)).toHaveCount(0);
@@ -110,6 +111,8 @@ test("fields are put in order with the keyboard", async ({ page, isMobile }) => 
     await page.getByRole("menuitem", { name: "Move up" }).press("Enter");
     await expect(names).toHaveText([new RegExp(`two ${m}`), new RegExp(`one ${m}`)]);
     await expect(grip).toBeFocused();
+    // The page shows it at once. This is about what is there the next time.
+    await expect.poll(async () => (await db.FieldDefinition.where((f) => f.id.in(ids)).orderBy((f) => f.order.asc()).select("label").all()).map((f) => f.label)).toEqual([`two ${m}`, `one ${m}`]);
     await page.reload();
     await expect(names).toHaveText([new RegExp(`two ${m}`), new RegExp(`one ${m}`)]);
   } finally {

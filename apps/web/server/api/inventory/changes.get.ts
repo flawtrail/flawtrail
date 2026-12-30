@@ -1,6 +1,7 @@
-import { and, everything, only, or, sql, there } from "@flawtrail/db";
-import { assetsWhere, filterSchema, listRules } from "../../utils/inventory";
+import { and, asIs, everything, nothing, only, or, sql, there } from "@flawtrail/db";
+import { filterSchema } from "../../utils/inventory";
 import { changesOnPage } from "../../utils/inventory/changes";
+import { assetsFor } from "../../utils/inventory/where";
 import { z } from "zod";
 
 const query = filterSchema.pick({ kind: true, space: true, net: true, provider: true, region: true, registered: true }).extend({
@@ -18,13 +19,19 @@ export default defineEventHandler(async (event) => {
   const customerId = await requireInventoryOf(user, q.customer);
   const [at, id] = before?.split(" ") ?? [];
   const from = at && !Number.isNaN(Date.parse(at)) ? new Date(at) : null;
-  const seen = await listRules(user, customerId);
+  const place = only("InventoryAsset", await assetsFor(user, customerId, { ...q, state: "any" }));
+  // One network is few of them, so then the start is what is in it. Otherwise it is the newest changes, until there are enough.
   const rows = await db.rows(
-    sql`WITH RECURSIVE part AS (
-        SELECT id, id AS kept FROM ${only("InventoryAsset", (a) => and(inventoryScope(user)(a), assetsWhere(customerId, { ...q, state: "any" }, seen)(a)))}
-        UNION ALL SELECT a.id, part.kept FROM "InventoryAsset" a JOIN part ON a."mergedIntoId" = part.id
-      ) SELECT "InventoryChange".id, part.kept FROM ${only("InventoryChange", (c) => and(c.customerId.eq(customerId), all ? everything() : isChange(c), from ? or(c.at.lt(from), and(c.at.eq(from), c.id.lt(id ?? ""))) : everything()))}
-      JOIN part ON part.id = "InventoryChange"."assetId" ORDER BY "InventoryChange".at DESC, "InventoryChange".id DESC LIMIT ${PAGE + 1}`,
+    // The customer is in the order as well, because of the index: for PostgreSQL "none" isn't one value.
+    sql`WITH RECURSIVE gone AS (
+          SELECT id, "mergedIntoId" AS kept FROM ${only("InventoryAsset", (a) => and(a.customerId.eq(customerId), a.mergedIntoId.isNotNull()))}
+          UNION ALL SELECT gone.id, a."mergedIntoId" FROM gone JOIN "InventoryAsset" a ON a.id = gone.kept WHERE a."mergedIntoId" IS NOT NULL
+        ), last AS (SELECT gone.id, gone.kept FROM gone WHERE NOT EXISTS (SELECT 1 FROM gone g WHERE g.id = gone.kept)),
+        here AS MATERIALIZED (SELECT id FROM ${q.net ? place : only("InventoryAsset", nothing)})
+      SELECT "InventoryChange".id, "InventoryAsset".id AS kept FROM ${only("InventoryChange", (c) => and(c.customerId.eq(customerId), all ? everything() : isChange(c), from ? or(c.at.lt(from), and(c.at.eq(from), c.id.lt(id ?? ""))) : everything()))}
+      LEFT JOIN last ON last.id = "InventoryChange"."assetId"
+      JOIN ${place} ON "InventoryAsset".id = COALESCE(last.kept, "InventoryChange"."assetId")
+      ${q.net ? sql`WHERE "InventoryChange"."assetId" IN (SELECT id FROM here UNION ALL SELECT last.id FROM last JOIN here ON here.id = last.kept)` : asIs("")} ORDER BY "InventoryChange"."customerId" DESC, "InventoryChange".at DESC, "InventoryChange".id DESC LIMIT ${PAGE + 1}`,
     { id: "text", kept: "text" },
   );
   const page = await db.InventoryChange.where((c) => c.id.in(rows.slice(0, PAGE).map((r) => r.id)))

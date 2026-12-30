@@ -167,7 +167,42 @@
     "day_one": "{{count}} dag",
     "day_other": "{{count}} dager",
     "whenever": "Når som helst",
-    "anySystem": "Alle systemer"
+    "anySystem": "Alle systemer",
+    "names": {
+      "exposure": "Eksponering",
+      "owner": "Eier",
+      "tag": "Tagg",
+      "environment": "Miljø",
+      "system": "System",
+      "port": "Åpen port",
+      "service": "Tjeneste",
+      "software": "Programvare",
+      "os": "Operativsystem",
+      "hostname": "Vertsnavn",
+      "hosting": "Driftes hos",
+      "regions": "Region",
+      "country": "Land",
+      "asn": "ASN",
+      "finding": "Funn",
+      "source": "Kilde",
+      "state": "Status",
+      "seen": "Sett siste",
+      "stale": "Ikke sett på",
+      "first": "Ny siste",
+      "changed": "Endret siste",
+      "expires": "Sertifikat utløper innen"
+    },
+    "notKnown": "Ukjent",
+    "noSystem": "Uten system",
+    "noPorts": "Ingen åpne porter",
+    "noHostname": "Uten vertsnavn",
+    "notSet": "Ikke satt",
+    "findings": {
+      "open": "Åpne funn",
+      "any": "Alle funn",
+      "none": "Ingen funn",
+      "severity": "Åpne, {{severity}}"
+    }
   },
   "subnets": {
     "network": "Nettverk",
@@ -195,7 +230,9 @@
     "stays_other": "Ingenting endres for {{count}} eiendeler.",
     "save": "Endre tagger",
     "done_one": "Endret taggene på {{count}} eiendel",
-    "done_other": "Endret taggene på {{count}} eiendeler"
+    "done_other": "Endret taggene på {{count}} eiendeler",
+    "more_one": "Den mest brukte taggen vises.",
+    "more_other": "De {{count}} mest brukte taggene vises."
   },
   "changes": {
     "none": "Ingen endringer ennå",
@@ -1672,5 +1709,11 @@
         "mapped": "Funnet av koblingen:"
       }
     }
+  },
+  "search": {
+    "help": "Skriv en del av et navn eller en adresse, eller et filter:",
+    "filters": "Søk og filtre",
+    "add": "Legg til filter",
+    "meant": "Søket ser etter navn og adresser. Mente du en av disse?"
   }
 }

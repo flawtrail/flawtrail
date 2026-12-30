@@ -113,7 +113,9 @@ describe.skipIf(!hasDb)("the settings of the inventory", () => {
     for (const a of (await list("contact")).items) expect(a).toMatchObject({ environment: "", owner: null, fields: {} });
     const bySeen = (await list("contact", { dir: "asc" })).items.map((a) => a.key);
     for (const sort of ["owner", "environment"]) expect((await list("contact", { sort, dir: "asc" })).items.map((a) => a.key)).toEqual(bySeen);
-    expect(await ask("facets.get", { as: "contact", query: { customer: aster } })).toMatchObject({ total: 2, owners: [], environments: [], fields: [] });
+    const values = async (as: string, of: string) => (await ask("facets.get", { as, query: { customer: aster, of } })).items.map((v: { value: string; count: number }) => [v.value, v.count]);
+    for (const of of ["owner", "environment", "field:criticality", "source"]) expect(await values("contact", of), of).toEqual([]);
+    expect(await values("rita", "field:criticality")).toEqual([["High", 1], ["Low", 1]]);
     expect((await ask("views/index.get", { as: "contact", query: { customer: aster } })).items.map((v: { id: string }) => v.id)).toEqual(["exposed", "changed"]);
     const id = there(await db.InventoryAsset.where({ key: "10.42.16.24" }).first()).id;
     const facts = async (as: string) => (await ask("assets/[id]/index.get", { as, id })).asset.facts.map((f: { key: string }) => f.key);
@@ -124,7 +126,9 @@ describe.skipIf(!hasDb)("the settings of the inventory", () => {
     expect(await keys("contact", { environment: "Production" })).toEqual(["10.42.16.24"]);
     expect(await keys("contact", filter({ criticality: "Low" }))).toEqual(["10.42.16.25"]);
     expect((await list("contact", { sort: "owner" })).items.map((a) => a.owner?.name)).toEqual(["Kari Nordmann", "Ola Nordmann"]);
-    expect(await ask("facets.get", { as: "contact", query: { customer: aster } })).toMatchObject({ environments: [{ count: 1 }, { count: 1 }], fields: [{ key: "criticality", values: [{ value: "High", count: 1 }, { value: "Low", count: 1 }] }] });
+    expect(await values("contact", "environment")).toEqual([["Production", 1], ["Test", 1]]);
+    expect(await values("contact", "field:criticality")).toEqual([["High", 1], ["Low", 1]]);
+    expect(await values("contact", "owner")).toEqual([["name:Kari Nordmann", 1], ["name:Ola Nordmann", 1]]);
   });
 
   it("decide which fields one can filter by, and in which order they stand on the page", async () => {

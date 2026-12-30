@@ -1,4 +1,4 @@
-import { type AssetType, parseIp, parseNetwork, RELATIONS, type Exposure } from "@flawtrail/core/inventory";
+import { type AssetType, parseIp, parseNetwork, RELATIONS, serviceName, type Exposure } from "@flawtrail/core/inventory";
 import type { LocationQuery, LocationQueryRaw } from "vue-router";
 import type { AffectedAsset } from "~~/server/utils/inventory/findings";
 
@@ -21,7 +21,9 @@ export const KIND_OF = { hosts: "hosts", domains: "domains", applications: "appl
 /** The part of the inventory that a page is about. */
 export const PLACE = ["space", "net", "provider", "region", "registered"] as const;
 /** What narrows the list down there. */
-export const FILTERS = ["exposure", "owner", "tag", "environment", "system", "port", "fields", "stale", "changed", "state", "q"] as const;
+export const FILTERS = [
+  "exposure", "owner", "tag", "environment", "system", "port", "service", "software", "os", "hostname", "hosting", "regions", "country", "asn", "finding", "source", "fields", "seen", "stale", "first", "changed", "expires", "state", "q",
+] as const;
 type Key = (typeof PLACE)[number] | (typeof FILTERS)[number] | "customer" | "tab" | "view" | "sort" | "dir" | "page" | "per";
 export type ListQuery = Partial<Record<Key, string>>;
 const KEYS: readonly Key[] = ["customer", ...PLACE, "view", "tab", ...FILTERS, "sort", "dir", "page", "per"];
@@ -69,13 +71,7 @@ export const softwareOf = (s: { product: string; version: string }): string => [
 /** Room in an IPv6 network has more digits than a number holds. */
 export const roomText = (room: string): string => (room.length > 15 ? `2^${Math.round(Math.log2(Number(room)))}` : formatNumber(Number(room)));
 
-/** The names of services as people write them. */
-const SERVICES: Record<string, string> = {
-  http: "HTTP", https: "HTTPS", http3: "HTTP/3", ssh: "SSH", ftp: "FTP", ftps: "FTPS", smtp: "SMTP", smtps: "SMTPS", submission: "SMTP", imap: "IMAP", imaps: "IMAPS", pop3: "POP3", pop3s: "POP3S", dns: "DNS", domain: "DNS", // stays English: names
-  postgresql: "PostgreSQL", mysql: "MySQL", mongodb: "MongoDB", redis: "Redis", mssql: "SQL Server", "ms-sql-s": "SQL Server", oracle: "Oracle", elasticsearch: "Elasticsearch", memcached: "Memcached", // stays English: names
-  "microsoft-ds": "SMB", "netbios-ssn": "NetBIOS", "ms-wbt-server": "RDP", rdp: "RDP", vnc: "VNC", telnet: "Telnet", ldap: "LDAP", ldaps: "LDAPS", kerberos: "Kerberos", snmp: "SNMP", ntp: "NTP", nfs: "NFS", rpcbind: "RPC", jetdirect: "JetDirect", ipp: "IPP", sip: "SIP", mqtt: "MQTT", amqp: "AMQP", // stays English: names
-};
-export const serviceName = (name: string): string => SERVICES[name.toLowerCase()] ?? name;
+export { serviceName };
 
 /** "Published via gateway", and what it goes through is said after it. */
 export const howText = (why: { how: string; via: string }, exposure: string): string =>

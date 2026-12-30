@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysOf, readPorts, readSearch, writeFilter } from "../src/inventory";
+import { daysOf, likeText, readPorts, readSearch, serviceName, servicesCalled, servicesLike, writeFilter } from "../src/inventory";
 
 describe("what somebody writes in the search of the inventory", () => {
   it("tells filters from words", () => {
@@ -42,4 +42,17 @@ describe("what somebody writes in the search of the inventory", () => {
     expect(said).toBe('tag:"PCI DSS",Office -tag:"Old, unused"');
     expect(readSearch(said).filters.tag).toEqual(["PCI DSS", "Office", "!Old, unused"]);
   });
+});
+
+it("finds a part of a text, or the whole one with a star in it", () => {
+  for (const [said, text] of [["bian", "Debian 13"], ["debian*", "Debian 13"], ["*13", "Debian 13"], ["d*n*3", "Debian 13"], ["*", ""]] as const) expect(likeText(said, text), said).toBe(true);
+  for (const [said, text] of [["ubuntu", "Debian 13"], ["13*", "Debian 13"], ["ab*ba", "aba"]] as const) expect(likeText(said, text), said).toBe(false);
+});
+
+it("finds a service by what the page calls it, and by what a scanner does", () => {
+  for (const said of ["postgresql", "PostgreSQL"]) expect(servicesCalled(said).map(serviceName)).toContain("PostgreSQL");
+  expect(servicesCalled("rdp")).toEqual(expect.arrayContaining(["rdp", "ms-wbt-server"]));
+  expect(servicesCalled("something-else")).toEqual(["something-else"]);
+  expect(servicesLike("postg").map(serviceName)).toEqual(["PostgreSQL"]);
+  expect(servicesLike("zzz")).toEqual([]);
 });

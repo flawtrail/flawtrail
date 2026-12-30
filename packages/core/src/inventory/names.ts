@@ -56,3 +56,18 @@ export const providerKey = (raw: string): string => {
   return text.toLowerCase() in PROVIDERS ? text.toLowerCase() : (KNOWN.find(([re]) => re.test(text))?.[1] ?? text);
 };
 export const providerName = (key: string): string => PROVIDERS[key] ?? key;
+
+/** The names of services as people write them. Scanners have their own. */
+const SERVICE_NAMES: Record<string, string> = {
+  http: "HTTP", https: "HTTPS", http3: "HTTP/3", ssh: "SSH", ftp: "FTP", ftps: "FTPS", smtp: "SMTP", smtps: "SMTPS", submission: "SMTP", imap: "IMAP", imaps: "IMAPS", pop3: "POP3", pop3s: "POP3S", dns: "DNS", domain: "DNS",
+  postgresql: "PostgreSQL", mysql: "MySQL", mongodb: "MongoDB", redis: "Redis", mssql: "SQL Server", "ms-sql-s": "SQL Server", oracle: "Oracle", elasticsearch: "Elasticsearch", memcached: "Memcached",
+  "microsoft-ds": "SMB", "netbios-ssn": "NetBIOS", "ms-wbt-server": "RDP", rdp: "RDP", vnc: "VNC", telnet: "Telnet", ldap: "LDAP", ldaps: "LDAPS", kerberos: "Kerberos", snmp: "SNMP", ntp: "NTP", nfs: "NFS", rpcbind: "RPC", jetdirect: "JetDirect", ipp: "IPP", sip: "SIP", mqtt: "MQTT", amqp: "AMQP",
+};
+export const serviceName = (name: string): string => SERVICE_NAMES[name.toLowerCase()] ?? name;
+/** What scanners call the service that somebody means: RDP is ms-wbt-server and rdp. */
+export function servicesCalled(said: string): string[] {
+  const text = said.trim().toLowerCase();
+  return [...new Set([said.trim(), text, ...Object.entries(SERVICE_NAMES).flatMap(([key, name]) => (name.toLowerCase() === text ? [key] : []))])];
+}
+/** What scanners call the services with this in their name, for somebody who is still writing it. */
+export const servicesLike = (part: string): string[] => Object.entries(SERVICE_NAMES).flatMap(([key, name]) => (name.toLowerCase().includes(part.trim().toLowerCase()) ? [key] : []));

@@ -14,7 +14,8 @@ const may = computed(() => side.value.may);
 // On the way to another page the address isn't this page's any more. The list stays as it was until it is gone.
 const q = shallowRef(listQuery(route.query));
 watch(() => route.query, (now) => {
-  if (route.path === "/inventory") q.value = listQuery(now);
+  const next = listQuery(now);
+  if (route.path === "/inventory" && !sameList(next, q.value)) q.value = next;
 });
 await inventory.opens(q.value);
 const at = computed(() => Object.fromEntries(PLACE.flatMap((k) => (q.value[k] ? [[k, q.value[k]]] : []))));
@@ -40,7 +41,11 @@ const tab = computed<ListTab>({
   set: (t) => void router.push(listPath({ customer: q.value.customer, ...at.value, ...(t !== usual.value && { tab: t }) })),
 });
 const listed = computed(() => (tab.value === "hosts" || tab.value === "domains" || tab.value === "applications" ? tab.value : null));
-const change = (over: ListQuery) => router.replace({ path: "/inventory", query: asQuery({ ...without(q.value, "page", ...("page" in over ? [] : ["view" as const])), ...over }) });
+/** The page has it at once, and its address a moment later: whoever presses two filters quickly gets both. */
+function change(over: ListQuery) {
+  q.value = Object.fromEntries(Object.entries({ ...without(q.value, "page", ...("page" in over ? [] : ["view" as const])), ...over }).filter(([, v]) => v));
+  return router.replace({ path: "/inventory", query: asQuery(q.value) });
+}
 
 // ── The list ──
 const PER = ["25", "50", "100", "200"];
@@ -52,7 +57,7 @@ const dir = computed(() => (q.value.dir as "asc" | "desc" | undefined) ?? (DOWN.
 const ask = computed(() => ({ ...filters.value, sort: sort.value, dir: dir.value, page: q.value.page ?? "1", per: PER.includes(per.value) ? per.value : "50" }));
 const list = canFail(await useFetch("/api/inventory/assets", { query: ask, immediate: !!customer.value && !!listed.value, watch: false }));
 watch(ask, () => listed.value && list.refresh());
-const { data: facets, refresh: recount } = await useFetch("/api/inventory/facets", { query: computed(() => ({ customer: customer.value ?? "own", kind: listed.value ? KIND_OF[listed.value] : undefined, ...at.value, state: q.value.state })), immediate: !!customer.value, lazy: true });
+const kinds = computed(() => listFilters(listed.value ?? "hosts", { fields: about.value?.fields ?? [], owner: !about.value?.without.owner, environment: !about.value?.without.environment, inside: may.value.inside }));
 const items = computed(() => list.data.value?.items ?? []);
 const total = computed(() => list.data.value?.total ?? 0);
 const page = computed(() => Number(q.value.page ?? 1));
@@ -108,12 +113,6 @@ onBeforeRouteLeave(() => void remember());
 onMounted(async () => {
   if (!cameBack) return;
   const put = () => body.value && (body.value.$el.scrollTop = cameBack.scroll);
-  // The filters come a moment later, and on a phone they can take one more line above the list.
-  if (!facets.value) watch(facets, async () => {
-    const moved = Math.abs((body.value?.$el.scrollTop ?? 0) - cameBack.scroll) > 1;
-    await nextTick();
-    if (!moved) put();
-  }, { once: true });
   await nextTick();
   put();
 });
@@ -184,11 +183,15 @@ async function added(asset: { id: string }) {
 }
 async function done() {
   chosen.value = [];
-  await Promise.all([list.refresh(), recount(), again(), inventory.refresh()]);
+  await Promise.all([list.refresh(), again(), inventory.refresh()]);
 }
 /** The tags to choose from: what the settings suggest, then what is used here most. */
+const used = shallowRef<string[]>([]);
+watch(tagging, async (on) => {
+  if (on) used.value = await api<{ items: { label: string }[] }>("/api/inventory/facets", { query: { customer: customer.value ?? "own", ...at.value, of: "tag", most: 16 }, quiet: true }).then((p) => p.items.map((t) => t.label), () => []);
+});
 const offered = computed(() => {
-  const names = [...(about.value?.suggested ?? []), ...(facets.value?.tags ?? []).map((t) => t.tag)];
+  const names = [...(about.value?.suggested ?? []), ...used.value];
   return names.filter((t, i) => names.findIndex((x) => x.toLowerCase() === t.toLowerCase()) === i).slice(0, 16);
 });
 const nothingAtAll = computed(() => !!about.value && !about.value.hosts && !about.value.domains && !about.value.applications && !about.value.networks && !PLACE.some((k) => q.value[k]));
@@ -213,7 +216,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
         <div class="flex flex-wrap items-center gap-2 max-sm:[&_svg]:hidden">
           <Button v-if="may.review" size="sm" icon="git-compare" @click="navigateTo(`/inventory/review?customer=${customer}`)">{{ $t("inventory.list.review") }}<span v-if="side.review" class="ml-0.5 rounded-full bg-accent-soft px-1.5 text-2xs font-semibold text-accent-text tabular-nums">{{ formatNumber(side.review) }}</span></Button>
           <Button v-if="may.inside" size="sm" icon="plug" @click="navigateTo(`/inventory/sources?customer=${customer}`)">{{ $t("inventory.list.sources") }}</Button>
-          <Button v-if="listed && !nothingAtAll" size="sm" icon="bookmark" @click="saving = true">{{ $t("inventory.views.save") }}</Button>
+          <Button v-if="listed && !nothingAtAll" size="sm" icon="bookmark" class="max-sm:size-8 max-sm:px-0 max-sm:[&_svg]:!block" :title="$t('inventory.views.save')" @click="saving = true"><span class="max-sm:sr-only">{{ $t("inventory.views.save") }}</span></Button>
           <Button v-if="may.manage" size="sm" square icon="settings" class="!size-8 max-sm:[&_svg]:!block" :aria-label="$t('inventory.settings.open')" :title="$t('inventory.settings.open')" @click="navigateTo(customer && customer !== 'own' ? `/settings/inventory?customer=${customer}` : '/settings/inventory')" />
           <Menu v-if="may.add" :items="addMenu" placement="bottom-end"><Button size="sm" variant="primary" icon="plus">{{ $t("inventory.list.add") }}</Button></Menu>
         </div>
@@ -229,12 +232,11 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
         <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.list.tabs.label')" class="mb-4" />
 
         <template v-if="listed">
-          <InventoryFilters ref="filterBar" v-model:shown="shownColumns" :tab="listed" :query="q" :facets="facets ?? null" :columns="all" @change="change" />
+          <InventoryFilters ref="filterBar" v-model:shown="shownColumns" :tab="listed" :query="q" :filters="kinds" :within="filters" :called="list.data.value?.called ?? {}" :columns="all" @change="change" />
           <LoadFailed v-if="list.error.value" :title="$t('inventory.list.failed')" :again="list.refresh" />
           <LoadingText v-else-if="list.pending.value && !list.data.value">{{ $t("app.filter.loading") }}</LoadingText>
-          <EmptyState v-else-if="!items.length" icon="search" :title="$t(filtered ? 'inventory.list.noMatch' : 'inventory.list.nothing')" :description="$t(filtered ? 'inventory.list.noMatchHelp' : may.add ? 'inventory.list.nothingHelp' : 'inventory.list.nothingYet')">
-            <Button v-if="filtered" @click="change(Object.fromEntries(FILTERS.map((k) => [k, undefined])))">{{ $t("inventory.list.clear") }}</Button>
-          </EmptyState>
+          <InventoryNoMatch v-else-if="!items.length && filtered" :query="q" :filters="kinds" :within="filters" @change="change" />
+          <EmptyState v-else-if="!items.length" icon="search" :title="$t('inventory.list.nothing')" :description="$t(may.add ? 'inventory.list.nothingHelp' : 'inventory.list.nothingYet')" />
           <template v-else>
             <div v-if="chosen.length && may.edit" class="sticky top-2 z-[2] mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-line-strong bg-raised px-3 py-2 text-sm shadow-float" role="status">
               <span class="font-medium text-ink tabular-nums">{{ whole ? $t("inventory.list.allChosen", { count: formatNumber(total) }) : $t("inventory.list.chosen", { count: chosen.length }) }}</span>
@@ -256,7 +258,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
           </template>
         </template>
         <InventorySubnets v-else-if="tab === 'subnets'" :query="q" />
-        <InventoryTags v-else-if="tab === 'tags'" :query="q" :facets="facets ?? null" :tab="usual" />
+        <InventoryTags v-else-if="tab === 'tags'" :query="q" :within="{ customer: customer ?? 'own', ...at }" :tab="usual" />
         <InventoryChangesOf v-else :key="listPath(q)" :query="{ customer: customer ?? 'own', ...at }" />
       </template>
       <AssetSheet v-model:open="adding" :customer="customer" :kind="listed === 'domains' ? 'domain' : listed === 'applications' ? 'application' : 'ip'" :network="about?.space?.kind === 'public' ? undefined : about?.space?.name" @saved="added" />

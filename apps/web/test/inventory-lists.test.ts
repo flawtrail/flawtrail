@@ -111,7 +111,8 @@ describe.skipIf(!hasDb)("the lists of the inventory", () => {
     expect(await keys({ provider: "aws" })).toEqual(["10.42.16.24", "198.51.100.3", "203.0.113.1", "203.0.113.2", "203.0.113.3"]);
     // The heading and the filters above the list count the same ones.
     expect(await ask("inventory/place.get", { as: "ada", query: { customer: aster, ...hostedBy(o.public.id, "aws") } })).toMatchObject({ ips: 3, hosts: 3 });
-    expect((await ask("inventory/facets.get", { as: "ada", query: { customer: aster, kind: "hosts", ...hostedBy(o.public.id, "aws") } })).total).toBe(3);
+    const { items } = await ask("inventory/facets.get", { as: "ada", query: { customer: aster, kind: "hosts", ...hostedBy(o.public.id, "aws"), of: "exposure" } });
+    expect(items.reduce((n: number, v: { count: number }) => n + v.count, 0)).toBe(3);
   });
 
   it("lose no address when networks aren't shown, or aren't for whoever looks", async () => {

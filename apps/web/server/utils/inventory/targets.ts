@@ -1,8 +1,9 @@
 import { OWN_INVENTORY } from "@flawtrail/core/inventory";
-import { and } from "@flawtrail/db";
+import { allOf, and, type On } from "@flawtrail/db";
 import { z } from "zod";
 import type { SessionUser } from "../auth";
-import { assetsWhere, filterSchema } from "../inventory";
+import { filterSchema } from "../inventory";
+import { assetsFor } from "./where";
 
 // Changing many assets at once: those that were ticked, or all that a list shows.
 
@@ -13,9 +14,8 @@ export const targetSchema = z.union([
 
 /** The assets they mean, of those they can see. All of one customer: the policy and the history are kept for each. */
 export async function targetsOf(user: SessionUser, t: z.output<typeof targetSchema>) {
-  const from = db.InventoryAsset.where(inventoryScope(user));
-  const customerId = "ids" in t ? null : await requireInventoryOf(user, t.customer);
-  const assets = await ("ids" in t ? from.where((a) => and(a.id.in(t.ids), a.mergedIntoId.isNull())) : from.where(assetsWhere(customerId, t.filters, await listRules(user, customerId))))
+  const which = "ids" in t ? allOf(inventoryScope(user), (a: On<"InventoryAsset">) => and(a.id.in(t.ids), a.mergedIntoId.isNull())) : await assetsFor(user, await requireInventoryOf(user, t.customer), t.filters);
+  const assets = await db.InventoryAsset.where(which)
     .select("id", "customerId", "type", "key", "name", "tags", "inheritedTags", "state", "winners", "revision")
     .all();
   if (!assets.length) throw sayError(404, "inventory.noAssets");

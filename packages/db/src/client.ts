@@ -69,8 +69,10 @@ function open() {
     connectionTimeoutMillis: WAIT,
     max: Number(process.env.DATABASE_POOL_MAX ?? 10),
     Client: QuickClient,
-    // PostgreSQL 18 and older would compile the longer queries first, which takes longer than running them.
-    onConnect: (c) => c.query("SET jit = off").then(() => undefined),
+    // PostgreSQL 18 and older would compile the longer queries first, which takes longer than running them. Hash tables that
+    // several processes share lie in /dev/shm, and a container has 64 MB of that: a large inventory fails there. They aren't faster. 16 MB
+    // for each keeps them in memory: with PostgreSQL's 4, counting what runs on 500,000 hosts writes files on the way.
+    onConnect: (c) => c.query("SET jit = off; SET enable_parallel_hash = off; SET work_mem = '16MB'").then(() => undefined),
   });
   // One that breaks while nobody uses it. The next one is new; without this the process would end.
   pool.on("error", () => undefined);

@@ -265,6 +265,10 @@
     "searchMore_one": "{{count}} more. Search to find it.",
     "searchMore_other": "{{count}} more. Search to find them.",
     "none": "No options.",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "isNot": "is not",
+    "searchIn": "Search in {{name}}",
+    "searchOthers": "These are the most used. Search to find others.",
+    "write": "Write what to look for."
   }
 }

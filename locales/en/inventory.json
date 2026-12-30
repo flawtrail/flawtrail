@@ -167,7 +167,42 @@
     "day_one": "{{count}} day",
     "day_other": "{{count}} days",
     "whenever": "Any time",
-    "anySystem": "Any system"
+    "anySystem": "Any system",
+    "names": {
+      "exposure": "Exposure",
+      "owner": "Owner",
+      "tag": "Tag",
+      "environment": "Environment",
+      "system": "System",
+      "port": "Open port",
+      "service": "Service",
+      "software": "Software",
+      "os": "Operating system",
+      "hostname": "Hostname",
+      "hosting": "Provider",
+      "regions": "Region",
+      "country": "Country",
+      "asn": "ASN",
+      "finding": "Finding",
+      "source": "Source",
+      "state": "State",
+      "seen": "Seen in the last",
+      "stale": "Not seen for",
+      "first": "New in the last",
+      "changed": "Changed in the last",
+      "expires": "Certificate expires within"
+    },
+    "notKnown": "Not known",
+    "noSystem": "No system",
+    "noPorts": "No open ports",
+    "noHostname": "No hostname",
+    "notSet": "Not set",
+    "findings": {
+      "open": "Open findings",
+      "any": "Any finding",
+      "none": "No findings",
+      "severity": "Open, {{severity}}"
+    }
   },
   "subnets": {
     "network": "Network",
@@ -195,7 +230,9 @@
     "stays_other": "Nothing changes for {{count}} assets.",
     "save": "Change tags",
     "done_one": "Changed the tags of {{count}} asset",
-    "done_other": "Changed the tags of {{count}} assets"
+    "done_other": "Changed the tags of {{count}} assets",
+    "more_one": "The most used tag is shown.",
+    "more_other": "The {{count}} most used tags are shown."
   },
   "changes": {
     "none": "No changes yet",
@@ -1672,5 +1709,11 @@
         "mapped": "Found by the mapping:"
       }
     }
+  },
+  "search": {
+    "help": "Write a part of a name or an address, or a filter:",
+    "filters": "Search and filters",
+    "add": "Add filter",
+    "meant": "The search looks at names and addresses. Did you mean one of these?"
   }
 }
