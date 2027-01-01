@@ -19,6 +19,7 @@ const { checkToken, issueToken, newTokenSchema } = await import("../server/utils
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 vi.stubGlobal("askedForByPerson", () => {});
 vi.stubGlobal("throttle", async () => {});
+vi.stubGlobal("setHeader", () => {});
 vi.stubGlobal("setResponseHeaders", () => {});
 vi.stubGlobal("getHeader", (e: { headers: Record<string, string> }, name: string) => e.headers[name]);
 vi.stubGlobal("keptIp", () => "203.0.113.7");
@@ -37,6 +38,7 @@ const TITLE = "Zebra tokens can be used twice";
 describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", () => {
   let aster: string;
   let portal: string;
+  let endpoint: string;
   let spare: string;
   let findingId: string;
   let traces: string[];
@@ -60,13 +62,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
     const role = (id: string, permissions: Permission[]) => db.Role.create({ id, key: id, name: id, permissions });
     const all: Permission[] = ["inventory.view_all", "inventory.edit", "inventory.review", "inventory.manage", "inventory.export", "inventory.originals", "systems.view_all"];
     await role("reader", all);
+    await role("viewer", ["inventory.view_all"]);
     await role("lead", [...all, "engagements.view_all", "engagements.manage", "findings.write", "agents.manage"]);
     await role("agent", ["agent.submit"]);
-    for (const id of ["reader", "lead"]) await db.User.create({ id, email: `${id}@fjord.example`, name: id, roleId: id });
+    for (const id of ["reader", "lead", "viewer"]) await db.User.create({ id, email: `${id}@fjord.example`, name: id, roleId: id });
     aster = (await db.Customer.create({ key: "ASTER", name: "Aster AS" })).id;
     await db.System.create({ key: "PORTAL", name: "Customer portal", customerId: aster });
     await give([
-      { type: "ip", value: PORTAL, hostname: "portal-01", system: "PORTAL", services: [{ port: 443, name: "https", product: "nginx", version: "1.24" }] },
+      { type: "ip", value: PORTAL, hostname: "portal-01", system: "PORTAL", services: [{ port: 443, name: "https", product: "nginx", version: "1.24", endpoints: [
+        { method: "GET", path: "/v1/status", openapi: { operationId: "readStatus" }, responseSample: { status: "operational" } },
+      ] }] },
       { type: "ip", value: "10.42.16.99" },
       { type: "ip", value: "10.42.16.98" },
       { type: "network", value: "10.42.16.0/24" },
@@ -79,6 +84,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
     const f = await db.Finding.create({ engagementId: e.id, number: 3, title: TITLE, severity: "critical", state: "ready", tags: ["gnu-tag"], affected: [`${PORTAL}:8443`], createdById: "lead" });
     findingId = f.id;
     const service = there(await db.InventoryService.where({ assetId: portal, port: 443 }).first()).id;
+    endpoint = there(await db.InventoryEndpoint.where({ serviceId: service, method: "GET" }).first()).id;
     for (const [assetId, serviceId] of [[portal, ""], [portal, service], [spare, ""]] as const) await db.InventoryFinding.create({ key: `${f.id}:${assetId}:${serviceId}:`, findingId: f.id, assetId, serviceId: serviceId || null, createdById: "lead" });
     // A screenshot that was copied from its evidence, and one that was copied to it.
     const file = await db.Asset.create({ path: "a.png", mime: "image/png", size: 10, sha256: "ab".repeat(32), kind: "inventory", originalName: "portal.png", createdById: "lead" } as never);
@@ -119,6 +125,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
       "inventory/assets/[id]/index.get": one,
       "inventory/assets/[id]/json.get": one,
       "inventory/assets/[id]/merge/index.get": [{ id: portal, query: { with: await asset("10.42.16.98") } }],
+      "inventory/assets/[id]/routes/[endpoint].get": ["sample", "schema"].map((part) => ({ id: portal, params: { endpoint }, query: { part } })),
       "inventory/assets/[id]/separate.get": one,
       "inventory/assets/index.get": [{ query: customer }, { query: { ...customer, q: "Zebra" } }],
       "inventory/changes.get": [{ query: { ...customer, all: "1" } }],
@@ -157,6 +164,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
   it.each(routes.filter((r) => !OTHERS.includes(r)))("isn't there for who may not open it: %s", async (path) => {
     const text = await said("reader", path);
     for (const trace of traces) expect(text, trace).not.toContain(trace);
+  });
+
+  it("checks the asset and original-record permission separately for API route attachments", async () => {
+    const path = "inventory/assets/[id]/routes/[endpoint].get";
+    const request = { as: "viewer", id: portal, params: { endpoint }, query: { part: "sample" } };
+    await expect(ask(path, request)).rejects.toMatchObject({ statusCode: 403 });
+    expect((await ask(path, { ...request, query: { part: "schema" } })).text).toContain("readStatus");
+    expect((await ask(path, { ...request, as: "reader" })).text).toContain("operational");
+    await expect(ask(path, { ...request, as: "reader", id: await asset("10.42.16.98") })).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("is there for who may", async () => {
