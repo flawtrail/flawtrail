@@ -244,6 +244,12 @@ export default defineEventHandler(async (event) => {
           case "search_assets": {
             return mcpToolText(await agentSearchAssets(me, parseArgs(MCP_INPUTS.search_assets, args)));
           }
+          case "get_api_schema_history":
+            return mcpToolText(await agentApiDocuments(me, parseArgs(MCP_INPUTS.get_api_schema_history, args)));
+          case "get_api_schema_diff":
+            return mcpToolText(await agentCompareApis(me, parseArgs(MCP_INPUTS.get_api_schema_diff, args)));
+          case "report_api_schema":
+            return mcpToolText(await agentSaveApi(event, me, parseArgs(MCP_INPUTS.report_api_schema, args)));
           case "get_route_schema_diff": {
             return mcpToolText(await agentSchemaDiff(me, parseArgs(MCP_INPUTS.get_route_schema_diff, args)));
           }

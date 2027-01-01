@@ -121,6 +121,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
       "inventory/assets/[id]/findings.get": [{ id: portal }, { id: portal, query: { q: "Zebra" } }],
       "inventory/assets/[id]/history.get": one,
       "inventory/assets/[id]/history/[change].get": changes.map((c) => ({ id: portal, params: { change: c.id } })),
+      "inventory/assets/[id]/schemas.get": [{ id: portal, query: { part: "list" } }],
       "inventory/assets/[id]/images.get": one,
       "inventory/assets/[id]/index.get": one,
       "inventory/assets/[id]/json.get": one,
@@ -167,6 +168,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
   });
 
   it("checks the asset and original-record permission separately for API route attachments", async () => {
+    await expect(ask("inventory/assets/[id]/schemas.get", { as: "viewer", id: portal, query: { part: "download", apiId: "hidden", version: 1 } })).rejects.toMatchObject({ statusCode: 403 });
     const path = "inventory/assets/[id]/routes/[endpoint].get";
     const request = { as: "viewer", id: portal, params: { endpoint }, query: { part: "sample" } };
     await expect(ask(path, request)).rejects.toMatchObject({ statusCode: 403 });

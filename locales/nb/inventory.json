@@ -1985,7 +1985,34 @@
       "changed": "Endret"
     },
     "saveVersion": "Last ned v{{v}}",
-    "full": "Hele API-skjemaet",
-    "fullHelp": "Kun observerte ruter på {{host}}"
+    "full": "Observerte ruter",
+    "fullHelp": "OpenAPI laget fra lagrede ruter på {{host}}"
+  },
+  "apiFiles": {
+    "title": "API-skjema",
+    "save": "Last opp OpenAPI",
+    "upload": "Last opp en versjon",
+    "pick": "Velg fil",
+    "about": "Behold den opprinnelige JSON- eller YAML-filen for denne verten og tjenesten. Fjern hemmeligheter og personopplysninger før opplasting.",
+    "types": "UTF-8 JSON eller YAML · Opptil 5 MiB",
+    "host": "Vert",
+    "service": "Tjeneste",
+    "version": "Lagret versjon",
+    "routeCount": "{{n}} ruter",
+    "compare": "Sammenlign API-versjoner",
+    "compareShort": "Sammenlign",
+    "none": "Last opp en fullstendig OpenAPI-fil for å følge endringer i alle rutene.",
+    "noUploads": "Ingen fullstendige API-dokumenter er lastet opp.",
+    "saved": "Lagret versjon {{v}}",
+    "already": "Denne filen er allerede den nyeste versjonen.",
+    "loadError": "Kunne ikke hente lagrede API-skjemaer.",
+    "all": "Alle endringer",
+    "unchanged": "Ingen dokumenterte ruter ble endret.",
+    "indirect": "Delt definisjon",
+    "sections": "Andre deler",
+    "note": "Endringer i dokumentene alene bekrefter ikke hva som er i drift.",
+    "older": "Last inn eldre versjoner",
+    "empty": "Ingen ruter passer med dette filteret.",
+    "uploadError": "Velg en UTF-8-fil i JSON eller YAML på opptil 5 MiB."
   }
 }

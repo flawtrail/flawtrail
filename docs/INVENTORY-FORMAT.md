@@ -248,12 +248,46 @@ untrusted input. Neither tool returns the document or a response sample.
 
 Internal users with inventory export permission can download the full saved
 operation for a version, including from the comparison. Under **OpenAPI**,
-**Download** also offers an OpenAPI 3.1 JSON file assembled from the currently
+**Download → Observed routes** offers an OpenAPI 3.1 JSON file assembled from the currently
 observed operations with saved schemas for that service and host. It excludes
 missing or removed routes and samples. The original API-wide document,
 shared components and external references cannot be reconstructed from
 individual operations. References stay as supplied and may be unresolved.
 The generated file uses `x-connect` for CONNECT.
+
+### Original OpenAPI documents
+
+Open an asset's **API routes** and choose **Upload OpenAPI**. Choose the existing
+service and virtual host that this document describes. Each host on a service
+has its own version history. The selected version downloads in one click.
+**Compare** shows added, removed and changed method/path pairs, including
+operations affected by shared path parameters, inherited security or changes
+to locally referenced components. Select a count to filter the list. These
+are changes in the document. Uploading it never marks a live route as removed.
+
+The original is stored verbatim, including descriptions, examples and comments.
+Remove credentials and personal data before uploading. Use UTF-8 JSON or YAML
+with `info` and `paths` (OpenAPI 3.x or Swagger 2.0, up to 5 MiB, 64 levels and
+300,000 values). Use inline path items or local component path items. YAML
+aliases are disabled. No remote references are loaded. A byte-identical repeat
+of the latest file reuses that version. Reverting to an older file creates a
+new version. Retention follows the inventory history setting on each upload.
+Originals require both original-record and export permission in an internal
+session. They are omitted from ordinary inventory exports and agent results.
+
+A trusted source with both inventory rights can send a complete version to
+`POST /api/v1/inventory/assets/{id}/schemas`. Supply the existing service
+`port`, optional `transport` (default tcp), `host` and the exact file contents
+as the JSON string `original`. MCP `report_api_schema` accepts the same fields
+plus `asset`. Only submit a document you have permission to store.
+
+Call `get_api_schema_history` with `asset` and, for multiple documents, the
+returned `apiId`. Each version has a download link for a signed-in user.
+Pass `nextBefore` as `before` to see earlier pages. For `get_api_schema_diff`,
+supply `asset`, `apiId`, `from` and `to`. Optionally filter by `kind` or use
+`method` and `path` to get an explicit presence check in each version. Follow
+`nextPage` as `page` for more than 25 changes. The comparison covers documented
+HTTP operations under `paths`, independent of the scanner timeline.
 
 ## CSV
 

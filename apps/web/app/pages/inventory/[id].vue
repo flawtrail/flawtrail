@@ -41,7 +41,7 @@ const counts = computed<Partial<Record<AssetTab, number>>>(() => ({
 }));
 const tabs = computed(() => {
   const names: AssetTab[] = TABS[a.value.type].filter((t) => t !== "ports" || !a.value.without.services);
-  if (counts.value.routes) names.splice(names.includes("ports") ? names.indexOf("ports") + 1 : names.length, 0, "routes");
+  if (counts.value.routes || (a.value.may.inside && !a.value.without.endpoints && a.value.services.length)) names.splice(names.includes("ports") ? names.indexOf("ports") + 1 : names.length, 0, "routes");
   names.push("findings", "screenshots");
   if (a.value.may.inside) names.push("notes", "history");
   return names.map((t) => ({ value: t, label: $t(`inventory.asset.tabs.${t}`), count: counts.value[t] }));

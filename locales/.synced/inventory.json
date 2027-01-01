@@ -1985,7 +1985,34 @@
       "changed": "Changed"
     },
     "saveVersion": "Download v{{v}}",
-    "full": "Full API schema",
-    "fullHelp": "Observed routes with schemas on {{host}}"
+    "full": "Observed routes",
+    "fullHelp": "OpenAPI generated from saved routes on {{host}}"
+  },
+  "apiFiles": {
+    "title": "API schema",
+    "save": "Upload OpenAPI",
+    "upload": "Upload a version",
+    "pick": "Choose file",
+    "about": "Keep the original JSON or YAML for this host and service. Remove secrets and personal data before uploading.",
+    "types": "UTF-8 JSON or YAML · Up to 5 MiB",
+    "host": "Host",
+    "service": "Service",
+    "version": "Saved version",
+    "routeCount": "{{n}} routes",
+    "compare": "Compare API versions",
+    "compareShort": "Compare",
+    "none": "Upload a complete OpenAPI file to track changes across all routes.",
+    "noUploads": "No complete API documents have been uploaded.",
+    "saved": "Saved version {{v}}",
+    "already": "This file is already the latest version.",
+    "loadError": "Couldn’t load the saved API schemas.",
+    "all": "All changes",
+    "unchanged": "No documented routes changed.",
+    "indirect": "Shared definition",
+    "sections": "Other sections",
+    "note": "Changes in the documents alone don’t confirm what is deployed.",
+    "older": "Load older versions",
+    "empty": "No routes match this filter.",
+    "uploadError": "Choose a UTF-8 JSON or YAML file up to 5 MiB."
   }
 }

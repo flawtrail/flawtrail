@@ -128,7 +128,7 @@ describe.skipIf(!hasDb)("the asset inventory with an API key", () => {
       expect(await listEngagementsFor(me, true)).toEqual([]);
       await expect(engagementBrief(me, shop)).rejects.toMatchObject({ statusCode: 404 });
       expect((await inventoriesOpenTo(me)).map((w) => w.name)).toEqual(["Aster AS"]);
-      expect(MCP_TOOLS.filter((t) => agentMayUse(me, t.name)).map((t) => t.name)).toEqual(expect.arrayContaining(["list_inventories", "search_assets", "get_asset", "get_route_history", "get_route_schema_diff", "report_assets"]));
+      expect(MCP_TOOLS.filter((t) => agentMayUse(me, t.name)).map((t) => t.name)).toEqual(expect.arrayContaining(["list_inventories", "search_assets", "get_asset", "get_route_history", "get_route_schema_diff", "get_api_schema_diff", "get_api_schema_history", "report_api_schema", "report_assets"]));
     });
 
     it("has to be said, and is never more than whoever makes the key can open", async () => {
@@ -452,6 +452,7 @@ describe.skipIf(!hasDb)("the asset inventory with an API key", () => {
       await expect(add(key, mine.id, {}, Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>"))).rejects.toMatchObject({ statusCode: 415 });
       const blind = await make(["inventory"], [aster]);
       await expect(add(blind, mine.id)).rejects.toMatchObject({ statusCode: 403 });
+      expect(agentMayUse(await blind.as(), "report_api_schema")).toBe(false);
       expect(agentMayUse(await blind.as(), "add_asset_screenshot")).toBe(false);
       expect(agentMayUse(await key.as(), "add_asset_screenshot")).toBe(true);
       await expect((await make(["inventory_read"], [aster])).as("inventory")).rejects.toMatchObject({ statusCode: 403 });

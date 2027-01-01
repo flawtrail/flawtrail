@@ -276,7 +276,10 @@
       "slow": "The AI took too long. Try again.",
       "notYours": "Only the engagement's testers can use the assistant here."
     },
-    "routeMissing": "This route attachment is unavailable."
+    "routeMissing": "This route attachment is unavailable.",
+    "apiInvalid": "Choose a valid OpenAPI document with info and paths in UTF-8 JSON or YAML, up to 5 MiB. YAML aliases are not supported.",
+    "apiMissing": "This API version is unavailable.",
+    "apiService": "Add the service to this asset first."
   },
   "inventoryFile": {
     "empty": "That file is empty.",

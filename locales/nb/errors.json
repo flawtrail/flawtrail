@@ -276,7 +276,10 @@
       "slow": "AI-en brukte for lang tid. Prøv igjen.",
       "notYours": "Bare testerne i oppdraget kan bruke assistenten her."
     },
-    "routeMissing": "Rutevedlegget er ikke tilgjengelig."
+    "routeMissing": "Rutevedlegget er ikke tilgjengelig.",
+    "apiInvalid": "Velg en gyldig OpenAPI-fil med info og paths i UTF-8 JSON eller YAML, maks 5 MiB. YAML-aliaser støttes ikke.",
+    "apiMissing": "Denne API-versjonen er ikke tilgjengelig.",
+    "apiService": "Legg til tjenesten på enheten først."
   },
   "inventoryFile": {
     "empty": "Filen er tom.",

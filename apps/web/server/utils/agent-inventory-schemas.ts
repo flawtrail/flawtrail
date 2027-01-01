@@ -48,6 +48,24 @@ export const agentAssetQuery = z.object({
   customer,
   network: words(120, "The name of the internal network it is in, when the same address is in several."),
 });
+const apiId = z.string().min(1).max(64).describe("API id from get_api_schema_history.");
+const revision = z.number().int().positive().max(2147483647);
+export const apiUpload = z.object({
+  port: z.number().int().min(0).max(65535).describe("Existing service port."),
+  transport: z.enum(TRANSPORTS).default("tcp"),
+  host: z.string().trim().min(1).max(253).regex(/^[a-zA-Z0-9.:-]+$/).toLowerCase().describe("Virtual host without scheme or port."),
+  original: z.string().min(1).max(5 * 1024 * 1024).describe("Original UTF-8 OpenAPI JSON or YAML text. Stored verbatim. Do not include secrets or personal data."),
+});
+export const apiComparison = z.object({
+  apiId, from: revision, to: revision, page: revision.default(1),
+  kind: z.enum(["added", "removed", "changed"]).optional(),
+  path: z.string().min(1).max(1000).optional().describe("Exact template. Include method as well to check presence in both versions."),
+  method: z.enum(HTTP_METHODS).optional(),
+});
+export const agentApiHistory = agentAssetQuery.extend({ apiId: apiId.optional(), before: revision.optional() });
+export const agentApiChanges = agentAssetQuery.extend(apiComparison.shape);
+export const agentApiUpload = agentAssetQuery.extend(apiUpload.shape);
+
 export const agentRouteQuery = agentAssetQuery.extend({
   method: z.enum(HTTP_METHODS).optional().describe("Include the method when multiple operations share this path."),
   path: z.string().min(1).max(1000).regex(/^\/(?!\/)[^?#\s]*$/).describe("The exact stored path or template, without query or fragment."),

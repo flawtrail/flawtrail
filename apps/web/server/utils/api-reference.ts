@@ -2,7 +2,7 @@ import { FINDING_STATES, type TokenRight } from "@flawtrail/core";
 import { REQUEST_STATES } from "@flawtrail/plugin-kit";
 import { z } from "zod";
 import { RESOURCES } from "./oauth";
-import { agentAssetsQuery, agentExportQuery, agentFileQuery, agentInventoryReportShape, agentNetworksQuery, agentPictureAbout } from "./agent-inventory-schemas";
+import { apiUpload, agentAssetsQuery, agentExportQuery, agentFileQuery, agentInventoryReportShape, agentNetworksQuery, agentPictureAbout } from "./agent-inventory-schemas";
 import { MCP_TOOLS, agentCancelSchema, agentChangesQuery, agentCommentSchema, agentEvidenceBatchSchema, agentEvidencePatchSchema, agentEvidenceQuery, agentFindingSchema, agentFindingUpdateSchema, agentImportSchema, agentLeadChangeSchema, agentLeadQuery, agentLeadSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNewEngagementSchema, agentNewSectionSchema, agentNewThemeSchema, agentNoteSchema, agentReportSchema, agentReportUpdateSchema, agentSectionSchema, agentThemeCheckSchema, agentThemePreviewQuery, agentThemeQuery, agentThemeSchema, agentThemeReferenceQuery, agentUploadSchema } from "./agent-tools";
 
 // The agent API (/api/v1) described once, from the same zod schemas its routes
@@ -694,6 +694,18 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
       screenshots: 1,
       url: "https://pentest.example.com/inventory/cm…",
     },
+  },
+  {
+    id: "save-openapi",
+    method: "post",
+    path: "/api/v1/inventory/assets/{id}/schemas",
+    summary: "Save an original OpenAPI document",
+    description: "Upload UTF-8 JSON or YAML as a string on an existing service. Requires inventory read and write permissions and a trusted source. Remove credentials before uploading. The original is stored verbatim. An identical latest version is reused.",
+    needs: "inventory",
+    params: [assetId],
+    body: schemaOf(apiUpload),
+    status: 200,
+    example: { apiId: "cm…", version: 3, routes: 41, already: false },
   },
   {
     id: "list-screenshots",

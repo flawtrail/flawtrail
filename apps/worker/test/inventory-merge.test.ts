@@ -117,6 +117,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("merging and separating assets",
     expect(await count(db.InventoryChange.where({ assetId: a.id, what: "environment", kind: "filled" }))).toBe(1);
   });
 
+  it("moves complete API histories with a shared service and puts them back on undo", async () => {
+    const { kept, gone, service } = await two();
+    const a = await service(kept.id, 443), b = await service(gone.id, 443);
+    const doc = await db.InventoryApi.create({ serviceId: b.id, host: "admin.aster.example" });
+    const latest = () => db.InventoryApi.where({ id: doc.id }).select("serviceId").first();
+    const { mergeId } = await mergeAssets(db, kept.id, gone.id, by);
+    expect(await latest()).toEqual({ serviceId: a.id });
+    await undoMerge(db, mergeId, by);
+    expect(await latest()).toEqual({ serviceId: b.id });
+  });
+
   it("undoes it, and both are as they were", async () => {
     const { kept, gone, service } = await two();
     await findingFor(gone.id, (await service(gone.id, 443)).id, { assetId: kept.id, service: (await service(kept.id, 443)).id });

@@ -461,6 +461,9 @@ Either way in, it has these tools:
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `list_inventories` | Whose asset inventory it can work in. This and the next five need [permissions of their own](#when-it-works-in-the-asset-inventory) |
 | `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so. `q` takes [the same filters as the search in the app](INVENTORY.md#find-what-you-look-for), such as `port:443 software:nginx<1.25.4 -tag:PCI`, and then each asset has the software that fits in `matches` |
+| `get_api_schema_history` | Lists uploaded OpenAPI versions and links that an authorized user can open |
+| `get_api_schema_diff` | Compares all documented routes or checks one method and path in two versions |
+| `report_api_schema` | Stores an original OpenAPI file for an existing host and service |
 | `get_route_schema_diff` | Compares two saved schemas on one route by field path, with counts for additions, removals and changes |
 | `get_route_history` | Reads the recorded state and schema versions of one method and path, newest first |
 | `report_assets` | Adds assets it found, or what is new about known ones |

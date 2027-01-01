@@ -33,8 +33,8 @@ export const agentMay = (agent: SessionUser, ...rights: readonly TokenRight[]): 
 /** Whether a tool is in its list: one that only reads, or that its key or connection allows. */
 export const agentMayUse = (agent: SessionUser, tool: McpToolName): boolean => {
   const needs = toolNeeds(tool);
-  // A picture goes with an asset that is there, and only who can read there may know that it is.
-  if (tool === "add_asset_screenshot" && !agentMay(agent, "inventory_read")) return false;
+  // A picture or original API document goes with an asset that is there, and only who can read there may know that it is.
+  if ((tool === "add_asset_screenshot" || tool === "report_api_schema") && !agentMay(agent, "inventory_read")) return false;
   return !needs || agentMay(agent, ...needs);
 };
 

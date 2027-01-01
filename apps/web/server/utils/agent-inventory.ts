@@ -5,8 +5,9 @@ import type { H3Event } from "h3";
 import type { z } from "zod";
 import { inInventory, inventoryCustomers, inventoryScope } from "./access";
 import type { AgentAudit } from "./agent";
+import { apiChanges, apiDocuments, apiVersions, saveApiDocument } from "./inventory/api-documents";
 import { routeHistory, routesShown, schemaDiff } from "./inventory/route-history";
-import type { agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
+import type { agentApiHistory, agentApiChanges, agentApiUpload, agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
 import { agentMay } from "./agent-rights";
 import type { SessionUser } from "./auth";
 import { filterSchema, listRules, type Filters } from "./inventory";
@@ -376,11 +377,41 @@ function detailFor(a: AssetDetail) {
 }
 export type AgentAsset = ReturnType<typeof detailFor>;
 
-/** Exact lookup of a known route on an accessible asset, without loading its siblings or any documents. */
-async function knownRoute(agent: SessionUser, q: z.infer<typeof agentRouteQuery>) {
+async function documentAsset(agent: SessionUser, q: z.infer<typeof agentAssetQuery>) {
   assertAgentMay(agent, "inventory_read");
   const asset = await assetCalled(agent, q);
   if (!(await routesShown(asset.customerId))) agentError(403, "Inventory endpoints are hidden.");
+  return asset;
+}
+
+export async function agentApiDocuments(agent: SessionUser, q: z.infer<typeof agentApiHistory>) {
+  const asset = await documentAsset(agent, q);
+  const apis = await apiDocuments(asset.id);
+  const apiId = q.apiId ?? (apis.length === 1 ? apis[0]?.id : undefined);
+  if (!apiId) return { asset: asset.id, apis };
+  if (!apis.some(a => a.id === apiId)) agentError(404, "No matching API.");
+  const history = await apiVersions(asset.id, apiId, q.before);
+  const link = `${publicOrigin() ?? ""}/api/inventory/assets/${asset.id}/schemas?part=download&apiId=${apiId}&version=`;
+  return { asset: asset.id, apis, apiId, nextBefore: history.nextBefore,
+    versions: history.versions.map(v => ({ ...v, downloadForUser: link + v.version })) };
+}
+
+export async function agentCompareApis(agent: SessionUser, q: z.infer<typeof agentApiChanges>) {
+  const asset = await documentAsset(agent, q);
+  return { asset: asset.id, ...await apiChanges(asset.id, q) };
+}
+
+export async function agentSaveApi(event: H3Event, agent: SessionUser, q: z.infer<typeof agentApiUpload>) {
+  assertAgentMay(agent, "inventory");
+  const asset = await documentAsset(agent, q);
+  const source = await sourceOf(agent);
+  if (!reachesCustomer(source, asset.customerId) || source.may.sees !== "auto") agentError(403, "API uploads require a trusted source for this inventory.");
+  return saveApiDocument(event, agent, asset, q);
+}
+
+/** Exact lookup of a known route on an accessible asset, without loading its siblings or any documents. */
+async function knownRoute(agent: SessionUser, q: z.infer<typeof agentRouteQuery>) {
+  const asset = await documentAsset(agent, q);
   const matches = await db.InventoryEndpoint.where({ path: q.path }).where(e => q.method ? e.method.eq(q.method) : e.method.neq(""))
     .where(e => and(q.host !== undefined ? e.host.eq(q.host.toLowerCase()) : everything(),
       e.service.some(s => and(s.assetId.eq(asset.id), q.port !== undefined ? s.port.eq(q.port) : everything(), s.transport.eq(q.transport)))))

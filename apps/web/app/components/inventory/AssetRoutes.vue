@@ -85,7 +85,8 @@ watch([item, part], load);
 </script>
 
 <template>
-  <section class="routes" :class="{ drill: picked && item }" :aria-label="$t('inventory.routes.title')">
+  <AssetApiDocuments v-if="asset.may.inside && (!narrow || !picked)" :asset="asset" />
+  <section v-if="all.length" class="routes" :class="{ drill: picked && item }" :aria-label="$t('inventory.routes.title')">
     <div class="route-list">
       <div class="mb-3 flex items-center gap-2.5">
         <TextField v-model="query" type="search" icon="search" class="min-w-0 flex-1" :placeholder="$t('inventory.routes.find')" :aria-label="$t('inventory.routes.find')" />

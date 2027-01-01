@@ -2460,6 +2460,7 @@ model InventoryService {
   lastSeenAt Moment
 
   endpoints InventoryEndpoint[]
+  apis InventoryApi[]
   observations InventoryObservation[]
   certificates InventoryCertificateUse[]
   exposures InventoryExposure[]
@@ -2469,6 +2470,35 @@ model InventoryService {
 
   @@index([assetId, transport, port], map: "InventoryService_assetId_transport_port_key", unique: true)
   @@index([port, assetId], map: "InventoryService_port_assetId_idx", where: sql`(state = 'open'::text)`)
+}
+
+/// A complete API document belongs to one service and virtual host.
+model InventoryApi {
+  id Id @id
+  serviceId String
+  service InventoryService @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryApi_service_host")
+  host String
+  versions InventoryApiVersion[]
+
+  @@index([serviceId, host], map: "InventoryApi_service_host", unique: true)
+}
+
+/// Only an explicit upload can create an original. Never include the body in inventory records.
+model InventoryApiVersion {
+  id Id @id
+  apiId String
+  api InventoryApi @relation(fields: [apiId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryApiVersion_api_version")
+  version Int
+  createdAt Moment
+  byId String
+  format String
+  bytes Int
+  digest String
+  routes Int
+  manifest Jsonb
+  original String
+
+  @@index([apiId, version], map: "InventoryApiVersion_api_version", unique: true)
 }
 
 /// One row on a meaningful change. Only schema changes carry a document. No response samples here.

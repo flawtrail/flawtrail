@@ -23,7 +23,7 @@ const LISTS = ["tags", "tagsOff", "names"];
 type Raw = Record<string, unknown> & { id: string };
 
 /** What hangs on an asset and goes along with it. */
-const ALONG = ["InventoryService", "InventoryEndpoint", "InventoryObservation", "InventoryRecord", "InventoryRelation", "InventoryDns", "InventoryCertificateUse", "InventoryExposure", "InventoryImage", "InventoryNote", "InventoryFinding", "InventorySnapshot", "InventoryProposal"] as const;
+const ALONG = ["InventoryService", "InventoryApi", "InventoryEndpoint", "InventoryObservation", "InventoryRecord", "InventoryRelation", "InventoryDns", "InventoryCertificateUse", "InventoryExposure", "InventoryImage", "InventoryNote", "InventoryFinding", "InventorySnapshot", "InventoryProposal"] as const;
 type Along = (typeof ALONG)[number];
 
 interface Moved {
@@ -127,6 +127,17 @@ class Move {
       return { row: there, is: { ...facts, ...both(s, there) } };
     }));
     if (!same.length) return;
+
+    // Move a document's identity with its service, never copying the originals into the undo journal.
+    // When both have a document for the same host, keep their histories separate like endpoint journals.
+    const docs = await read(tx, "InventoryApi", sql`t."serviceId" = ${any(same.map((x) => x.s.id))}`);
+    if (docs.length) {
+      const taken = new Set((await read(tx, "InventoryApi", sql`t."serviceId" = ${any(same.map((x) => x.there.id))}`)).map(d => canonical([d.serviceId, d.host])));
+      await this.go("InventoryApi", docs.flatMap(row => {
+        const serviceId = this.services.get(row.serviceId as string)!;
+        return taken.has(canonical([serviceId, row.host])) ? [] : [{ row, to: { serviceId } }];
+      }));
+    }
 
     const place = (e: Raw) => canonical([this.services.get(e.serviceId as string) ?? e.serviceId, e.host, e.path, e.kind, e.method]);
     const [ends, there] = await Promise.all([read(tx, "InventoryEndpoint", sql`t."serviceId" = ${any(same.map((x) => x.s.id))}`), read(tx, "InventoryEndpoint", sql`t."serviceId" = ${any(same.map((x) => x.there.id))}`)]);
@@ -391,7 +402,7 @@ export async function undoMerge(db: Db, mergeId: string, by: By): Promise<Undone
         if (!n) return [];
         if (table === "InventoryRelation") return [{ id: r.id, ...Object.fromEntries((["fromId", "toId"] as const).filter((k) => r[k] === gone.id && n[k] === kept.id).map((k) => [k, gone.id])) }];
         // One that somebody took elsewhere since stays there.
-        return table === "InventoryEndpoint" || n.assetId === kept.id ? [r] : [];
+        return table === "InventoryEndpoint" || table === "InventoryApi" || n.assetId === kept.id ? [r] : [];
       });
       await set(tx, table, back);
     }

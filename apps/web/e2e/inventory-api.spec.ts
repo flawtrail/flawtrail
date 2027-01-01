@@ -177,7 +177,7 @@ test("a key that only adds hears nothing about what is there, and other keys see
   expect((await rpc<{ tools: { name: string }[] }>(other, "tools/list")).tools.map((t) => t.name).filter((n) => /asset|inventor/.test(n))).toEqual([]);
 });
 
-test("method-specific routes from scanners and MCP keep samples out of summaries", async ({ page }, info) => {
+async function reportingAgent() {
   const { token } = await ok<{ token: { secret: string } }>(await admin.post("/api/agents", {
     data: { name: NAME, token: { name: NAME, rights: ["inventory", "inventory_read"], all: false, engagementIds: [], inventoryOf: [aster.id], expiresInDays: 1 } },
   }));
@@ -187,6 +187,11 @@ test("method-specific routes from scanners and MCP keep samples out of summaries
   const { id } = there(await db.User.where({ name: NAME }).select("id").first());
   const source = there(await db.InventorySource.where({ key: `agent:${id}` }).first());
   await db.InventorySource.where({ id: source.id }).updateFirst({ rules: { ...(source.rules as object), creates: "auto" } });
+  return { agent, url };
+}
+
+test("method-specific routes from scanners and MCP keep samples out of summaries", async ({ page }, info) => {
+  const { agent, url } = await reportingAgent();
   const service = (endpoints: object[]) => ({ ...host, hostname: "api.aster.example", services: [{ port: 443, name: "https", tls: true, endpoints }] });
   const path = "/v1/accounts/{id}";
   const route = { host: "api.aster.example", path, auth: "required", apiVersion: "v1", method: "GET" };
@@ -239,7 +244,7 @@ test("method-specific routes from scanners and MCP keep samples out of summaries
   await page.getByRole("tab", { name: "OpenAPI" }).click();
   const whole = page.waitForEvent("download");
   await page.locator(".route-info").getByRole("button", { name: "Download" }).click();
-  await page.getByRole("menuitem", { name: /Full API schema/ }).click();
+  await page.getByRole("menuitem", { name: /Observed routes/ }).click();
   expect(JSON.parse(await readFile(await (await whole).path(), "utf8"))).toMatchObject({ openapi: "3.1.0", paths: { [path]: { get: read.openapi } } });
   if (info.project.name === "mobile") await page.getByRole("button", { name: "All routes" }).click();
   await page.getByRole("combobox", { name: "HTTP method" }).click();
@@ -346,4 +351,74 @@ test("method-specific routes from scanners and MCP keep samples out of summaries
   expect(Object.keys(paths)).toHaveLength(32);
   expect(paths[path]).toEqual({ get: read.openapi, patch: { operationId: "patchAccount" } });
   for (const row of batch) expect(paths[row.path]).toEqual({ get: row.openapi });
+});
+
+test("original API documents round trip across UI, scanner and MCP with isolated version histories", async ({ page }) => {
+  const { agent, url } = await reportingAgent();
+  await ok(await agent.post(url, { data: report([{ ...host, hostname: "api.aster.example" }]) }));
+  const asset = (await ok<Found>(await agent.get(url))).assets[0]!.id;
+  const scope = { asset, port: 443, host: "api.aster.example" };
+  const first = "\uFEFF# Approved release\r\nopenapi: 3.1.0\r\ninfo: { title: Aster, version: '1' }\r\npaths:\r\n  /api/secret-path:\r\n    get: { responses: {} }\r\n  /orders:\r\n    post: { summary: First, responses: {} }\r\n";
+  const next = JSON.stringify({ openapi: "3.1.0", info: { title: "Aster", version: "2" }, paths: {
+    "/orders": { post: { summary: "New order", responses: {} }, get: { responses: {} } },
+  }, components: { schemas: { Receipt: { type: "string", example: "original-only" } } } }, null, 2) + "\n";
+  await page.goto(`/inventory/${asset}?tab=routes`);
+  await hydrated(page);
+  const panel = page.getByRole("region", { name: "API schema", exact: true });
+  await panel.getByRole("button", { name: "Upload OpenAPI" }).click();
+  const form = page.getByRole("dialog", { name: "Upload OpenAPI" });
+  await form.getByLabel("Host", { exact: true }).fill(scope.host);
+  await form.locator("input[type=file]").setInputFiles({ name: "release.yaml", mimeType: "application/yaml", buffer: Buffer.from(first) });
+  await form.getByRole("button", { name: "Upload a version" }).click();
+  await expect(panel.getByRole("button", { name: "Download v1" })).toBeVisible();
+  const upload = `${url}/${asset}/schemas`;
+  const data = { host: scope.host, port: 443, original: next };
+  const results = await Promise.all([agent.post(upload, { data }).then(ok), agent.post(upload, { data }).then(ok)]);
+  expect(results.map(r => r.already).sort()).toEqual([false, true]);
+  const apiId = results[0]!.apiId;
+  expect(results[1]).toMatchObject({ apiId, version: 2, routes: 2 });
+  const again = await use(agent, "report_api_schema", { ...scope, original: next });
+  expect(again.error, again.text).toBeUndefined();
+  expect(JSON.parse(again.text)).toMatchObject({ already: true, version: 2 });
+  const listed = await use(agent, "get_api_schema_history", { asset });
+  expect(listed.text).not.toMatch(/original-only|Approved release|New order/);
+  const versions = JSON.parse(listed.text).versions;
+  expect(versions).toHaveLength(2);
+  expect(versions[0]).toMatchObject({ version: 2, format: "json", routes: 2 });
+  expect(versions[1]).toMatchObject({ version: 1, format: "yaml", routes: 2 });
+  const link = versions[0].downloadForUser as string;
+  const local = new URL(link, "https://example.invalid");
+  const target = local.pathname + local.search;
+  expect((await agent.get(target)).status()).toBe(401);
+  expect(await (await admin.get(target)).body()).toEqual(Buffer.from(next));
+  expect((await admin.get(target.replace("version=2", "version=99"))).status()).toBe(404);
+  const diff = { asset, apiId, from: 1, to: 2 };
+  const changed = await use(agent, "get_api_schema_diff", diff);
+  expect(changed.text).not.toMatch(/original-only|Approved release|New order/);
+  expect(JSON.parse(changed.text)).toMatchObject({ counts: { added: 1, removed: 1, changed: 1 } });
+  const lookup = await use(agent, "get_api_schema_diff", { ...diff, method: "GET", path: "/api/secret-path" });
+  expect(JSON.parse(lookup.text)).toMatchObject({ presence: { from: true, to: false }, changes: [{ kind: "removed" }] });
+  expect((await use(agent, "get_api_schema_diff", { ...diff, asset: host.value, customer: orbit.key })).error).toBeTruthy();
+  expect((await use(agent, "get_api_schema_diff", { ...diff, apiId: "unknown" })).error).toBeTruthy();
+  expect(await (await admin.get("/api/inventory/assets/" + asset)).text()).not.toMatch(/original-only|Approved release|New order/);
+
+  await page.reload();
+  await hydrated(page);
+  await panel.getByRole("button", { name: "Compare" }).click();
+  const dialog = page.getByRole("dialog", { name: "Compare API versions" });
+  await expect(dialog.getByRole("listitem")).toHaveCount(3);
+  await expectNoHorizontalOverflow(page);
+  await expectUsable(page, "API version comparison");
+  await dialog.getByRole("button", { name: "1 Removed" }).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(1);
+  await expect(dialog.getByRole("listitem")).toContainText("/api/secret-path");
+  await page.keyboard.press("Escape");
+  await panel.getByRole("combobox", { name: "Saved version" }).click();
+  await page.getByRole("option", { name: /v1 ·/ }).click();
+  const saved = page.waitForEvent("download");
+  await panel.getByRole("button", { name: "Download v1" }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toMatch(/-v1\.yaml$/);
+  expect(await readFile(await file.path())).toEqual(Buffer.from(first));
+  await expectNoHorizontalOverflow(page);
 });

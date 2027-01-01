@@ -157,6 +157,8 @@ export const TABLES: Record<ModelName, Fate> = {
   InventoryService: { fate: "other" },
   InventoryEndpoint: { fate: "other" },
   InventoryRouteRevision: { fate: "other" },
+  InventoryApi: { fate: "other" },
+  InventoryApiVersion: { fate: "other" },
   InventoryObservation: { fate: "other" },
   InventoryRecord: { fate: "other" },
   InventoryRelation: { fate: "other" },
