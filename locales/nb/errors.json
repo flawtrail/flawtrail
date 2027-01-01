@@ -1,4 +1,11 @@
 {
+  "boards": {
+    "missing": "Denne tavlen er ikke tilgjengelig.",
+    "readOnly": "Her kan du bare lese tavler.",
+    "conflict": "En nyere versjon av tavlen er tilgjengelig.",
+    "scope": "Kopier til et oppdrag for denne kunden eller lag en kopi i samme oppdrag.",
+    "history": "Denne versjonen er ikke lenger tilgjengelig."
+  },
   "signIn": {
     "needed": "Logg inn for å fortsette.",
     "nobody": "Innloggingstjenesten sendte ikke kontoopplysningene dine. Kontakt administratoren.",

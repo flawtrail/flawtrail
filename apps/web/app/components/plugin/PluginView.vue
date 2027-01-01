@@ -8,7 +8,7 @@ import type { InboxDetail } from "~/components/inbox/InboxPreview.vue";
 // nothing loaded or fetched, no way into this page. It asks for things over a message channel,
 // and this decides (the frame's side is packages/plugin-kit/src/view/runtime.ts).
 const props = defineProps<{
-  plugin: { id: string; name: string; repository: string };
+  plugin: { id: string; name: string; repository: string; whiteboards?: boolean };
   view: { id: string; title: string };
   place?: PluginPlace;
   /** As tall as its content, for a spot between other things. Otherwise it fills the space it is in, and scrolls. */
@@ -181,6 +181,7 @@ watch(acceptOpen, async (o) => {
 });
 
 onMounted(() => {
+  if (props.plugin.whiteboards) return;
   window.addEventListener("message", connect);
   src.value = `/api/plugins/${props.plugin.id}/views/${props.view.id}`;
 });
@@ -197,7 +198,9 @@ watch(() => props.page, (page) => port?.postMessage({ type: "page", page }));
 </script>
 
 <template>
+  <LazyWhiteboardGallery v-if="plugin.whiteboards" :finding-id="place?.findingId" compact />
   <iframe
+    v-else
     ref="frame"
     :key="`${plugin.id}/${view.id}/${place?.engagementId}/${place?.findingId}`"
     :src="src"

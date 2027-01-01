@@ -68,6 +68,8 @@ export const TABLES: Record<ModelName, Fate> = {
   Email: { fate: "file", points: ["findingId", "engagementId"], rows: `("engagementId" = :id OR "findingId" IN (${FINDINGS})) AND kind NOT IN ('clean_up', 'test_due')`, without: "leave out" },
   // What a plugin stored without saying what it is about can't be found.
   PluginStore: { fate: "file", points: ["findingId", "engagementId"], rows: `"engagementId" = :id OR "findingId" IN (${FINDINGS})`, without: "leave out" },
+  PluginDocument: { fate: "file", points: ["findingId", "engagementId"], rows: `"engagementId" = :id OR "findingId" IN (${FINDINGS})`, without: "leave out" },
+  PluginDocumentRevision: { fate: "file", rows: `"documentId" IN (SELECT id FROM "PluginDocument" WHERE "engagementId" = :id OR "findingId" IN (${FINDINGS}))`, without: "leave out" },
   PluginRequest: { fate: "file", points: ["findingId", "engagementId"], rows: `"engagementId" = :id OR "findingId" IN (${FINDINGS})`, without: "leave out" },
   // The audit log keeps who did what kind of thing and when.
   ActivityEvent: {

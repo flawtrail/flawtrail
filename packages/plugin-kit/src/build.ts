@@ -128,7 +128,7 @@ export async function buildPlugin(folder: string): Promise<BuiltPlugin> {
     const at = (ending: string) => join(dir, "views", `${v.id}${ending}`);
     const html = await optional(at(".html"));
     const script = [".ts", ".js"].find((x) => existsSync(at(x)));
-    if (!html && !script) throw new PackageError(`The screen "${v.id}" needs views/${v.id}.html or views/${v.id}.ts.`);
+    if (!manifest.whiteboards && !html && !script) throw new PackageError(`The screen "${v.id}" needs views/${v.id}.html or views/${v.id}.ts.`);
     views[v.id] = { html, css: await optional(at(".css")), script: script ? await bundle(dir, `views/${v.id}${script}`) : "" };
   }
   const { $schema: _, ...rest } = manifest;

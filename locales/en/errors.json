@@ -1,4 +1,11 @@
 {
+  "boards": {
+    "missing": "This whiteboard is unavailable.",
+    "readOnly": "You can only read whiteboards here.",
+    "conflict": "A newer version of this whiteboard is available.",
+    "scope": "Copy to an engagement for this customer or duplicate within one engagement.",
+    "history": "This version is no longer available."
+  },
   "signIn": {
     "needed": "Sign in to continue.",
     "nobody": "The sign-in service didn't send your account details. Contact your administrator.",

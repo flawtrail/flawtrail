@@ -68,6 +68,9 @@ export function readPackage(text: string, flawtrail?: string): { package: Plugin
   if (!r.success) throw new PackageError(explainIssue(r.error, "The plugin").replace(/^The plugin manifest\.?/, "The manifest ").replace(/ +/g, " ").slice(0, 300));
   const p = r.data;
   const views = p.manifest.views.map((v) => v.id).sort();
+  if (p.manifest.whiteboards && (p.server.trim() || Object.values(p.views).some(v => v.html || v.css || v.script))) {
+    throw new PackageError("Whiteboard screens are rendered by Flawtrail and cannot include code.");
+  }
   const given = Object.keys(p.views).sort();
   if (views.join() !== given.join()) throw new PackageError(`The screens in the manifest (${views.join(", ") || "none"}) and in the file (${given.join(", ") || "none"}) aren't the same.`);
   if (hasBackend(p.manifest) && !p.server.trim()) throw new PackageError("The manifest promises backend features, but the file has no backend code.");

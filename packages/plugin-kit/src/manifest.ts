@@ -68,6 +68,13 @@ export const manifestSchema = z
     category: z.enum(["tickets", "messages", "scanners", "bounty", "export", "intelligence", "tools", "other"]).default("other"),
 
     permissions: z.array(z.enum(ALL_PLUGIN_PERMISSIONS)).max(20).default([]),
+    /** Native surface. Only the host can open the documents or render the editor. */
+    whiteboards: z.strictObject({
+      libraries: z.array(z.strictObject({
+        name: line(40),
+        items: z.array(z.strictObject({ name: line(48), icon, color: z.string().regex(/^#[a-fA-F0-9]{6}$/) })).min(1).max(32),
+      })).max(12),
+    }).optional(),
     hosts: z.array(host).max(20).default([]),
     settings: z.array(settingSchema).max(40).default([]),
 
@@ -170,6 +177,10 @@ export const manifestSchema = z
     const settings = new Map(m.settings.map((s) => [s.key, s]));
     if (settings.size !== m.settings.length) say(["settings"], "Two settings have the same key.");
 
+    if (m.whiteboards && (m.id !== "whiteboards" || m.views.some((v) => v.place === "settings" || v.audience !== "team") ||
+      !m.views.some((v) => v.place === "sidebar" && v.id === "boards"))) {
+      say(["whiteboards"], "Whiteboards require the whiteboards plugin, a boards sidebar and team screens.");
+    }
     m.views.forEach((v, i) => {
       if (v.count && v.place !== "sidebar") say(["views", i, "count"], "Only a screen in the menu shows a number.");
       else if (v.count && !m.calls.includes(v.count)) say(["views", i, "count"], `"${v.count}" isn't in calls.`);

@@ -7,6 +7,7 @@ import { cleanUpWords, type SeverityCounts } from "@flawtrail/core";
 
 definePageMeta({ middleware: [(to) => customersGate(to)] });
 const at = useCustomersAt();
+const { views } = usePlugins();
 const route = useRoute();
 const id = computed(() => String(route.params.id));
 
@@ -96,6 +97,7 @@ const when = (e: Engagement) => {
           </dl>
         </div>
         <div class="flex items-center gap-2">
+          <LinkButton v-if="views('sidebar').some(v => v.plugin.whiteboards)" :to="'/plugins/whiteboards/boards?customer=' + c.id" icon="shapes" size="sm" variant="secondary">{{ $t('plugins.boards.title') }}</LinkButton>
           <Button v-if="c.access.canManage" size="sm" variant="secondary" icon="pencil-line" @click="editing = true">Edit</Button>
           <Button v-if="c.access.canPlan && !c.archived" size="sm" variant="primary" icon="plus" @click="planning = true">New engagement</Button>
           <Menu v-if="menu.length" :items="menu" placement="bottom-end" width="w-72"><Button size="sm" variant="ghost" square icon="ellipsis" aria-label="More actions" /></Menu>

@@ -28,6 +28,7 @@ export default defineEventHandler(async (event) => {
     there(await tx.Finding.where({ id: into }).updateFirst({ affected: unionOf(target.affected, f.affected, 500), references: unionOf(target.references, f.references, 50) }));
     await tx.AttackStep.where({ findingId: id }).updateAndCount({ findingId: into });
     await tx.InboxItem.where({ findingId: id }).updateAndCount({ findingId: into });
+    await tx.PluginDocument.where({ findingId: id }).updateAndCount({ findingId: into });
     // What a plugin stored with the other one under the same key stays.
     const kept = await tx.PluginStore.where({ findingId: into }).select("pluginId", "key").all();
     await tx.PluginStore.where({ findingId: id })

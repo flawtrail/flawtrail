@@ -245,6 +245,30 @@ const sync = computed<Omit<SaveState, "key">>(() => {
 const editors = shallowRef<Record<string, Editor>>({});
 const activeId = ref<string | null>(null);
 const activeEditor = computed<Editor | null>(() => (activeId.value ? (editors.value[activeId.value] ?? null) : null));
+const { views: pluginViews } = usePlugins();
+const boardsEnabled = computed(() => !engagement.value.pluginsExcluded && pluginViews("engagement").some(v => v.plugin.whiteboards));
+const pickingBoard = ref(false);
+const inserting = ref(false);
+async function snapshot(boardId: string, replace = false) {
+  const editor = activeEditor.value;
+  if (!editor || !editable.value || inserting.value) return;
+  inserting.value = true;
+  const engagementId = id.value;
+  try {
+    const { boardFigure } = await import("../whiteboard/figure");
+    const figure = await boardFigure(boardId, engagementId);
+    if (editor !== activeEditor.value || !editable.value || (replace && inspecting.value?.attrs.boardId !== boardId)) {
+      toast.error($t('plugins.boards.selection'));
+      return;
+    }
+    const chain = editor.chain().focus();
+    if (replace) chain.updateFigure({ assetId: figure.assetId }).run();
+    else chain.insertFigure(figure).run();
+    pickingBoard.value = false;
+    toast.success(replace ? $t('plugins.boards.refreshed') : $t('plugins.boards.inserted'));
+  } catch (e) { toast.error(errorMessage(e)); }
+  finally { inserting.value = false; }
+}
 function onEditorReady(sid: string, e: Editor) {
   editors.value = { ...editors.value, [sid]: e };
 }
@@ -592,6 +616,10 @@ function openPrint(opts: { version?: number; drafts?: boolean } = {}) {
   window.open(`/print/${id.value}${qs ? `?${qs}` : ""}`, "_blank");
 }
 const menu = computed<MenuEntry[]>(() => [
+  ...(boardsEnabled.value && editable.value ? [{ label: $t('plugins.boards.insertAction'), icon: "shapes", onSelect: () => {
+    if (activeEditor.value) pickingBoard.value = true;
+    else toast.error("Click in a report section first.");
+  } }] : []),
   { label: "Open print view", icon: "printer", onSelect: () => openPrint({ drafts: layout.value.drafts }) },
   { label: "Download PDF", icon: "file-down", shortcut: "Mod+Shift+E", onSelect: () => downloadLive("pdf") },
   ...(can("reports.word") ? [{ label: "Download as Word", icon: "pencil-line", onSelect: () => downloadLive("docx") }] : []),
@@ -850,7 +878,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         <PaneDivider v-model="previewWidth" label="Resize page preview" v-bind="previewLimits" :room="columns.room" :controls="previewId" @reset="layout.previewShare = null" />
         <div class="flex min-w-0 flex-1 flex-col">
           <section v-if="aboveThePages && activeEditor" class="sk-scroll max-h-1/2 shrink-0 overflow-y-auto border-b border-line bg-panel" aria-label="Block">
-            <ReportBlock :editor="activeEditor" :node="inspecting!" :section="titleOf(activeId)" :field-defs="data!.fields" />
+            <ReportBlock :editor="activeEditor" :node="inspecting!" :section="titleOf(activeId)" :field-defs="data!.fields" :boards="boardsEnabled && editable" :busy="inserting" @refresh="snapshot($event, true)" />
           </section>
           <section :id="previewId" ref="previewHost" class="sk-preview sk-scroll min-h-0 flex-1 overflow-y-auto" aria-label="Page preview">
             <div class="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-panel/95 pl-4 pr-1.5 text-xs font-semibold text-muted backdrop-blur">
@@ -904,7 +932,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         </div>
         <div class="sk-scroll min-h-0 flex-1 overflow-y-auto">
           <template v-if="layout.panel === 'inspect'">
-            <ReportBlock v-if="inspecting && activeEditor" :editor="activeEditor" :node="inspecting" :section="titleOf(activeId)" :field-defs="data!.fields" />
+            <ReportBlock v-if="inspecting && activeEditor" :editor="activeEditor" :node="inspecting" :section="titleOf(activeId)" :field-defs="data!.fields" :boards="boardsEnabled && editable" :busy="inserting" @refresh="snapshot($event, true)" />
             <EmptyState v-else compact icon="component" title="Nothing selected" description="Select a component or an image in a section to change its settings. Type {{ in the text to insert a component." />
           </template>
           <ReportComments
@@ -1023,6 +1051,10 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
 
     <LazyReportLinkDialog v-if="engagement.access.canShare" v-model:version="sharing" :engagement="engagement" />
 
+    <Dialog v-model:open="pickingBoard" :title="$t('plugins.boards.insert')" size="xl" :description="$t('plugins.boards.chooseDiagram')">
+      <div v-if="inserting" class="p-6 text-sm">{{ $t('plugins.boards.preparing') }}</div>
+      <LazyWhiteboardGallery v-else-if="pickingBoard" :engagement-id="id" compact picker @pick="snapshot" />
+    </Dialog>
     <Dialog :open="!!removing" title="Delete this section?" size="sm" @update:open="(o) => !o && (removing = null)">
       <p class="text-sm text-ink-2">
         “{{ removing?.title }}” and its text are removed from the report for everyone<template v-if="removeThreads">, with {{ plural(removeThreads, "open comment") }}</template>. Delivered versions keep it. This can't be undone.

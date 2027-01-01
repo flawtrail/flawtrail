@@ -305,7 +305,7 @@ const pluginPlace = computed(() => ({ findingId: f.value.id }));
 const pluginButtons = computed(() =>
   f.value.plugins ? pluginMenu(plugins.value, "finding", pluginPlace.value, { can: (a) => a.who === "view" || (a.who === "edit" ? access.value.canEdit : access.value.canRemediate), released: released.value, done: () => reload(true) }) : [],
 );
-const pluginScreens = computed(() => (f.value.plugins ? pluginViews("finding").filter((v) => released.value || v.plugin.drafts) : []));
+const pluginScreens = computed(() => (f.value.plugins ? pluginViews("finding").filter((v) => released.value || v.plugin.drafts || v.plugin.whiteboards) : []));
 useCommandSource(() => pluginButtons.value.flatMap((b, i) => ("label" in b ? { id: `finding-plugin:${i}`, label: b.label, icon: b.icon, group: "This finding", run: () => b.onSelect?.() } : [])));
 
 // ── Menu ────────────────────────────────────────────────────────────

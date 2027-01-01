@@ -16,6 +16,6 @@ useHead(() => ({ title: found.value?.view.title ?? "Plugin" }));
 <template>
   <PluginPage v-if="found" :plugin="found.plugin" :view="found.view">
     <!-- On a phone where it is from goes beside the title: the screen under it needs the room. -->
-    <PageHeader class="max-sm:pb-3 max-sm:[&_p]:w-auto" :title="found.view.title" :description="about"><PluginTrust v-if="found.plugin.repository" trust="untrusted" /></PageHeader>
+    <PageHeader v-if="!found.plugin.whiteboards" class="max-sm:pb-3 max-sm:[&_p]:w-auto" :title="found.view.title" :description="about"><PluginTrust v-if="found.plugin.repository" trust="untrusted" /></PageHeader>
   </PluginPage>
 </template>

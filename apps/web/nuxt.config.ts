@@ -11,6 +11,19 @@ const oidcRuntime = { clientId: "", clientSecret: "", issuer: "", label: "" };
 
 // Where the package is differs between a checkout and the Docker build.
 const pdfjs = dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
+const excalidraw = dirname(createRequire(import.meta.url).resolve("@excalidraw/excalidraw"));
+// The editor appends a CDN fallback even with EXCALIDRAW_ASSET_PATH set.
+// Keep both the prebundled dev client and the production build same-origin.
+const drawingClient = {
+  name: "whiteboard-client",
+  transform(code: string, id: string) {
+    if (!id.includes("excalidraw") || !id.endsWith(".js")) return;
+    return code
+      // Modern Chromium blocks unload and it prevents back/forward caching.
+      .replace(/"unload"(?=(?: \/\* UNLOAD \*\/)?[,]\s*this\.onUnload)/g, '"pagehide"')
+      .replace(/("ASSETS_FALLBACK_URL",\s*)`https:\/\/esm\.sh\/[^;\n]*?\/dist\/prod\/`/g, '$1new URL("/_whiteboard/", location.origin).href');
+  },
+};
 
 // Pages whose texts are still in the page itself, so nobody can translate them yet.
 const inEnglish = new Set(textsLeft("apps/web/texts-left.txt").filter((f) => f.startsWith("apps/web/app/pages/")).map((f) => f.slice("apps/web/app/pages/".length)));
@@ -96,7 +109,10 @@ export default defineNuxtConfig({
     // The official plugins travel with the server (pnpm --filter @flawtrail/plugins build).
     serverAssets: [{ baseName: "plugins", dir: fileURLToPath(new URL("../../plugins/dist", import.meta.url)) }],
     // Read by the PDF reader when a page needs them (app/utils/design-files.ts).
-    publicAssets: [{ baseURL: "/_pdf", dir: join(pdfjs, "wasm"), maxAge: 86_400 }],
+    publicAssets: [
+      { baseURL: "/_pdf", dir: join(pdfjs, "wasm"), maxAge: 86_400 },
+      { baseURL: "/_whiteboard/fonts", dir: join(excalidraw, "fonts"), maxAge: 86_400 },
+    ],
     // Nitro proxies development requests to a worker over a local pipe.
     // Capture the actual peer before that hop, overwriting any client value.
     devHandlers: [{
@@ -109,9 +125,13 @@ export default defineNuxtConfig({
 
   vite: {
     ...(process.env.FLAWTRAIL_BUILD_DIR && { cacheDir: `${process.env.FLAWTRAIL_BUILD_DIR}/vite` }),
-    plugins: [...texts("fetched"), tailwindcss()],
+    plugins: [...texts("fetched"), tailwindcss(), drawingClient],
     optimizeDeps: {
+      rolldownOptions: { plugins: [drawingClient] },
       include: [
+        "react",
+        "react-dom/client",
+        "@excalidraw/excalidraw",
         "@ark-ui/vue",
         "@lucide/vue",
         "@simplewebauthn/browser",

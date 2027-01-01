@@ -23,6 +23,7 @@ export default defineEventHandler(async (event) => {
       id,
       repository,
       name: m.name,
+      whiteboards: !!m.whiteboards,
       icon: m.icon,
       // Only panels and widgets show it, and this goes along with every page.
       iconImage: visible(m.panels).length || visible(m.widgets).length ? iconSource(iconSvg) : "",
