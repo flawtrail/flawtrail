@@ -1,6 +1,7 @@
 import { ASSET_STATES, ASSET_TYPES, HTTP_METHODS, EXPORT_FORMATS, EXPOSED_HOW, EXPOSURES, INVENTORY_LIMITS, RELATIONS, SERVICE_STATES, TRANSPORTS, reportSchema } from "@flawtrail/core/inventory";
 import { INVENTORY_FORMATS } from "@flawtrail/core/inventory/formats";
 import { z } from "zod";
+import { graphQuery } from "./inventory/graph-input";
 
 // What programs send to and ask of the asset inventory, for /api/v1 and /api/mcp. What an asset looks like is in
 // packages/core/src/inventory/report.ts: every one is read with that when it comes in. Here it is only described, and
@@ -48,6 +49,7 @@ export const agentAssetQuery = z.object({
   customer,
   network: words(120, "The name of the internal network it is in, when the same address is in several."),
 });
+export const agentGraphQuery = agentAssetQuery.extend(graphQuery.shape);
 const apiId = z.string().min(1).max(64).describe("API id from get_api_schema_history.");
 const revision = z.number().int().positive().max(2147483647);
 export const apiUpload = z.object({

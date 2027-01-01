@@ -234,6 +234,7 @@ const filtered = computed(() => FILTERS.some((k) => q.value[k]));
           <p class="mt-1 text-sm text-muted tabular-nums">{{ line }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 max-sm:[&_svg]:hidden">
+          <Button v-if="items.length" icon="waypoints" @click="remember(); navigateTo({ path: '/inventory/graph', query: { customer, asset: chosen[0] || items[0]?.id } })">{{ $t("inventory.graph.graph") }}</Button>
           <Button v-if="may.review" size="sm" icon="git-compare" @click="navigateTo(`/inventory/review?customer=${customer}`)">{{ $t("inventory.list.review") }}<span v-if="side.review" class="ml-0.5 rounded-full bg-accent-soft px-1.5 text-2xs font-semibold text-accent-text tabular-nums">{{ formatNumber(side.review) }}</span></Button>
           <Button v-if="may.inside" size="sm" icon="plug" @click="navigateTo(`/inventory/sources?customer=${customer}`)">{{ $t("inventory.list.sources") }}</Button>
           <Button v-if="listed && !nothingAtAll" size="sm" icon="bookmark" class="max-sm:size-8 max-sm:px-0 max-sm:[&_svg]:!block" :title="$t('inventory.views.save')" @click="saving = true"><span class="max-sm:sr-only">{{ $t("inventory.views.save") }}</span></Button>

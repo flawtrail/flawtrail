@@ -5,9 +5,10 @@ import type { H3Event } from "h3";
 import type { z } from "zod";
 import { inInventory, inventoryCustomers, inventoryScope } from "./access";
 import type { AgentAudit } from "./agent";
+import { assetGraph } from "./inventory/graph";
 import { apiChanges, apiDocuments, apiVersions, saveApiDocument } from "./inventory/api-documents";
 import { routeHistory, routesShown, schemaDiff } from "./inventory/route-history";
-import type { agentApiHistory, agentApiChanges, agentApiUpload, agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
+import type { agentGraphQuery, agentApiHistory, agentApiChanges, agentApiUpload, agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
 import { agentMay } from "./agent-rights";
 import type { SessionUser } from "./auth";
 import { filterSchema, listRules, type Filters } from "./inventory";
@@ -376,6 +377,13 @@ function detailFor(a: AssetDetail) {
   };
 }
 export type AgentAsset = ReturnType<typeof detailFor>;
+
+export async function agentAssetGraph(agent: SessionUser, q: z.infer<typeof agentGraphQuery>) {
+  assertAgentMay(agent, "inventory_read");
+  const asset = await assetCalled(agent, q);
+  if (q.customer && (await whoseFor(agent, q.customer)).id !== asset.customerId) noAsset();
+  return assetGraph(agent, asset, q);
+}
 
 async function documentAsset(agent: SessionUser, q: z.infer<typeof agentAssetQuery>) {
   assertAgentMay(agent, "inventory_read");

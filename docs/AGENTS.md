@@ -344,6 +344,18 @@ An agent can report [API routes](INVENTORY-FORMAT.md#api-routes) with `report_as
 Include `method` and `path` under `services[].endpoints[]`. An inline OpenAPI operation and a pre-redacted
 JSON response sample are optional. Agent reads return route metadata and omit both attachments.
 
+With `inventory_read`, call `get_asset_graph` with an `asset` ID from `search_assets`. Each edge runs
+from the node named by `from` to the one named by `to`. For example, a domain resolves to an IP address.
+Use `hops: 1` for direct connections. The default two-hop view previews nearby branches. Follow an
+`assetId` to center another asset, or use `view: "routes"` with a `serviceId` and `view: "shared"` with
+a `certificateId` to expand a branch. For a busy asset, filter by `links`, `services`, `certificates` or
+`findings` and pass `nextPage` as `page` with the same filters until it is null. Each page is scoped to
+what the key may read. Counts and labels describe stored inventory data.
+
+An optional `at` day such as `2026-09-30` shows retained links, service records and certificate uses
+at the end of that day in UTC. Today's owners, routes and findings are omitted from historical views.
+Missing history cannot establish that a relationship never existed.
+
 For a removal review, use `get_route_history` with the asset, HTTP method and exact path. Check the source, timestamp and status against the deployment you are reviewing. An explicit removal, a route omitted from a complete list and an unknown route are different outcomes. This is historical evidence only. See [route history](INVENTORY-FORMAT.md#route-and-schema-history).
 
 What is in the inventory was seen. It doesn't say that anything may be tested: that is the scope of an engagement.
@@ -464,6 +476,7 @@ Either way in, it has these tools:
 | `get_api_schema_history` | Lists uploaded OpenAPI versions and links that an authorized user can open |
 | `get_api_schema_diff` | Compares all documented routes or checks one method and path in two versions |
 | `report_api_schema` | Stores an original OpenAPI file for an existing host and service |
+| `get_asset_graph` | Reads a page of direct relationships and nearby assets, services, certificates, API routes and permitted findings |
 | `get_route_schema_diff` | Compares two saved schemas on one route by field path, with counts for additions, removals and changes |
 | `get_route_history` | Reads the recorded state and schema versions of one method and path, newest first |
 | `report_assets` | Adds assets it found, or what is new about known ones |

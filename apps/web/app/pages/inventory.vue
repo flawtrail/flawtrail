@@ -93,12 +93,12 @@ const whose = computed(() => side.value.customers.find((c) => c.id === customer.
 
 <template>
   <div class="flex h-full min-h-0">
-    <nav v-if="side.overview" class="sk-scroll hidden w-[15rem] shrink-0 overflow-y-auto border-r border-line bg-panel md:block xl:w-[16.5rem]" :aria-label="$t('inventory.side.label')">
+    <nav v-if="side.overview && route.path !== '/inventory/graph'" class="sk-scroll hidden w-[15rem] shrink-0 overflow-y-auto border-r border-line bg-panel md:block xl:w-[16.5rem]" :aria-label="$t('inventory.side.label')">
       <InventorySide />
     </nav>
     <div class="flex min-w-0 flex-1 flex-col">
       <!-- On a phone the networks open over the page. -->
-      <button v-if="side.overview" type="button" class="flex min-h-11 items-center gap-2 border-b border-line bg-panel px-4 text-left text-sm hover:bg-hover md:hidden" aria-haspopup="dialog" :aria-expanded="showSide" @click="showSide = true">
+      <button v-if="side.overview && route.path !== '/inventory/graph'" type="button" class="flex min-h-11 items-center gap-2 border-b border-line bg-panel px-4 text-left text-sm hover:bg-hover md:hidden" aria-haspopup="dialog" :aria-expanded="showSide" @click="showSide = true">
         <Icon name="network" :size="15" class="text-muted" />
         <span class="min-w-0 flex-1 truncate"><span class="font-medium text-ink">{{ whose }}</span><span class="ml-2 text-muted">{{ nameOf }}</span></span>
         <span class="sr-only">{{ $t("inventory.side.open") }}</span>

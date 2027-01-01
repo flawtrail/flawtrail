@@ -159,7 +159,7 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
 export type AssetDetail = Awaited<ReturnType<typeof assetDetail>>;
 
 /** The network it is in: the smallest that is known, or its /24. */
-async function subnetOf(user: SessionUser, a: Asset): Promise<{ net: string; id: string | null; name: string } | null> {
+export async function subnetOf(user: SessionUser, a: Asset): Promise<{ net: string; id: string | null; name: string } | null> {
   if (!a.ipKey || !a.ipLast) return null;
   const known = await db.InventoryAsset.where((n) => and(n.spaceId.eq(a.spaceId), n.type.eq("network"), n.ipKey.lte(a.ipKey!), n.ipLast.gte(a.ipLast!), n.id.neq(a.id), n.mergedIntoId.isNull()))
     .where(inventoryScope(user))

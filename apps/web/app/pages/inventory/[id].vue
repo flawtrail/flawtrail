@@ -152,7 +152,8 @@ function addNote() {
           <span v-if="a.stale" class="ml-2 inline-flex items-center gap-1.5 text-warning"><Icon name="clock" :size="14" />{{ $t("inventory.asset.stale") }}</span>
         </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <Button icon="waypoints" @click="navigateTo({ path: '/inventory/graph', query: { customer: inventory.customer.value, asset: a.id } })">{{ $t("inventory.graph.graph") }}</Button>
         <Button v-if="a.may.edit" size="sm" icon="plus" @click="addNote">{{ $t("inventory.asset.addNote") }}</Button>
         <Button v-if="a.may.edit" size="sm" icon="pencil-line" @click="editing = true">{{ $t("inventory.asset.edit") }}</Button>
         <Menu :items="menu" placement="bottom-end"><Button size="sm" variant="ghost" square icon="ellipsis" :aria-label="$t('inventory.asset.more')" /></Menu>
