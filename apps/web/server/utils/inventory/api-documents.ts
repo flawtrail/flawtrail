@@ -69,9 +69,9 @@ export async function saveApiDocument(event: H3Event, user: SessionUser, asset: 
     }
     return { apiId, version, already: false };
   });
-  if (!result.already) await recordActivity(event, { actor: user, action: "updated_asset", entityType: "inventory", entityId: asset.id,
-    metadata: { name: asset.key, format: "openapi", apiId: result.apiId, version: result.version } });
-  return { ...result, routes: parsed.routes };
+  const audit = result.already ? null : { actor: user, action: "updated_asset", entityType: "inventory", entityId: asset.id,
+    metadata: { name: asset.key, format: "openapi", apiId: result.apiId, version: result.version } } as const;
+  return { ...result, routes: parsed.routes, audit };
 }
 
 export async function originalApiDocument(event: H3Event, user: SessionUser, asset: Asset, apiId: string, version: number) {

@@ -248,8 +248,11 @@ export default defineEventHandler(async (event) => {
             return mcpToolText(await agentApiDocuments(me, parseArgs(MCP_INPUTS.get_api_schema_history, args)));
           case "get_api_schema_diff":
             return mcpToolText(await agentCompareApis(me, parseArgs(MCP_INPUTS.get_api_schema_diff, args)));
-          case "report_api_schema":
-            return mcpToolText(await agentSaveApi(event, me, parseArgs(MCP_INPUTS.report_api_schema, args)));
+          case "report_api_schema": {
+            const { audit, ...result } = await agentSaveApi(event, me, parseArgs(MCP_INPUTS.report_api_schema, args));
+            if (audit) await recordActivity(event, audit);
+            return mcpToolText(result);
+          }
           case "get_route_schema_diff": {
             return mcpToolText(await agentSchemaDiff(me, parseArgs(MCP_INPUTS.get_route_schema_diff, args)));
           }
