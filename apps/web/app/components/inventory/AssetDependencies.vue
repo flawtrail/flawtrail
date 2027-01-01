@@ -88,7 +88,7 @@ function graph(direction = "both") {
 <template>
   <section class="grid gap-4" :aria-busy="busy">
     <div class="flex flex-wrap items-center gap-2">
-      <TextField v-model="query" class="min-w-0 flex-1 max-sm:order-last max-sm:basis-full" icon="search" :placeholder="$t('inventory.dependencies.search')" :aria-label="$t('inventory.dependencies.search')" maxlength="200" />
+      <TextField v-model="query" class="min-w-0 flex-1 max-sm:order-last max-sm:basis-full" icon="search" :placeholder="$t('inventory.dependencies.search')" :aria-label="$t('inventory.dependencies.search')" :maxlength="200" />
       <Button v-if="asset.may.inside" icon="history" :pressed="ended" :aria-label="$t('inventory.dependencies.ended')" :title="$t('inventory.dependencies.ended')" class="max-sm:!size-10 max-sm:[&_span]:hidden" @click="ended = !ended">{{ $t("inventory.dependencies.ended") }}</Button>
       <Button icon="waypoints" class="max-sm:!min-h-10 max-sm:flex-1" @click="graph()">{{ $t("inventory.dependencies.graph") }}</Button>
       <Button v-if="asset.may.edit" variant="primary" icon="plus" class="max-sm:!min-h-10" @click="add()">{{ $t("inventory.dependencies.add") }}</Button>
