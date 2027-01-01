@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const graphQuery = z.object({
+  direction: z.enum(["both", "outgoing", "incoming"]).default("both").describe("Choose outgoing dependencies or incoming dependents to follow only asset links."),
   hops: z.number().int().min(1).max(2).default(2),
   view: z.enum(["all", "links", "services", "certificates", "findings", "routes", "shared"]).default("all"),
   page: z.number().int().min(1).max(100000).default(1),

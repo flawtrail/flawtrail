@@ -305,7 +305,10 @@
       "runs_on": "Runs on {{name}}",
       "published_by": "Published through {{name}}",
       "part_of": "Part of {{name}}",
-      "uses": "Uses {{name}}"
+      "uses": "Uses {{name}}",
+      "stores_in": "Stores data in {{name}}",
+      "authenticates_with": "Authenticates with {{name}}",
+      "communicates_with": "Communicates with {{name}}"
     }
   },
   "asset": {
@@ -339,7 +342,8 @@
       "screenshots": "Screenshots",
       "notes": "Notes",
       "history": "History",
-      "routes": "API routes"
+      "routes": "API routes",
+      "dependencies": "Dependencies"
     },
     "edit": "Edit",
     "copy": "Copy its address",
@@ -2089,7 +2093,64 @@
       "serves": "serves",
       "affects": "affects",
       "presents": "presents",
-      "named": "named"
+      "named": "named",
+      "stores_in": "stores data in",
+      "authenticates_with": "authenticates with",
+      "communicates_with": "communicates with"
+    }
+  },
+  "dependencies": {
+    "add": "Add relationship",
+    "incoming": "Used by",
+    "outgoing": "Depends on",
+    "both": "Both directions",
+    "direction": "Direction",
+    "relationship": "Relationship",
+    "graph": "View graph",
+    "graphOut": "Show dependencies in graph",
+    "graphIn": "Show dependents in graph",
+    "addIn": "Add a dependent",
+    "addOut": "Add a dependency",
+    "reverse": "Reverse direction",
+    "replace": "Choose another asset",
+    "search": "Search dependencies",
+    "more": "Load more",
+    "note": "Note (optional)",
+    "noteLabel": "Note",
+    "source": "Source",
+    "manual": "Manual",
+    "agent": "Agent",
+    "plugin": "Plugin",
+    "discovered": "Discovered",
+    "by": "Added by",
+    "since": "First linked",
+    "ended": "Ended",
+    "past": "Ended relationships",
+    "active": "Show active relationships",
+    "edit": "Edit note",
+    "end": "End relationship",
+    "restore": "Restore relationship",
+    "history": "Relationship history",
+    "save": "Save note",
+    "cancel": "Cancel",
+    "open": "Open {{name}}",
+    "confirm": "End this relationship for both assets? It stays in history. Automatic reports won’t restore it.",
+    "link_add": "Relationship added",
+    "link_edit": "Relationship note updated",
+    "link_end": "Relationship ended",
+    "noMatch": "No matching relationships",
+    "exists": "This relationship already exists. Its note is unchanged.",
+    "connect": "Connect {{name}}",
+    "drag": "Drag to another asset or click to choose one",
+    "inverse": {
+      "uses": "uses this asset",
+      "runs_on": "runs here",
+      "part_of": "part of this asset",
+      "published_by": "published here",
+      "resolves_to": "resolves here",
+      "stores_in": "stores data here",
+      "authenticates_with": "authenticates here",
+      "communicates_with": "communicates with this asset"
     }
   }
 }

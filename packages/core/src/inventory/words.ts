@@ -19,7 +19,7 @@ export const SOURCE_KINDS = ["manual", "agent", "import", "plugin", "finding", "
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /** How two assets belong together, read from the first to the second. */
-export const RELATIONS = ["resolves_to", "runs_on", "published_by", "part_of", "uses"] as const;
+export const RELATIONS = ["resolves_to", "runs_on", "published_by", "part_of", "uses", "authenticates_with", "stores_in", "communicates_with"] as const;
 export type RelationKind = (typeof RELATIONS)[number];
 
 export const TRANSPORTS = ["tcp", "udp", "sctp"] as const;

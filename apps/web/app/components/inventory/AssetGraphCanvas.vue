@@ -4,8 +4,8 @@ import { Button, Icon } from "@flawtrail/ui";
 import type { AssetGraphData, GraphNode } from "../../../server/utils/inventory/graph";
 import { arrangeGraph, graphIcons } from "./graph-layout";
 
-const props = defineProps<{ data: AssetGraphData }>();
-const emit = defineEmits<{ explore: [node: GraphNode]; page: [page: number] }>();
+const props = defineProps<{ data: AssetGraphData; edit: boolean }>();
+const emit = defineEmits<{ explore: [node: GraphNode]; page: [page: number]; connect: [node: GraphNode, target?: GraphNode]; inspect: [id: string, node: GraphNode] }>();
 const frame = ref<HTMLDivElement>();
 const { width, height } = useElementSize(frame);
 const phone = computed(() => width.value < 620);
@@ -39,7 +39,13 @@ function fit(initial = false) {
     y: phone.value && initial ? 54 : (height.value - 48) / 2 - l.cy * zoom.value,
   };
 }
-watch([() => props.data, dock], () => {
+watch([() => props.data, dock] as const, ([data, wide], [previous, wasWide]) => {
+  // A mutation refreshes the same neighbourhood. Keep its zoom and anchor.
+  if (previous && wide === wasWide && previous.root === data.root && previous.view === data.view &&
+      previous.page === data.page && previous.direction === data.direction && previous.at === data.at) {
+    if (!byId.value.has(selected.value)) selected.value = wide ? data.root : "";
+    return;
+  }
   selected.value = dock.value ? props.data.root : "";
   fit(true);
 }, { immediate: true });
@@ -68,6 +74,39 @@ function wheel(e: WheelEvent) {
 }
 const pointers = new Map<number, { x: number; y: number }>();
 let dragged = false;
+const wire = shallowRef<{ node: GraphNode; x: number; y: number; endX: number; endY: number; target?: GraphNode }>();
+const wirePath = computed(() => {
+  const w = wire.value;
+  if (!w) return "";
+  const { x, y, endX, endY } = w;
+  const lift = Math.min(175, Math.abs(x - endX) * 0.45, Math.max(0, Math.min(y, endY) - 16));
+  return `M${x},${y} C${x + 58},${y - lift} ${endX},${endY - lift} ${endX},${endY}`;
+});
+function startLink(e: PointerEvent, node: GraphNode) {
+  if (e.button !== 0 || !props.edit) return;
+  (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  const box = frame.value!.getBoundingClientRect();
+  const x = e.clientX - box.left, y = e.clientY - box.top;
+  wire.value = { node, x, y, endX: x, endY: y };
+}
+function drawLink(e: PointerEvent) {
+  const start = wire.value;
+  if (!start) return;
+  const box = frame.value!.getBoundingClientRect();
+  const id = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-card]")?.dataset.card;
+  const target = id && id !== start.node.id ? byId.value.get(id) : undefined;
+  const card = target?.assetId ? layout.value.cards.find(c => c.id === target.id) : undefined;
+  wire.value = { ...start, target: card,
+    endX: card ? offset.value.x + card.x * zoom.value : e.clientX - box.left,
+    endY: card ? offset.value.y + (card.y - layout.value.h / 2) * zoom.value : e.clientY - box.top,
+  };
+}
+function finishLink(e: PointerEvent) {
+  drawLink(e);
+  const w = wire.value;
+  wire.value = undefined;
+  if (w && (w.target || Math.hypot(w.x - w.endX, w.y - w.endY) < 5)) emit("connect", w.node, w.target);
+}
 function down(e: PointerEvent) {
   if (e.button !== 0) return;
   if (!pointers.size) dragged = false;
@@ -107,7 +146,7 @@ const target = computed(() => {
 </script>
 
 <template>
-  <div ref="frame" class="relative min-h-0 flex-1 overflow-hidden" @keydown.esc="selected = ''">
+  <div ref="frame" class="relative min-h-0 flex-1 overflow-hidden" @keydown.esc="selected = ''; wire = undefined">
     <div class="absolute inset-0 touch-none cursor-grab select-none active:cursor-grabbing" @wheel.prevent="wheel"
       @pointerdown="down" @pointermove="move" @pointerup="pointers.delete($event.pointerId)" @pointercancel="pointers.delete($event.pointerId)" @click="click($event)">
       <div class="absolute origin-top-left will-change-transform" :style="{ transform: 'translate(' + offset.x + 'px,' + offset.y + 'px) scale(' + zoom + ')' }">
@@ -118,11 +157,14 @@ const target = computed(() => {
           </g>
         </svg>
         <template v-for="({ label, edge }, i) in layout.lines" :key="i">
-          <span v-if="label" class="absolute -translate-1/2 whitespace-nowrap rounded-md border border-line bg-panel px-1.5 py-0.5 text-[11px] font-medium text-ink-2" :style="{ left: label.x + 'px', top: label.y + 'px' }">{{ $t(`inventory.graph.edge.${edge.kind}`) }}</span>
+          <button v-if="label && edge.relationshipId && !data.at" type="button" class="absolute -translate-1/2 cursor-pointer max-w-[91px] w-max whitespace-normal rounded-md text-center leading-tight border border-line bg-panel px-1.5 py-1 text-[11px] font-medium text-ink hover:border-accent hover:text-accent-text"
+            :style="{ left: label.x + 'px', top: label.y + 'px' }" @click.stop="(!dragged || !$event.detail) && emit('inspect', edge.relationshipId, byId.get(edge.from)!)">{{ $t(`inventory.graph.edge.${edge.kind}`) }}</button>
+          <span v-else-if="label" class="absolute -translate-1/2 cursor-pointer max-w-[91px] w-max whitespace-normal rounded-md text-center leading-tight border border-line bg-panel px-1.5 py-0.5 text-[11px] font-medium text-ink-2" :style="{ left: label.x + 'px', top: label.y + 'px' }">{{ $t(`inventory.graph.edge.${edge.kind}`) }}</span>
         </template>
-        <button v-for="n in layout.cards" :key="n.id" type="button" :title="n.label" :data-kind="n.kind"
-          :class="['card', { root: n.id === data.root, active: selected === n.id, phone }]" :aria-pressed="selected === n.id"
-          :style="{ left: n.x + 'px', top: n.y + 'px', width: layout.w + 'px', height: layout.h + 'px' }"
+        <div v-for="n in layout.cards" :key="n.id" class="group absolute" :style="{ left: n.x + 'px', top: n.y + 'px' }">
+        <button type="button" :data-card="n.id" :title="n.label" :data-kind="n.kind"
+          :class="['card', { root: n.id === data.root, active: selected === n.id || wire?.target?.id === n.id, phone }]" :aria-pressed="selected === n.id"
+          :style="{ left: 0, top: 0, width: layout.w + 'px', height: layout.h + 'px' }"
           @click.stop="click($event, n.id)" @focus="($event.target as HTMLElement).matches(':focus-visible') && select(n.id)">
           <span class="symbol"><Icon :name="graphIcons[n.kind]" :size="phone ? 17 : 20" /></span>
           <span class="min-w-0 text-left">
@@ -133,7 +175,17 @@ const target = computed(() => {
             </span>
           </span>
         </button>
+        <button v-if="edit && n.assetId && !phone" type="button" class="handle group-hover:opacity-100 focus-visible:opacity-100" :style="{ left: layout.w / 2 + 'px' }"
+          :aria-label="$t('inventory.dependencies.connect', { name: n.label })" :title="$t('inventory.dependencies.drag')" @pointerdown.stop="startLink($event, n)"
+          @pointermove.stop="drawLink" @pointerup.stop="finishLink" @pointercancel.stop="wire = undefined" @click.stop="!$event.detail && emit('connect', n)">
+          <Icon name="plus" :size="15" />
+        </button>
+        </div>
       </div>
+      <svg v-if="wire" class="pointer-events-none absolute inset-0 size-full text-accent" aria-hidden="true">
+        <path :d="wirePath" stroke="currentColor" fill="none" stroke-width="2.5" stroke-dasharray="6 4" />
+        <circle :cx="wire.endX" :cy="wire.endY" r="5" fill="currentColor" />
+      </svg>
     </div>
 
     <aside v-if="node" :class="['inspector sk-scroll', { dock }]" :aria-label="$t('inventory.graph.selected')">
@@ -157,8 +209,9 @@ const target = computed(() => {
         <Button v-if="canExplore" :class="{ 'flex-1': !dock }" variant="primary" icon="waypoints" @click="emit('explore', node)">{{ $t(node.kind === "api" ? "inventory.graph.showRoutes" : node.kind === "certificate" ? "inventory.graph.shared" : "inventory.graph.center") }}</Button>
         <Button v-if="target" :class="{ 'flex-1': !dock }" :variant="canExplore ? 'secondary' : 'primary'" icon-right="arrow-right" @click="navigateTo(target)">{{ $t(node.findingId ? "inventory.graph.finding" : node.kind === "route" || node.kind === "api" ? "inventory.graph.openRoutes" : "inventory.graph.open") }}</Button>
       </div>
+      <Button v-if="edit && node.assetId" class="mt-2 w-full" icon="plus" @click="emit('connect', node)">{{ $t("inventory.dependencies.add") }}</Button>
       <h3 class="mt-4 mb-1.5 text-[13px] font-semibold">{{ $t("inventory.graph.connections") }} · {{ links.length }}</h3>
-      <button v-for="(e, i) in links" :key="i" class="pair w-full text-left hover:text-accent-text" type="button" @click="select(e.from === node.id ? e.to : e.from)">
+      <button v-for="(e, i) in links" :key="i" class="pair w-full text-left hover:text-accent-text" type="button" @click="e.relationshipId && !data.at ? emit('inspect', e.relationshipId, node) : select(e.from === node.id ? e.to : e.from)">
         <span class="flex min-w-0 items-center gap-2">
           <Icon :name="graphIcons[byId.get(e.from === node.id ? e.to : e.from)!.kind]" :size="15" class="shrink-0 text-muted" />
           <span class="min-w-0 truncate"><span class="block text-[11px] text-muted">{{ e.to === node.id ? '← ' : '' }}{{ $t(`inventory.graph.edge.${e.kind}`) }}{{ e.from === node.id ? ' →' : '' }}</span>{{ byId.get(e.from === node.id ? e.to : e.from)!.label }}</span>
@@ -185,6 +238,8 @@ const target = computed(() => {
 </template>
 
 <style scoped>
+.handle { position: absolute; top: 0; translate: -50% -50%; display: grid; place-items: center; width: 24px; height: 24px; opacity: 0; background: var(--sk-accent); color: var(--sk-accent-ink); border-radius: 50%; cursor: crosshair; touch-action: none; }
+.handle:active { opacity: 1; }
 .edge { color: color-mix(in srgb, var(--sk-muted) 54%, var(--sk-line-strong)); }
 .lit { color: var(--sk-accent); }
 [data-kind] { --tone: var(--sk-accent); }

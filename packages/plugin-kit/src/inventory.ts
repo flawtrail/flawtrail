@@ -95,6 +95,27 @@ export interface InventoryService {
   endpoints?: InventoryEndpoint[];
   observedAt?: string;
 }
+export const INVENTORY_RELATIONS = ["resolves_to", "runs_on", "published_by", "part_of", "uses", "authenticates_with", "stores_in", "communicates_with"] as const;
+export type InventoryRelationKind = (typeof INVENTORY_RELATIONS)[number];
+export type InventoryReference = Pick<InventoryAsset, "type" | "value">;
+export interface InventoryRelation {
+  kind: InventoryRelationKind;
+  to: InventoryReference;
+  observedAt?: string;
+}
+
+/**
+ * One directed dependency for inventory.report. A relationship on its own
+ * doesn't establish when the application was last running. For several links
+ * from one asset you can put them together in its relations array.
+ */
+export function inventoryLink(from: InventoryReference & { network?: string }, kind: InventoryRelationKind, to: InventoryReference, observedAt?: string): InventoryAsset {
+  return {
+    type: from.type, value: from.value, ...(from.network && { network: from.network }), seen: false,
+    relations: [{ kind, to: { type: to.type, value: to.value }, ...(observedAt && { observedAt }) }],
+  };
+}
+
 /** An asset as a plugin reports it. Leave out what the source doesn't say: what isn't there is never taken for gone. */
 export interface InventoryAsset {
   type: "ip" | "host" | "domain" | "application" | "device" | "network";
@@ -124,7 +145,8 @@ export interface InventoryAsset {
   scanned?: { tcp?: string; udp?: string };
   certificates?: InventoryCertificate[];
   dns?: { type: string; value: string; ttl?: number; observedAt?: string; endedAt?: string }[];
-  relations?: { kind: string; to: { type: InventoryAsset["type"]; value: string }; observedAt?: string }[];
+  /** Directed links to other assets in this customer's inventory. */
+  relations?: InventoryRelation[];
   /** It isn't there any more, as far as the source knows. */
   retired?: boolean;
   /** What the source has about it, in its own shape and with a name for that shape. */

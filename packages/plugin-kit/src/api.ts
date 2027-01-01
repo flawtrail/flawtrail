@@ -10,6 +10,7 @@ import type { RequestState, ToolInput } from "./tools.ts";
 // types; the second argument is always `flawtrail`, the way back into Flawtrail.
 
 export type * from "./inventory.ts";
+export { inventoryLink, INVENTORY_RELATIONS } from "./inventory.ts";
 type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type RemediationStatus = "open" | "in_progress" | "ready_for_retest" | "resolved" | "risk_accepted" | "false_positive";
 

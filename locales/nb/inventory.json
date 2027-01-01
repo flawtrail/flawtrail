@@ -305,7 +305,10 @@
       "runs_on": "Kjører på {{name}}",
       "published_by": "Publisert via {{name}}",
       "part_of": "Del av {{name}}",
-      "uses": "Bruker {{name}}"
+      "uses": "Bruker {{name}}",
+      "stores_in": "Lagrer data i {{name}}",
+      "authenticates_with": "Autentiserer med {{name}}",
+      "communicates_with": "Kommuniserer med {{name}}"
     }
   },
   "asset": {
@@ -339,7 +342,8 @@
       "screenshots": "Skjermbilder",
       "notes": "Notater",
       "history": "Historikk",
-      "routes": "API-ruter"
+      "routes": "API-ruter",
+      "dependencies": "Avhengigheter"
     },
     "edit": "Rediger",
     "copy": "Kopier adressen",
@@ -2089,7 +2093,64 @@
       "serves": "tilbyr",
       "affects": "berører",
       "presents": "viser",
-      "named": "kalles"
+      "named": "kalles",
+      "stores_in": "lagrer data i",
+      "authenticates_with": "autentiserer med",
+      "communicates_with": "kommuniserer med"
+    }
+  },
+  "dependencies": {
+    "add": "Legg til relasjon",
+    "incoming": "Brukes av",
+    "outgoing": "Avhenger av",
+    "both": "Begge retninger",
+    "direction": "Retning",
+    "relationship": "Relasjon",
+    "graph": "Vis graf",
+    "graphOut": "Vis avhengigheter i grafen",
+    "graphIn": "Vis hva som bruker ressursen i grafen",
+    "addIn": "Legg til en bruker av ressursen",
+    "addOut": "Legg til en avhengighet",
+    "reverse": "Snu retning",
+    "replace": "Velg en annen ressurs",
+    "search": "Søk i avhengigheter",
+    "more": "Last inn flere",
+    "note": "Merknad (valgfritt)",
+    "noteLabel": "Merknad",
+    "source": "Kilde",
+    "manual": "Manuell",
+    "agent": "Agent",
+    "plugin": "Plugin",
+    "discovered": "Oppdaget",
+    "by": "Lagt til av",
+    "since": "Først koblet",
+    "ended": "Avsluttet",
+    "past": "Avsluttede relasjoner",
+    "active": "Vis aktive relasjoner",
+    "edit": "Rediger merknad",
+    "end": "Avslutt relasjon",
+    "restore": "Gjenopprett relasjon",
+    "history": "Relasjonshistorikk",
+    "save": "Lagre merknad",
+    "cancel": "Avbryt",
+    "open": "Åpne {{name}}",
+    "confirm": "Avslutte relasjonen for begge ressursene? Historikken beholdes. Automatiske rapporter gjenoppretter den ikke.",
+    "link_add": "Relasjon lagt til",
+    "link_edit": "Merknad om relasjonen oppdatert",
+    "link_end": "Relasjon avsluttet",
+    "noMatch": "Ingen relasjoner passer",
+    "exists": "Denne relasjonen finnes allerede. Merknaden er uendret.",
+    "connect": "Koble til {{name}}",
+    "drag": "Dra til en annen ressurs eller klikk for å velge",
+    "inverse": {
+      "uses": "bruker denne ressursen",
+      "runs_on": "kjører her",
+      "part_of": "del av denne ressursen",
+      "published_by": "publisert her",
+      "resolves_to": "peker hit",
+      "stores_in": "lagrer data her",
+      "authenticates_with": "autentiserer her",
+      "communicates_with": "kommuniserer med denne ressursen"
     }
   }
 }

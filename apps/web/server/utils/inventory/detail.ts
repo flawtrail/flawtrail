@@ -3,6 +3,7 @@ import { always, and, count, type Row } from "@flawtrail/db";
 import { inventoryPolicy, type ServiceData } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
 import { lookupsFor } from "../plugins/inventory";
+import { relationshipScope } from "./relationships";
 import { findingsOf } from "./findings";
 import { imagesFor } from "./images";
 import { isOld, ownerOf, sourceNames, type OwnerOf } from "./list";
@@ -75,15 +76,15 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     inside ? count(db.InventoryChange.where({ assetId: id })) : 0,
     db.InventoryCertificateUse.where({ assetId: id }).orderBy((u) => u.lastSeenAt.desc()).limit(500).include("certificate", (c) => always(c)).all(),
     db.InventoryDns.where({ assetId: id }).orderBy([(d) => d.type.asc(), (d) => d.value.asc()]).limit(1000).all(),
-    db.InventoryRelation.where({ fromId: id }).limit(1000).all(),
-    db.InventoryRelation.where({ toId: id }).limit(1000).all(),
+    db.InventoryRelation.where({ fromId: id }).limit(1000).select("id", "fromId", "toId", "kind", "sourceId", "firstSeenAt", "lastSeenAt", "endedAt").all(),
+    db.InventoryRelation.where({ toId: id }).limit(1000).select("id", "fromId", "toId", "kind", "sourceId", "firstSeenAt", "lastSeenAt", "endedAt").all(),
     inventoryMay(user).review ? count(db.InventoryProposal.where({ assetId: id }).where(await reviewable(user, asset.customerId))) : 0,
     subnetOf(user, asset),
   ]);
   const [port, page] = [typePolicy(policy, "service"), typePolicy(policy, "endpoint")];
   // The other ends of what it is related to, those they can see.
   const others = await db.InventoryAsset.where((a) => a.id.in([...new Set([...from.map((r) => r.toId), ...to.map((r) => r.fromId)])]))
-    .where(inventoryScope(user))
+    .where(relationshipScope(user, asset.customerId, policy))
     .select("id", "type", "key", "name", "hostname", "exposure", "provider", "region", "lastSeenAt", "mergedIntoId")
     .all();
   const other = new Map(others.map((a) => [a.id, a]));
@@ -202,7 +203,7 @@ function namesOf(asset: Asset, facts: Row<"InventoryFact">[], relations: { kind:
     if (port && !n.ports.includes(port)) n.ports.push(port);
     out.set(name, { ...n, id: n.id ?? id, lastSeenAt: !n.lastSeenAt || (at && at > n.lastSeenAt) ? at : n.lastSeenAt });
   };
-  for (const r of relations) if (!r.out && r.asset.type === "domain" && !r.endedAt) add(r.asset.key, "dns", r.lastSeenAt, r.asset.id);
+  for (const r of relations) if (r.kind === "resolves_to" && !r.out && r.asset.type === "domain" && !r.endedAt) add(r.asset.key, "dns", r.lastSeenAt, r.asset.id);
   for (const s of services) for (const e of s.endpoints) if (e.host && e.host !== asset.key) add(e.host, "endpoint", iso(e.lastSeenAt), null, `${s.port}/${s.transport}`);
   if (asset.hostname) add(asset.hostname, "reported", iso(asset.lastSeenAt));
   for (const f of facts) if (f.field === "names") for (const n of f.value as string[]) add(n, "reported", iso(f.observedAt));

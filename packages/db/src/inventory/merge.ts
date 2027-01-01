@@ -216,7 +216,15 @@ class Move {
     const self = (r: Raw) => pair(r).fromId === pair(r).toId;
     const twice = mine.filter((r) => !self(r) && there.has(name(r)));
     await this.go("InventoryRelation", mine.filter((r) => !self(r) && !there.has(name(r))).map((row) => ({ row, to: pair(row) })));
-    await this.grow("InventoryRelation", twice.map((r) => { const old = there.get(name(r))!; return { row: old, is: { ...both(r, old), endedAt: ended(r, old) } }; }));
+    await this.grow("InventoryRelation", twice.map((r) => {
+      const old = there.get(name(r))!;
+      // An observation on an alias must not erase a maintained note, end or
+      // ownership. grow() records the previous values for an undo.
+      const kept = old.held ? old : r.held ? r : null;
+      const is = kept ? { ...both(r, old), held: true, data: kept.data, sourceId: kept.sourceId, endedAt: kept.endedAt }
+        : { ...both(r, old), endedAt: ended(r, old) };
+      return { row: old, is };
+    }));
     await this.drop("InventoryRelation", [...twice, ...mine.filter(self)]);
 
     const dns = new Map((await read(tx, "InventoryDns", sql`t."assetId" = ${to.id}`)).map((d) => [`${text(d.type)} ${text(d.value)}`, d]));

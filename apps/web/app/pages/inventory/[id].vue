@@ -21,6 +21,7 @@ await inventory.stands({ id, customer: a.value.customer?.id ?? "own", key: a.val
 
 // ── The way back to the list, as it was left ──
 const backLabel = computed(() => {
+  if (a.value.type === "application") return $t("inventory.side.all");
   const place = placeName(list.value, side.value) || side.value.customers.find((c) => c.id === inventory.customer.value)?.name || $t("inventory.side.own");
   return $t(list.value.tab === "domains" || a.value.type === "domain" ? "inventory.asset.backDomains" : "inventory.asset.backHosts", { name: place });
 });
@@ -30,10 +31,11 @@ const TABS = {
   ip: ["ports", "names", "tls"], host: ["ports", "names", "tls"], device: ["ports", "names", "tls"],
   domain: ["hosts", "dns", "subdomains", "tls"], application: ["hosts", "tls"], network: [],
 } as const;
-type AssetTab = "routes" | "ports" | "names" | "tls" | "hosts" | "dns" | "subdomains" | "findings" | "screenshots" | "notes" | "history";
+type AssetTab = "dependencies" | "routes" | "ports" | "names" | "tls" | "hosts" | "dns" | "subdomains" | "findings" | "screenshots" | "notes" | "history";
 const open = computed(() => a.value.services.filter((s) => s.state === "open"));
 const hosts = computed(() => a.value.relations.filter((r) => ["ip", "host", "device"].includes(r.asset.type) && !r.endedAt));
 const counts = computed<Partial<Record<AssetTab, number>>>(() => ({
+  dependencies: a.value.relations.length < 1000 ? a.value.relations.filter(r => !r.endedAt).length : undefined,
   routes: a.value.services.reduce((n, s) => n + s.endpoints.filter((e) => e.method).length, 0),
   ports: open.value.length, names: a.value.names.length, tls: new Set(a.value.certificates.filter((c) => !c.endedAt).map((c) => c.sha256)).size,
   hosts: hosts.value.length, dns: a.value.dns.filter((d) => !d.endedAt).length, subdomains: a.value.subdomains.length,
@@ -42,7 +44,7 @@ const counts = computed<Partial<Record<AssetTab, number>>>(() => ({
 const tabs = computed(() => {
   const names: AssetTab[] = TABS[a.value.type].filter((t) => t !== "ports" || !a.value.without.services);
   if (counts.value.routes || (a.value.may.inside && !a.value.without.endpoints && a.value.services.length)) names.splice(names.includes("ports") ? names.indexOf("ports") + 1 : names.length, 0, "routes");
-  names.push("findings", "screenshots");
+  names.push("dependencies", "findings", "screenshots");
   if (a.value.may.inside) names.push("notes", "history");
   return names.map((t) => ({ value: t, label: $t(`inventory.asset.tabs.${t}`), count: counts.value[t] }));
 });
@@ -153,7 +155,7 @@ function addNote() {
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <Button icon="waypoints" @click="navigateTo({ path: '/inventory/graph', query: { customer: inventory.customer.value, asset: a.id } })">{{ $t("inventory.graph.graph") }}</Button>
+        <Button v-if="tab !== 'dependencies'" icon="waypoints" @click="navigateTo({ path: '/inventory/graph', query: { customer: inventory.customer.value, asset: a.id } })">{{ $t("inventory.graph.graph") }}</Button>
         <Button v-if="a.may.edit" size="sm" icon="plus" @click="addNote">{{ $t("inventory.asset.addNote") }}</Button>
         <Button v-if="a.may.edit" size="sm" icon="pencil-line" @click="editing = true">{{ $t("inventory.asset.edit") }}</Button>
         <Menu :items="menu" placement="bottom-end"><Button size="sm" variant="ghost" square icon="ellipsis" :aria-label="$t('inventory.asset.more')" /></Menu>
@@ -191,6 +193,7 @@ function addNote() {
 
     <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.asset.tabs.label')" class="mb-5" list-class="px-0!" />
     <AssetPorts v-if="tab === 'ports'" :asset="a" />
+    <AssetDependencies v-else-if="tab === 'dependencies'" :asset="a" :name="shownName" @changed="changed" />
     <AssetRoutes v-else-if="tab === 'routes'" :asset="a" />
     <AssetNames v-else-if="tab === 'names'" :asset="a" />
     <AssetHosts v-else-if="tab === 'hosts'" :hosts="hosts" />

@@ -279,7 +279,10 @@
     "routeMissing": "Rutevedlegget er ikke tilgjengelig.",
     "apiInvalid": "Velg en gyldig OpenAPI-fil med info og paths i UTF-8 JSON eller YAML, maks 5 MiB. YAML-aliaser støttes ikke.",
     "apiMissing": "Denne API-versjonen er ikke tilgjengelig.",
-    "apiService": "Legg til tjenesten på enheten først."
+    "apiService": "Legg til tjenesten på enheten først.",
+    "linkSelf": "Velg to ulike ressurser.",
+    "linkMissing": "Finner ikke relasjonen eller ressursen.",
+    "linkStale": "Relasjonen ble endret. Se over den og prøv igjen."
   },
   "inventoryFile": {
     "empty": "Filen er tom.",

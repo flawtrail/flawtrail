@@ -2613,7 +2613,7 @@ model InventoryRelation {
   from InventoryAsset @relation(name: "InventoryRelation_from", fields: [fromId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryRelation_fromId_toId_kind_key")
   toId String
   to InventoryAsset @relation(name: "InventoryRelation_to", fields: [toId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  /// resolves_to | runs_on | published_by | part_of | uses (RELATIONS in core)
+  /// Directed edge kind from RELATIONS in core. Explicit edits and inactive periods live in data.
   kind String
   data Jsonb @default(json`{}`)
   sourceId String?

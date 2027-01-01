@@ -123,6 +123,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
       "inventory/assets/[id]/history/[change].get": changes.map((c) => ({ id: portal, params: { change: c.id } })),
       "inventory/assets/[id]/schemas.get": [{ id: portal, query: { part: "list" } }],
       "inventory/assets/[id]/graph.get": one,
+      "inventory/assets/[id]/relationships.get": one,
       "inventory/assets/[id]/images.get": one,
       "inventory/assets/[id]/index.get": one,
       "inventory/assets/[id]/json.get": one,

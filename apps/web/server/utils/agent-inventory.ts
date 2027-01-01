@@ -5,10 +5,11 @@ import type { H3Event } from "h3";
 import type { z } from "zod";
 import { inInventory, inventoryCustomers, inventoryScope } from "./access";
 import type { AgentAudit } from "./agent";
+import { relationships, writeRelationship } from "./inventory/relationships";
 import { assetGraph } from "./inventory/graph";
 import { apiChanges, apiDocuments, apiVersions, saveApiDocument } from "./inventory/api-documents";
 import { routeHistory, routesShown, schemaDiff } from "./inventory/route-history";
-import type { agentGraphQuery, agentApiHistory, agentApiChanges, agentApiUpload, agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
+import type { agentAddRelationship, agentEndRelationship, agentListRelationships, agentGraphQuery, agentApiHistory, agentApiChanges, agentApiUpload, agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
 import { agentMay } from "./agent-rights";
 import type { SessionUser } from "./auth";
 import { filterSchema, listRules, type Filters } from "./inventory";
@@ -377,6 +378,29 @@ function detailFor(a: AssetDetail) {
   };
 }
 export type AgentAsset = ReturnType<typeof detailFor>;
+
+async function relationshipAsset(agent: SessionUser, asset: string, customer?: string, network?: string) {
+  assertAgentMay(agent, "inventory_read");
+  const row = await assetCalled(agent, { asset, customer, network });
+  if (customer && (await whoseFor(agent, customer)).id !== row.customerId) noAsset();
+  return row;
+}
+
+export async function agentRelationships(agent: SessionUser, q: z.infer<typeof agentListRelationships>) {
+  return relationships(agent, await relationshipAsset(agent, q.asset, q.customer, q.network), q);
+}
+
+export async function agentChangeRelationship(event: H3Event, agent: SessionUser, q: z.infer<typeof agentAddRelationship> | z.infer<typeof agentEndRelationship>) {
+  assertAgentMay(agent, "inventory");
+  const asset = await relationshipAsset(agent, "from" in q ? q.from : q.asset, q.customer, q.network);
+  const source = await sourceOf(agent);
+  if (!reachesCustomer(source, asset.customerId) || source.may.sees !== "auto") agentError(403, "Only trusted sources may manage relationships in this inventory.");
+  if ("from" in q) {
+    const target = await relationshipAsset(agent, q.to, asset.customerId ?? OWN_INVENTORY, q.network);
+    return writeRelationship(event, agent, asset, { action: "add", kind: q.kind, from: asset.id, to: target.id, note: q.note }, source);
+  }
+  return writeRelationship(event, agent, asset, { action: "end", relationshipId: q.relationshipId, version: q.version }, source);
+}
 
 export async function agentAssetGraph(agent: SessionUser, q: z.infer<typeof agentGraphQuery>) {
   assertAgentMay(agent, "inventory_read");

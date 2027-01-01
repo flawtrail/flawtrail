@@ -34,7 +34,7 @@ export const agentMay = (agent: SessionUser, ...rights: readonly TokenRight[]): 
 export const agentMayUse = (agent: SessionUser, tool: McpToolName): boolean => {
   const needs = toolNeeds(tool);
   // A picture or original API document goes with an asset that is there, and only who can read there may know that it is.
-  if ((tool === "add_asset_screenshot" || tool === "report_api_schema") && !agentMay(agent, "inventory_read")) return false;
+  if ((tool === "add_asset_screenshot" || tool === "report_api_schema" || tool === "add_asset_relationship" || tool === "remove_asset_relationship") && !agentMay(agent, "inventory_read")) return false;
   return !needs || agentMay(agent, ...needs);
 };
 

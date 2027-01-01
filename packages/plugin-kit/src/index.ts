@@ -6,7 +6,7 @@ export type * from "./api.ts";
 export * from "./events.ts";
 export * from "./formats.ts";
 export * from "./permissions.ts";
-export { INVENTORY_LOOKUPS, MAX_INVENTORY, OWN } from "./inventory.ts";
+export { inventoryLink, INVENTORY_RELATIONS, INVENTORY_LOOKUPS, MAX_INVENTORY, OWN } from "./inventory.ts";
 export * from "./tools.ts";
 export * from "./manifest.ts";
 export * from "./settings.ts";

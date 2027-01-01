@@ -125,7 +125,7 @@ each port is read, and takes much longer.
 | `scanned` | Which ports were looked at: `{ "tcp": "1-1024,8443", "udp": "53" }` |
 | `certificates` | Certificates that belong to it and to no port |
 | `dns` | `type`, `value`, `ttl`, `observedAt`, `endedAt` |
-| `relations` | `{ "kind": "runs_on", "to": { "type": "host", "value": "web-01" } }`. `kind` is `resolves_to`, `runs_on`, `published_by`, `part_of` or `uses` |
+| `relations` | `{ "kind": "runs_on", "to": { "type": "host", "value": "web-01" } }`. `kind` is `resolves_to`, `runs_on`, `published_by`, `part_of`, `uses`, `authenticates_with`, `stores_in` or `communicates_with`. Up to 500 per asset. Optional `observedAt` on each link |
 | `retired` | `true` when it is gone for good |
 | `record` | `{ "format": "…", "data": … }`: all you have about it, in your own shape. It is kept as it is, without secrets |
 

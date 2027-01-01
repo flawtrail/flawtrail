@@ -259,6 +259,15 @@ export default defineEventHandler(async (event) => {
           case "get_route_history": {
             return mcpToolText(await agentRouteHistory(me, parseArgs(MCP_INPUTS.get_route_history, args)));
           }
+          case "list_asset_relationships":
+            return mcpToolText(await agentRelationships(me, parseArgs(MCP_INPUTS.list_asset_relationships, args)));
+          case "add_asset_relationship":
+          case "remove_asset_relationship": {
+            const input = name === "add_asset_relationship" ? parseArgs(MCP_INPUTS.add_asset_relationship, args) : parseArgs(MCP_INPUTS.remove_asset_relationship, args);
+            const { audit, ...result } = await agentChangeRelationship(event, me, input);
+            if (audit) await recordActivity(event, audit);
+            return mcpToolText(result);
+          }
           case "get_asset_graph":
             return mcpToolText(await agentAssetGraph(me, parseArgs(MCP_INPUTS.get_asset_graph, args)));
           case "get_asset": {

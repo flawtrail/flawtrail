@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { assetSchema, type AssetReport, type SourceRules } from "@flawtrail/core/inventory";
 import { closeDb, encryptSecret, json, sql, there } from "@flawtrail/db";
 import { addInventoryDefaults, sourceFor, takeIn, withRules } from "@flawtrail/db/inventory";
-import { manifestSchema, type InventoryAsset, type InventoryReported, type InventoryTarget } from "@flawtrail/plugin-kit";
+import { inventoryLink, manifestSchema, type InventoryAsset, type InventoryReported, type InventoryTarget } from "@flawtrail/plugin-kit";
 import { readHost as fromCensys } from "../../../plugins/censys/src/host";
 import * as censys from "../../../plugins/censys/test/fixtures";
 import { readHost as fromShodan } from "../../../plugins/shodan/src/host";
@@ -168,6 +168,38 @@ describe.skipIf(!hasDb)("a plugin and the asset inventory", () => {
     }
   });
   afterAll(() => closeDb());
+
+  it("lets plugins add directed dependencies within their grant and protects maintained links", async () => {
+    const web = { type: "domain", value: "portal.aster-shipping.com" } as const;
+    const host = { type: "host", value: "portal-01" } as const;
+    const assets = [inventoryLink(web, "runs_on", host)];
+    const from = await asset(web.value);
+    const pair = { fromId: from.id, toId: (await asset(host.value)).id, kind: "runs_on" };
+    const link = () => db.InventoryRelation.where(pair).first();
+    expect((await report({ assets })).error).toMatchObject({ code: "forbidden" });
+    await rules({ customers: [aster], types: ["domain"] });
+    await report({ assets, run: "limited" });
+    expect(await link()).toBeFalsy();
+    await rules({ types: [], sees: "review" });
+    await report({ assets, run: "wait" });
+    expect(await link()).toBeFalsy();
+    await rules({ sees: "auto" });
+    expect((await report({ assets, customer: orbit })).error).toMatchObject({ code: "forbidden" });
+    expect((await report({ assets })).value).toMatchObject({ again: false, problems: [] });
+    const added = there(await link());
+    expect(added).toMatchObject({ sourceId: (await source()).id, held: false, endedAt: null });
+    expect((await asset(web.value)).lastSeenAt).toEqual(from.lastSeenAt);
+    expect((await report({ assets })).value).toMatchObject({ again: true });
+    expect(told).toContainEqual(expect.objectContaining({ action: "imported_assets", metadata: expect.objectContaining({ plugin: "harbour" }) }));
+    const endedAt = new Date();
+    await db.InventoryRelation.where(pair).updateFirst({ held: true, endedAt });
+    await report({ assets, run: "again" });
+    expect(await link()).toMatchObject({ id: added.id, held: true, endedAt });
+    const other = await asset("1.0.0.1", orbit);
+    await rules({ customers: [aster, orbit] });
+    await report({ assets: [inventoryLink(web, "uses", { type: "ip", value: other.key })], run: "different customer" });
+    expect(await db.InventoryRelation.where({ fromId: from.id, toId: other.id }).first()).toBeFalsy();
+  });
 
   it("gets nothing before an administrator gave it somebody", async () => {
     expect(await targets()).toEqual([]);

@@ -154,6 +154,7 @@ export function changeText(c: Change): string {
     case "name": return $t("inventory.changes.name", { after: inText(c.after) });
     case "certificate": return $t("inventory.changes.certificate", { what: c.what });
     case "relation": {
+      if (c.what === "link_add" || c.what === "link_edit" || c.what === "link_end") return $t(`inventory.dependencies.${c.what}`);
       const link = RELATIONS.find((r) => r === c.what);
       if (link) return $t(`inventory.changes.link.${link}`, { name: inText(c.after) });
       return c.after ? $t("inventory.changes.dnsNew", { what: c.what, after: inText(c.after) }) : $t("inventory.changes.dnsGone", { what: c.what, before: inText(c.before) });
@@ -171,6 +172,13 @@ export function changeText(c: Change): string {
   }
   if (!fieldText(c.after)) return $t("inventory.changes.removed", { what, before: inText(c.before) });
   return fieldText(c.before) ? $t("inventory.changes.changed", { what, before: inText(c.before), after: inText(c.after) }) : $t("inventory.changes.set", { what, after: inText(c.after) });
+}
+
+export function relationshipSource(source: string): string {
+  if (source === "manual") return $t("inventory.dependencies.manual");
+  if (source === "agent") return $t("inventory.dependencies.agent");
+  if (source === "plugin") return $t("inventory.dependencies.plugin");
+  return $t("inventory.dependencies.discovered");
 }
 
 /** Who changed it by hand, or the source that said so. */

@@ -778,6 +778,36 @@ be before the first one, keep a limit for each day, and remember what you looked
 and [Shodan](../plugins/shodan). [ServiceNow CMDB](../plugins/servicenow-cmdb)
 looks nothing up and brings a whole register along.
 
+**Asset dependencies.** With `write:inventory`, a plugin can report a directed
+link it knows about. For example, the customer portal uses the payment API.
+
+```ts
+import { inventoryLink } from "@flawtrail/plugin-kit";
+
+await flawtrail.inventory.report({
+  customer,
+  run: deliveryId,
+  assets: [inventoryLink(
+    { type: "application", value: "Customer portal" },
+    "uses",
+    { type: "application", value: "Payment API" },
+  )],
+});
+```
+
+The helper produces an `InventoryAsset` with `seen: false`. An optional fourth
+argument gives the time the link was observed. For several dependencies from
+one asset, put them in its [`relations` array](INVENTORY-FORMAT.md). Send targets
+first or in the same batch. Both assets must resolve in the same customer, be
+allowed by the source's asset types, and the source must be allowed to apply
+observations automatically. The usual review rules still apply to new assets.
+Check `problems` for missing or ambiguous targets.
+
+The link appears on both assets and in the graph. Internal users can see the
+plugin's name. Reporting it again refreshes the observation. Omitting it
+doesn't remove it, and a report can't override a link someone maintains or
+reopen one they ended. Reporting links grants no further read access.
+
 **Findings from another system.** When you know the engagement, use
 `triage.add`. When people should decide where something belongs, put it in the
 shared inbox:

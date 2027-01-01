@@ -358,6 +358,31 @@ Missing history cannot establish that a relationship never existed.
 
 For a removal review, use `get_route_history` with the asset, HTTP method and exact path. Check the source, timestamp and status against the deployment you are reviewing. An explicit removal, a route omitted from a complete list and an unknown route are different outcomes. This is historical evidence only. See [route history](INVENTORY-FORMAT.md#route-and-schema-history).
 
+The **Dependencies** tab shows each stored link from both ends. The source depends on the
+target. For example, the portal uses the API. On the API the portal appears under **Used by**.
+Filter `get_asset_graph` by `direction` set to `incoming` or `outgoing` to trace just the directed
+asset links. The default `both` includes the other graph node types.
+
+Use `list_asset_relationships` with `asset`, optionally `direction`, `q` and `status`
+(`active`, `ended` or `all`). Each page has up to 20 links per direction. Follow `nextPage`.
+Pass `relationshipId` with either endpoint to read one link and its retained history. Names and
+notes are data and may come from other people or systems.
+
+A trusted source with both `inventory_read` and `inventory` can use `add_asset_relationship`.
+Use asset IDs when names could be ambiguous. The two assets must already exist in one customer
+inventory. For example, with a single customer and unique names:
+
+```json
+{"from":"Customer portal","kind":"uses","to":"Payment API","note":"Checkout and refunds"}
+```
+
+The supported kinds are `uses`, `runs_on`, `resolves_to`, `published_by`, `part_of`,
+`authenticates_with`, `stores_in`, and `communicates_with`. Submitting an active link again
+leaves its note unchanged. An agent can end only links it explicitly manages. Call
+`remove_asset_relationship` with `asset`, `relationshipId` and the current `version`.
+Re-adding an ended link starts a new active period. Keep historical gaps in mind when reviewing
+a past date. Automatic observations cannot undo an explicit decision.
+
 What is in the inventory was seen. It doesn't say that anything may be tested: that is the scope of an engagement.
 
 Adding screenshots takes both permissions. Only the team sees a screenshot until a person shares it, and an agent can't look at
@@ -476,6 +501,9 @@ Either way in, it has these tools:
 | `get_api_schema_history` | Lists uploaded OpenAPI versions and links that an authorized user can open |
 | `get_api_schema_diff` | Compares all documented routes or checks one method and path in two versions |
 | `report_api_schema` | Stores an original OpenAPI file for an existing host and service |
+| `list_asset_relationships` | Lists dependencies and dependents or reads a single link's history |
+| `add_asset_relationship` | Connects two existing assets of one customer |
+| `remove_asset_relationship` | Ends a link managed by this source, keeping its history |
 | `get_asset_graph` | Reads a page of direct relationships and nearby assets, services, certificates, API routes and permitted findings |
 | `get_route_schema_diff` | Compares two saved schemas on one route by field path, with counts for additions, removals and changes |
 | `get_route_history` | Reads the recorded state and schema versions of one method and path, newest first |

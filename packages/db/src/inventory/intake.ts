@@ -992,6 +992,10 @@ class Chunk {
   private relate(draft: Draft, w: Wanted) {
     if (this.mode(this.source.may.sees) !== "auto") return;
     for (const r of w.report.relations ?? []) {
+      if (this.source.may.types.length && !this.source.may.types.includes(r.to.type)) {
+        w.why.push(`${this.source.name} may not link to this kind of asset`);
+        continue;
+      }
       const id = identify(r.to.type, r.to.value);
       if ("error" in id) w.why.push(id.error);
       else this.pointsAt.push({ draft, kind: r.kind, type: id.type, key: id.key, network: id.isPublic ? null : (w.report.network ?? this.d.network), at: r.observedAt ? instantOf(r.observedAt) : w.observedAt, w });
@@ -1010,12 +1014,18 @@ class Chunk {
     if (from.row.id === toId) return;
     const key = `${from.row.id} ${toId} ${kind}`;
     const old = this.relations.get(key);
+    // An explicitly maintained link, including a deliberate end, wins over automatic observations.
+    if (old?.held) return;
     const planned = this.out.relations.get(key);
     // It was over after that.
     const endedAt = old?.endedAt && at <= old.endedAt ? old.endedAt : null;
     if ((!old || old.endedAt) && !planned && !endedAt) this.changed(from, "relation", kind, null, this.drafts.get(toId)?.row.key ?? toId, at);
     if (old && (!old.endedAt || endedAt) && at <= old.lastSeenAt && at >= old.firstSeenAt) return;
-    this.out.relations.set(key, { id: old?.id ?? planned?.id ?? newId(), fromId: from.row.id, toId, kind, data: old?.data ?? {}, sourceId: this.source.id, held: old?.held ?? !!this.d.held, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: iso(endedAt) });
+    const previous = (old?.data ?? {}) as { inactive?: { start: string; end: string }[] };
+    const data = old?.endedAt && !endedAt
+      ? { ...previous, inactive: [...(previous.inactive ?? []), { start: old.endedAt.toISOString(), end: at.toISOString() }] }
+      : previous;
+    this.out.relations.set(key, { id: old?.id ?? planned?.id ?? newId(), fromId: from.row.id, toId, kind, data, sourceId: this.source.id, held: old?.held ?? !!this.d.held, firstSeenAt: iso(earlier(old?.firstSeenAt ?? null, at)), lastSeenAt: iso(later(old?.lastSeenAt ?? null, at)), endedAt: iso(endedAt) });
   }
 
   // ── What it comes to ──
@@ -1150,7 +1160,7 @@ class Chunk {
         JOIN "InventoryAsset" a ON a.key = x.ip AND a.type = 'ip' AND a."customerId" IS NOT DISTINCT FROM ${this.d.customerId}
         WHERE r."fromId" = x.name AND r."toId" IN (a.id, a."mergedIntoId") AND r.kind = 'resolves_to' AND r."endedAt" IS NULL AND NOT r.held AND r."lastSeenAt" <= x.at`);
     }
-    await put(db, "InventoryRelation", { id: "text", fromId: "text", toId: "text", kind: "text", data: "jsonb", sourceId: "text", held: "boolean", firstSeenAt: "timestamp", lastSeenAt: "timestamp", endedAt: "timestamp" }, [...out.relations.values()], ["fromId", "toId", "kind"], ["firstSeenAt", "lastSeenAt", "endedAt"]);
+    await put(db, "InventoryRelation", { id: "text", fromId: "text", toId: "text", kind: "text", data: "jsonb", sourceId: "text", held: "boolean", firstSeenAt: "timestamp", lastSeenAt: "timestamp", endedAt: "timestamp" }, [...out.relations.values()], ["fromId", "toId", "kind"], ["firstSeenAt", "lastSeenAt", "endedAt", "data"]);
     await put(
       db, "InventoryExposure", { id: "text", assetId: "text", serviceId: "text", sourceId: "text", key: "text", level: "text", how: "text", via: "text", note: "text", held: "boolean", observedAt: "timestamp", byId: "text" },
       drafts.flatMap((d) => d.exposures.filter((e) => e.dirty).map((e) => ({ ...e, observedAt: iso(e.observedAt) }))), ["key"], ["level", "how", "note", "held", "observedAt", "byId"],

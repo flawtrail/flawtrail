@@ -1,10 +1,11 @@
 import { hiddenTypes, typePolicy, type AssetType, type Exposure, type RelationKind } from "@flawtrail/core/inventory";
-import { and, everything, only, sql, type Row, type Where } from "@flawtrail/db";
+import { only, sql, type Row } from "@flawtrail/db";
 import { assetFields, inventoryPolicy } from "@flawtrail/db/inventory";
 import type { z } from "zod";
 import type { graphQuery } from "./graph-input";
 import type { SessionUser } from "../auth";
-import { inventoryScope, findingScope } from "../access";
+import { relationshipScope, relationshipAt } from "./relationships";
+import { findingScope } from "../access";
 import { OWNERS } from "../inventory";
 import { subnetOf } from "./detail";
 import { ownerOf } from "./list";
@@ -28,6 +29,7 @@ export interface GraphNode {
   detail?: string;
 }
 export interface GraphEdge {
+  relationshipId?: string;
   from: string;
   to: string;
   kind: RelationKind | "contains" | "owned_by" | "runs" | "serves" | "affects" | "presents" | "named";
@@ -45,9 +47,9 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
   const endpoints = services && typePolicy(policy, "endpoint").shown;
   const at = q.at ? new Date(q.at + "T23:59:59.999Z") : null;
   if (at && (user.outside || q.at! > new Date().toISOString().slice(0, 10))) throw sayError(403, "role");
-  const scope: Where<"InventoryAsset"> = a => and(inventoryScope(user)(a), a.customerId.eq(customerId),
-    a.mergedIntoId.isNull(), hidden.length ? a.type.notIn(hidden) : everything());
-  const visible = only("InventoryAsset", scope);
+  const visible = only("InventoryAsset", relationshipScope(user, customerId, policy));
+  const directed = q.direction !== "both";
+  if (directed) q = { ...q, view: "links" };
   const root = idOf(id);
   const nodes = new Map<string, GraphNode>();
   const edges = new Map<string, GraphEdge>();
@@ -60,31 +62,32 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
     if (rows.length > size) more.add(which);
     return rows.slice(0, size);
   }
-  function connect(from: string, to: string, kind: GraphEdge["kind"]) {
-    if (from !== to) edges.set(from + ":" + kind + ":" + to, { from, to, kind });
+  function connect(from: string, to: string, kind: GraphEdge["kind"], relationshipId?: string) {
+    if (from !== to) edges.set(from + ":" + kind + ":" + to, { from, to, kind, ...(relationshipId && { relationshipId }) });
   }
   function add(node: GraphNode) {
     nodes.set(node.id, node);
     return node.id;
   }
-  function addAsset(row: Pick<Asset, "id" | "type" | "key" | "exposure" | "state"> & { seen?: string | null }) {
-    return add({ id: idOf(row.id), assetId: row.id, kind: row.type as AssetType, label: row.key,
+  function addAsset(row: Pick<Asset, "id" | "type" | "key" | "exposure" | "state"> & { seen?: string | null; name?: string }) {
+    return add({ id: idOf(row.id), assetId: row.id, kind: row.type as AssetType, label: row.type === "application" && row.name || row.key,
       ...(!at && { state: row.state, exposure: row.exposure as Exposure, seen: row.seen ?? undefined }) });
   }
   addAsset({ ...asset, seen: asset.lastSeenAt?.toISOString() });
   const activeLink = at ? sql`r."firstSeenAt" <= ${at} AND (r."endedAt" IS NULL OR r."endedAt" > ${at})` : sql`r."endedAt" IS NULL`;
   const activeService = at ? sql`s."firstSeenAt" <= ${at} AND (s."goneAt" IS NULL OR s."goneAt" > ${at})` : sql`s.state = 'open'`;
-  const columns = sql`"InventoryAsset".id, "InventoryAsset".type, "InventoryAsset".key, "InventoryAsset".exposure, "InventoryAsset".state`;
-  const fields = { id: "text", type: "text", key: "text", exposure: "text", state: "text" } as const;
+  const columns = sql`"InventoryAsset".id, "InventoryAsset".type, "InventoryAsset".key, "InventoryAsset".name, "InventoryAsset".exposure, "InventoryAsset".state`;
+  const fields = { id: "text", type: "text", key: "text", name: "text", exposure: "text", state: "text" } as const;
   const linked = (parents: string[], deeper: boolean) => db.rows(sql`
     SELECT p.id AS parent, x.* FROM unnest(${parents}::text[]) p(id)
     CROSS JOIN LATERAL (
-      SELECT other.*, links.kind, links."fromId" AS origin
+      SELECT other.*, links.link, links.kind, links."fromId" AS origin
       FROM (
-        SELECT r."fromId", r."toId", r.kind, CASE WHEN r."fromId" = p.id THEN r."toId" ELSE r."fromId" END AS peer
+        SELECT r.id AS link, r.held, r."lastSeenAt", r."fromId", r."toId", r.kind, CASE WHEN r."fromId" = p.id THEN r."toId" ELSE r."fromId" END AS peer
         FROM "InventoryRelation" r
-        WHERE (r."fromId" = p.id OR r."toId" = p.id) AND ${activeLink}
-        ORDER BY r."fromId", r."toId", r.kind OFFSET 0
+        WHERE ${q.direction === "incoming" ? sql`r."toId" = p.id` : q.direction === "outgoing" ? sql`r."fromId" = p.id` : sql`(r."fromId" = p.id OR r."toId" = p.id)`}
+          AND ${relationshipAt(at)}
+        ORDER BY r.held DESC, CASE WHEN r.held THEN r."lastSeenAt" END DESC, r."fromId", r."toId", r.kind OFFSET 0
       ) links
       CROSS JOIN LATERAL (
         -- Look up one peer by primary key, then apply the same visibility rule
@@ -93,12 +96,12 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
         WITH "InventoryAsset" AS (SELECT * FROM "InventoryAsset" WHERE id = links.peer LIMIT 1)
         SELECT ${columns} FROM ${visible} WHERE "InventoryAsset".id <> ${id} OFFSET 0
       ) other
-      ORDER BY links."fromId", links."toId", links.kind
+      ORDER BY links.held DESC, CASE WHEN links.held THEN links."lastSeenAt" END DESC, links."fromId", links."toId", links.kind
       ${deeper ? sql`LIMIT 2` : page}
-    ) x ORDER BY p.id, x.id, x.kind, x.origin`, { ...fields, kind: "text", parent: "text", origin: "text" });
+    ) x ORDER BY p.id, x.id, x.kind, x.origin`, { ...fields, link: "text", kind: "text", parent: "text", origin: "text" });
   function link(r: Awaited<ReturnType<typeof linked>>[number]) {
     addAsset(r);
-    connect(idOf(r.origin), idOf(r.origin === r.parent ? r.id : r.parent), r.kind as RelationKind);
+    connect(idOf(r.origin), idOf(r.origin === r.parent ? r.id : r.parent), r.kind as RelationKind, r.link);
   }
   async function relations() {
     if (!all && q.view !== "links") return;
@@ -108,7 +111,7 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
       const front = [...new Set(links.map(r => r.id))].slice(0, 4);
       for (const row of await linked(front, true)) link(row);
     }
-    if (at) return;
+    if (at || directed) return;
     if (asset.type === "network" && asset.ipKey && asset.ipLast && !hidden.includes("ip")) {
       const rows = await db.rows(sql`SELECT ${columns} FROM ${visible} WHERE "spaceId" = ${asset.spaceId}
         AND type = 'ip' AND "ipKey" BETWEEN ${asset.ipKey} AND ${asset.ipLast} AND state = 'active'
@@ -197,7 +200,7 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
   await Promise.all([relations(), ports()]);
   await Promise.all([certificates(), findings()]);
   return {
-    root, customer: customerId ?? "own", view: q.view, page: q.page, at: q.at ?? null,
+    root, customer: customerId ?? "own", direction: q.direction, view: q.view, page: q.page, at: q.at ?? null,
     nodes: [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id)),
     edges: [...edges.values()].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.kind.localeCompare(b.kind)),
     nextPage: more.size ? q.page + 1 : null, more: [...more].sort(),
