@@ -55,7 +55,7 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
   const [selected, selection] = useState(false);
   const [dark, theme] = useState(document.documentElement.dataset.theme === "dark");
   const tools = libraries[tab]!;
-  const status = state.problem ? t("retrySave") : state.offline ? t("offline") : !board.writable ? t("readOnly") :
+  const status = state.problem ? t("retrySave") : state.offline ? t("offline") : !state.board.writable ? t(state.dirty ? "draftReadOnly" : "readOnly") :
     state.saving ? t("saving") : state.dirty ? t("unsaved") : t("saved");
   useEffect(() => {
     const observer = new MutationObserver(() => theme(document.documentElement.dataset.theme === "dark"));
@@ -76,6 +76,7 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
   async function add(item: Shape, icon: SVGElement | null) {
     const editor = api.current!;
     const symbol = icon && await symbolFile(icon, item.color).catch(() => null);
+    if (!state.board.writable) return;
     const { width, height, scrollX, scrollY, zoom } = editor.getAppState();
     const x = width / (2 * zoom.value) - scrollX - 90;
     let y = height / (2 * zoom.value) - scrollY - 40;
@@ -96,6 +97,7 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
   }
   function link(path: string | null) {
     const editor = api.current!;
+    if (!state.board.writable) return;
     const ids = editor.getAppState().selectedElementIds;
     editor.updateScene({ elements: editor.getSceneElementsIncludingDeleted().map(e => ids[e.id] ? sdk.newElementWith(e, { link: path }) : e),
       captureUpdate: sdk.CaptureUpdateAction.IMMEDIATELY });
@@ -106,12 +108,12 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
     <header>
       <button aria-label={t("back")} title={t("back")} onClick={() => action(async () => { if (await live.save()) close(); })}>←</button>
       <div className="title"><small>{board.label}</small>
-        <input aria-label={t("titleField")} value={state.title} maxLength={120} readOnly={!board.writable} onChange={e => { state.title = e.target.value; live.change(true); }}/>
+        <input aria-label={t("titleField")} value={state.title} maxLength={120} readOnly={!state.board.writable} onChange={e => { state.title = e.target.value; live.change(true); }}/>
       </div>
       {state.problem ? <button title={state.problem} onClick={() => live.save()}>{status}</button> : <small role="status">{status}</small>}
       <nav>
-        {board.writable && <button aria-label={t("library")} aria-pressed={library} onClick={() => showLibrary(!library)}>◇ {t("shapes")}</button>}
-        {board.writable && selected && <button aria-label={t("linkSelection")} onClick={() => action(async () => {
+        {state.board.writable && <button aria-label={t("library")} aria-pressed={library} onClick={() => showLibrary(!library)}>◇ {t("shapes")}</button>}
+        {state.board.writable && selected && <button aria-label={t("linkSelection")} onClick={() => action(async () => {
           search(""); choices(await records<RecordLink[]>("links", { document: id }));
         })}>{t("link")}</button>}
         <button aria-label={t("versions")} onClick={() => action(async () => {
@@ -125,7 +127,7 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
       </nav>
     </header>
     <div className="workspace">
-      {library && <aside>
+      {state.board.writable && library && <aside>
         <header><h2>{t("library")}</h2><button aria-label={t("closeLibrary")} onClick={() => showLibrary(false)}>×</button></header>
         <nav>{libraries.map((l,i) => <button key={l.name} aria-pressed={tab === i} onClick={() => select(i)}>{l.name}</button>)}</nav>
         <p className="muted">{t("hint")}</p>
@@ -136,7 +138,7 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
       <div className="canvas">
         <Excalidraw initialData={{ elements: board.content.elements, files: board.content.files, scrollToContent: true,
           appState: { viewBackgroundColor: board.content.background, currentItemFontFamily: 2 } }}
-          theme={dark ? "dark" : "light"} viewModeEnabled={!board.writable} validateEmbeddable={false}
+          theme={dark ? "dark" : "light"} viewModeEnabled={!state.board.writable} validateEmbeddable={false}
           UIOptions={{ canvasActions: { export: false, loadScene: false, saveToActiveFile: false, saveAsImage: false, toggleTheme: false } }}
           excalidrawAPI={value => { api.current = value; }}
           onLinkOpen={(element,event) => { event.preventDefault(); if (element.link && /^\/(systems|findings|api\/assets)\/[\w-]+$/.test(element.link)) flawtrail.open(element.link); }}
@@ -151,11 +153,14 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
     {history && <Modal title={t("versions")} close={() => versions(undefined)}>
       <p className="muted">{t(history.length ? "restoreHint" : "noHistory")}</p>
       {history.map(v => <div className="line" key={v.id}><div><strong>{v.title}</strong><small>v{v.revision} · {v.author} · {new Date(v.createdAt).toLocaleString()}</small></div>
-        {board.writable && <button disabled={state.saving} onClick={() => action(async () => {
-          await live.restore(v.id); versions(undefined); flawtrail.toast(t("restored"));
+        {state.board.writable && <button disabled={state.saving} onClick={() => action(async () => {
+          if (await live.restore(v.id)) {
+            versions(undefined);
+            flawtrail.toast(t("restored"));
+          }
         })}>{t("restore")}</button>}</div>)}
     </Modal>}
-    {links && <Modal title={t("linkSelection")} close={() => choices(undefined)}>
+    {state.board.writable && links && <Modal title={t("linkSelection")} close={() => choices(undefined)}>
       <input type="search" placeholder={t("find")} value={filter} onChange={e => search(e.target.value)}/>
       {links.filter(l => l.name.toLowerCase().includes(filter.trim().toLowerCase())).map(l =>
         <button key={l.path} className="line" onClick={() => link(l.path)}>{l.name}<small>{l.type}</small></button>)}

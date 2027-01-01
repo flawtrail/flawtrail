@@ -94,6 +94,14 @@ async function documents(m: Record<string, unknown>) {
     const value = o.query?.[key];
     if (validId(value) || typeof value === "number") query[key] = value;
   }
+  if (m.operation === "list") {
+    for (const key of ["page", "placePage", "kind", "forCustomer"]) {
+      const value = o.query?.[key];
+      if (validId(value) || typeof value === "number") query[key] = value;
+    }
+    const search = o.query?.search;
+    if (typeof search === "string") query.search = search.slice(0, 120);
+  }
   const body = o.body as Record<string, unknown>;
   if (m.operation === "list") return $fetch<unknown>(base, { query });
   if (m.operation === "create" && !props.snapshot) return $fetch<unknown>(base, { method: "POST", body });

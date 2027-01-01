@@ -30,6 +30,30 @@ test.afterAll(async () => {
   await admin.dispose();
 });
 
+test("paged document search restricts the scope before paginating and keeps destinations available", async () => {
+  const { places } = await (await admin.get(url + "?placePage=1")).json();
+  const customers = places.filter((p: { kind: string }) => p.kind === "customer");
+  expect(customers.length).toBeGreaterThanOrEqual(2);
+  const prefix = "Gallery " + Date.now();
+  for (let i = 0; i < 32; i++) {
+    const owner = customers[i === 31 ? 1 : 0];
+    const response = await admin.post(url, { data: { owner, title: prefix + " " + i, content } });
+    expect(response.ok()).toBe(true);
+    created.add((await response.json()).id);
+  }
+  const list = async (page: number, search = prefix) => (await admin.get(url, {
+    params: { page, customer: customers[0].id, kind: "customer", search },
+  })).json();
+  const first = await list(1), second = await list(2);
+  expect(first.more).toBe(true);
+  expect(first.items).toHaveLength(30);
+  expect(first.places).toHaveLength(1);
+  expect(second.more).toBe(false);
+  expect(new Set([...first.items, ...second.items].map(b => b.id)).size).toBe(31);
+  expect((await list(1, prefix + " 31")).items).toEqual([]);
+  expect((await list(1, prefix + " 30")).items).toHaveLength(1);
+});
+
 test("customer boards stay private, copies are independent and stale saves are rejected", async ({ playwright, baseURL }) => {
   const owner = await apiAs(playwright, baseURL!, "owner");
   const { places } = await (await admin.get(url)).json() as { places: { kind: string; id: string; writable: boolean; customerId: string | null }[] };

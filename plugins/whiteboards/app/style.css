@@ -14,6 +14,7 @@ button:disabled { opacity:.6; cursor:wait; }
 .toolbar { flex-wrap:wrap; margin:0 0 18px; }
 .toolbar input[type=search] { max-width:290px; }
 nav { gap:5px; }
+.pages { justify-content:center; gap:14px; margin:16px 0; }
 .toolbar nav { overflow:auto; max-width:100%; }
 .toolbar nav button,aside nav button { background:none; border-color:transparent; font-size:12.5px; }
 .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr)); gap:16px; }

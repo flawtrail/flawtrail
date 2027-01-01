@@ -964,7 +964,12 @@ await flawtrail.documents("notes", "update", {
   `string`, `number`, `boolean`, `array` or `object`. Content can be up to 20 MiB.
   Validate nested values in your editor before using them.
 - `list` returns accessible metadata and places. Pass `query: { engagement: id }`
-  to also get the current place in `at`. `get` takes an optional `query: { since: revision }`.
+  to also get the current place in `at`. For a bounded gallery, pass `page` (one-based),
+  optional `kind` and `search`. Results have up to 30 items, their places, `more`
+  and `canCreate`. In paged mode an owner also filters results. Engagements include
+  their findings. Use `placePage` separately for writable destinations (up to 30
+  of each kind per page), optionally with `search` or `forCustomer` for a copy.
+  `get` takes an optional `query: { since: revision }`.
   `thumbnail` and `links` take a document ID.
 - `update` requires the last revision. `delete` takes it in `query.revision`.
   On a 409, fetch the latest version and reconcile. With history enabled,

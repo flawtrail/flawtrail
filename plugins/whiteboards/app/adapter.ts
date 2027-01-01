@@ -11,4 +11,4 @@ export const records = <T,>(operation: Parameters<typeof flawtrail.documents>[1]
 export type Owner = { kind: "customer" | "engagement" | "finding"; id: string };
 export type Card = { id: string; title: string; owner: Owner; engagementId: string | null; author: string; revision: number; finding?: string; updatedAt: string };
 export type Place = Owner & { name: string; customerId?: string; writable: boolean };
-export type Gallery = { items: Card[]; places: Place[]; at: { owner: Owner; writable: boolean; label: string } | null };
+export type Gallery = { items: Card[]; more: boolean; canCreate: boolean; places: Place[]; at: { owner: Owner; writable: boolean; label: string } | null };

@@ -58,21 +58,26 @@ export function session(id: string, initial: Board, notify: () => void) {
       fingerprint = stamp();
     } finally { applying = false; }
   }
+  function access(writable: boolean) {
+    if (state.board.writable === writable) return;
+    state.board = { ...state.board, writable };
+    state.problem = "";
+    if (!writable) clearTimeout(timer);
+    else if (state.dirty) timer = setTimeout(() => void save(), 700);
+  }
   let polling = false;
   async function poll() {
-    if (polling || stopped || document.hidden || !state.board || state.saving || state.dirty) return;
+    if (polling || stopped || document.hidden || state.saving || (state.dirty && state.board.writable)) return;
     polling = true;
     const since = state.board.revision;
     try {
       const result = await records<Board | { unchanged: true; writable: boolean }>("get", { document: id, query: { since } });
-      if (stopped || state.saving || state.dirty || since !== state.board.revision) return;
-      if (result.writable !== state.board.writable) {
-        state.problem = t('changed');
-        clearInterval(interval);
-        return;
-      }
+      if (stopped || state.saving || since !== state.board.revision) return;
+      access(result.writable);
       state.offline = false;
-      if (!result.unchanged) receive(result, false);
+      // Keep a local draft intact through a downgrade. If editing returns, its
+      // next conditional write reconciles any intervening remote changes.
+      if (!result.unchanged && !state.dirty) receive(result, false);
     } catch { state.offline = true; }
     finally { polling = false; notify(); }
   }
@@ -105,13 +110,15 @@ export function session(id: string, initial: Board, notify: () => void) {
           if ((e as { status?: number }).status !== 409 || ++conflicts > 3) throw e;
           const latest = await records<Board>("get", { document: id });
           if (stopped) break;
+          if (!latest.writable) { access(false); return false; }
           receive(latest, true);
         }
       }
       if (!state.dirty) flawtrail.unsaved(null);
       return !state.dirty;
     } catch (e) {
-      state.problem = errorMessage(e);
+      if ((e as { status?: number }).status === 403) access(false);
+      else state.problem = errorMessage(e);
       return false;
     } finally { state.saving = false; notify(); }
   }
@@ -119,12 +126,13 @@ export function session(id: string, initial: Board, notify: () => void) {
     clearTimeout(timer);
     if (pending) return pending;
     if (!state.dirty) return Promise.resolve(true);
+    if (!state.board.writable) return Promise.resolve(false);
     pending = flush().finally(() => { pending = undefined; });
     return pending;
   }
 
   async function restore(version: string) {
-    if (!await save()) return;
+    if (!await save() || !state.board.writable) return false;
     state.saving = true; notify();
     try {
       const prior = await records<{ title: string; content: Drawing }>("revision", { document: id, version });
@@ -133,6 +141,7 @@ export function session(id: string, initial: Board, notify: () => void) {
       receive(next, false);
       editor.scrollToContent(undefined, { fitToContent: true });
       state.problem = "";
+      return true;
     } finally { state.saving = false; notify(); }
   }
   function stop() {
