@@ -356,6 +356,14 @@ An optional `at` day such as `2026-09-30` shows retained links, service records 
 at the end of that day in UTC. Today's owners, routes and findings are omitted from historical views.
 Missing history cannot establish that a relationship never existed.
 
+With `inventory_read`, ask `list_inventory_observations` for a customer. For example,
+`{ "customer": "Aster Financial", "source": "netbox", "kind": "undocumented_port" }` returns
+open ports missing from that customer's declarations. The default includes acknowledged discrepancies.
+Filter by `status` (open, acknowledged, resolved, recorded or all) or `kind` (for example
+`unavailable_service`). Use `get_asset_observations` with an asset ID for a single asset. In either tool,
+supply an `observationId` to include its history. Follow `nextPage` as `page` and `nextHistoryPage` as
+`historyPage`. Check `lastAt` before drawing conclusions. These tools only read saved comparisons.
+
 For a removal review, use `get_route_history` with the asset, HTTP method and exact path. Check the source, timestamp and status against the deployment you are reviewing. An explicit removal, a route omitted from a complete list and an unknown route are different outcomes. This is historical evidence only. See [route history](INVENTORY-FORMAT.md#route-and-schema-history).
 
 The **Dependencies** tab shows each stored link from both ends. The source depends on the
@@ -497,6 +505,7 @@ Either way in, it has these tools:
 | `add_lead`, `list_leads`, `update_lead` | [Leads](#leads): what is worth a look and isn't a finding yet |
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `list_inventories` | Whose asset inventory it can work in. This and the next five need [permissions of their own](#when-it-works-in-the-asset-inventory) |
+| `list_inventory_observations`, `get_asset_observations` | Compare sources by customer or asset and review past discrepancies |
 | `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so. `q` takes [the same filters as the search in the app](INVENTORY.md#find-what-you-look-for), such as `port:443 software:nginx<1.25.4 -tag:PCI`, and then each asset has the software that fits in `matches` |
 | `get_api_schema_history` | Lists uploaded OpenAPI versions and links that an authorized user can open |
 | `get_api_schema_diff` | Compares all documented routes or checks one method and path in two versions |

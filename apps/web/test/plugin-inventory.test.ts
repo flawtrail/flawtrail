@@ -169,6 +169,40 @@ describe.skipIf(!hasDb)("a plugin and the asset inventory", () => {
   });
   afterAll(() => closeDb());
 
+  it("keeps observation transitions scoped, idempotent and tied to an existing external mapping", async () => {
+    await rules({ customers: [aster], sees: "auto", creates: "auto" });
+    const item = { externalId: "vm/1", key: "tcp/8443", kind: "undocumented_port", title: "Undocumented open port",
+      port: 8443, transport: "tcp", expected: "Not listed", observed: "Open", status: "open" };
+    const send = (patch = {}, customer = aster, more = {}) => ask<{ accepted: number }>({ ...scope(), ...more },
+      "inventory.observe", { customer, items: [{ ...item, ...patch }] });
+    expect(await send()).toMatchObject({ value: { accepted: 0 } });
+    await report({ assets: [{ type: "ip", value: "8.8.4.4", externalId: "vm/1", seen: false }] });
+    expect((await send({}, orbit)).error?.code).toBe("forbidden");
+    expect((await send({}, aster, { kind: "call" })).error?.code).toBe("forbidden");
+    expect((await send({ port: 0 })).error?.code).toBe("invalid");
+    expect(await send({ status: "resolved" })).toMatchObject({ value: { accepted: 0 } });
+    expect(await send()).toMatchObject({ value: { accepted: 1 } });
+    expect(await send()).toMatchObject({ value: { accepted: 1 } });
+    const seen = there(await db.InventorySignal.first());
+    expect(seen).toMatchObject({ revision: 1, status: "open" });
+    const history = () => db.InventorySignalEvent.where({ signalId: seen.id }).orderBy(h => h.revision.asc()).all();
+    expect(await history()).toHaveLength(1);
+    await send({ status: "resolved", expected: "tcp/8443" });
+    await send({ status: "resolved", expected: "tcp/8443" });
+    await send();
+    expect((await history()).map(h => h.action)).toEqual(["detected", "resolved", "reopened"]);
+    const { tidyObservationHistory } = await import("@flawtrail/db/inventory");
+    const retention = { keep: "changes", changes: 2, months: 1 } as const;
+    expect(await tidyObservationHistory(db, orbit, retention)).toBe(0);
+    expect(await tidyObservationHistory(db, aster, retention)).toBe(1);
+    expect((await history()).map(h => h.action)).toEqual(["resolved", "reopened"]);
+    await rules({ types: ["domain"] });
+    expect(await send()).toMatchObject({ value: { accepted: 0 } });
+    await rules({ types: [], customers: [orbit] });
+    expect((await send()).error?.code).toBe("forbidden");
+    expect(await send({}, orbit)).toMatchObject({ value: { accepted: 0 } });
+  });
+
   it("only compares services on this source's own external IDs in an authorized schedule", async () => {
     await rules({ customers: [aster], sees: "auto", creates: "auto" });
     const elevated = scope({ package: { manifest: { ...manifest, permissions: ["write:inventory", "read:inventory-services"] } } });

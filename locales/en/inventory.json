@@ -343,7 +343,8 @@
       "notes": "Notes",
       "history": "History",
       "routes": "API routes",
-      "dependencies": "Dependencies"
+      "dependencies": "Dependencies",
+      "observations": "Observations"
     },
     "edit": "Edit",
     "copy": "Copy its address",
@@ -2152,5 +2153,40 @@
       "authenticates_with": "authenticates here",
       "communicates_with": "communicates with this asset"
     }
+  },
+  "observations": {
+    "all": "All observations",
+    "active": "Active",
+    "open": "Open",
+    "acknowledged": "Acknowledged",
+    "resolved": "Resolved",
+    "recorded": "Source changes",
+    "summary": "{count} active observations",
+    "show": "Review observations",
+    "history": "History",
+    "first": "First detected",
+    "last": "Last confirmed",
+    "expected": "Expected",
+    "observed": "Observed",
+    "ack": "Acknowledge",
+    "reopen": "Reopen",
+    "none": "No matching observations",
+    "filter": "Filter observations",
+    "more": "Show more",
+    "missing": "Observation unavailable.",
+    "stale": "This observation changed. Review the latest status and try again.",
+    "failed": "Could not load observations.",
+    "detected": "Detected",
+    "changed": "Changed",
+    "reopened": "Reopened",
+    "record": "Recorded",
+    "help": "Acknowledging records your review. A later comparison can confirm resolution.",
+    "ackHelp": "Acknowledged discrepancies stay visible until the source confirms a fix.",
+    "title": "Source comparisons",
+    "reviewed": "Review saved",
+    "close": "Close history",
+    "load": "Loading observations…",
+    "one": "1 active observation",
+    "needsReview": "Needs review"
   }
 }

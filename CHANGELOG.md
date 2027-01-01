@@ -24,6 +24,8 @@ need something from you, and says so here.
   - **Ask which assets a new vulnerability affects.** Paste the advisory or write the software and its versions, and you see which
     assets have it. With AI switched on, it reads the advisory for you, and you can search in plain words.
   - **Fields of your own, screenshots with parts blacked out, and as much history as you want to keep**, all of it under Settings → Asset inventory.
+- **Observations** on assets show discrepancies, their sources, review status and history. Plugins can report
+  comparisons. Agents can list them for one customer or asset through MCP.
 - **NetBox** maps tenants to customers and imports assets and dependencies from hosted or self-hosted instances.
   It shows changes between syncs and compares declared services with observed ports. It only reads from NetBox.
 - *ServiceNow CMDB* brings assets and who owns them from your register, and *Censys* and *Shodan*

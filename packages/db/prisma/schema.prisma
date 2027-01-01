@@ -2424,8 +2424,49 @@ model InventoryExternal {
   scope String
   externalId String
 
+  signals InventorySignal[]
+
   @@index([sourceId, scope, externalId], map: "InventoryExternal_sourceId_scope_externalId_key", unique: true)
   @@index([assetId], map: "InventoryExternal_assetId_idx")
+}
+
+/// A plugin's comparison, separate from InventoryObservation (raw intake).
+/// Following the external mapping also follows asset merges and their undo.
+model InventorySignal {
+  id Id @id
+  externalId String
+  external InventoryExternal @relation(fields: [externalId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventorySignal_externalId_key_key")
+  key String
+  kind String
+  title String
+  expected String
+  observed String
+  port Int?
+  transport String?
+  /// open | acknowledged | resolved | recorded
+  status String
+  firstAt Moment
+  lastAt Moment
+  changedAt Moment
+  revision Int
+  events InventorySignalEvent[]
+
+  @@index([externalId, key], map: "InventorySignal_externalId_key_key", unique: true)
+  @@index([status, kind, changedAt, id], map: "InventorySignal_status_kind_changedAt_id_idx")
+}
+
+model InventorySignalEvent {
+  id Id @id
+  signalId String
+  signal InventorySignal @relation(fields: [signalId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventorySignalEvent_signalId_revision_key")
+  revision Int
+  action String
+  at Moment
+  byId String?
+  details Jsonb
+
+  @@index([signalId, revision], map: "InventorySignalEvent_signalId_revision_key", unique: true)
+  @@index([at], map: "InventorySignalEvent_at_idx")
 }
 
 /// What one source says about one field of an asset, as it said it last.

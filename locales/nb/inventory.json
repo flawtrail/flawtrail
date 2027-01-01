@@ -343,7 +343,8 @@
       "notes": "Notater",
       "history": "Historikk",
       "routes": "API-ruter",
-      "dependencies": "Avhengigheter"
+      "dependencies": "Avhengigheter",
+      "observations": "Observasjoner"
     },
     "edit": "Rediger",
     "copy": "Kopier adressen",
@@ -2152,5 +2153,40 @@
       "authenticates_with": "autentiserer her",
       "communicates_with": "kommuniserer med denne ressursen"
     }
+  },
+  "observations": {
+    "all": "Alle observasjoner",
+    "active": "Aktive",
+    "open": "Åpen",
+    "acknowledged": "Bekreftet",
+    "resolved": "Løst",
+    "recorded": "Kildeendringer",
+    "summary": "{count} aktive observasjoner",
+    "show": "Se observasjoner",
+    "history": "Historikk",
+    "first": "Først oppdaget",
+    "last": "Sist bekreftet",
+    "expected": "Forventet",
+    "observed": "Observert",
+    "ack": "Bekreft",
+    "reopen": "Gjenåpne",
+    "none": "Ingen samsvarende observasjoner",
+    "filter": "Filtrer observasjoner",
+    "more": "Vis flere",
+    "missing": "Observasjonen er ikke tilgjengelig.",
+    "stale": "Observasjonen har endret seg. Se over den nye statusen og prøv igjen.",
+    "failed": "Kunne ikke laste inn observasjoner.",
+    "detected": "Oppdaget",
+    "changed": "Endret",
+    "reopened": "Gjenåpnet",
+    "record": "Registrert",
+    "help": "Når du bekrefter, blir gjennomgangen registrert. En senere sammenligning kan bekrefte at avviket er løst.",
+    "ackHelp": "Bekreftede avvik vises til kilden bekrefter at de er løst.",
+    "title": "Sammenligninger",
+    "reviewed": "Gjennomgang lagret",
+    "close": "Lukk historikk",
+    "load": "Laster observasjoner…",
+    "one": "1 aktiv observasjon",
+    "needsReview": "Må vurderes"
   }
 }

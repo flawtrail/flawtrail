@@ -101,7 +101,21 @@ async function apply(f: Flawtrail, state: State, m: Mapping, source: InventorySo
     rejected += r.rejected;
     problems += r.problems.length;
   }
-  const drift = await differences(f, m.customer, prefix, plan);
+  const { drift, comparisons } = await differences(f, m.customer, prefix, plan);
+  // A source change is informational. Only a subsequent comparison can
+  // resolve a port discrepancy. Never infer resolution from a missing row.
+  const short = (value: string) => value.replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 350) || "—";
+  for (const change of delta) {
+    comparisons.push({
+      externalId: prefix + change.kind + "/" + change.id, key: "record", status: "recorded",
+      kind: "source_" + change.issue.toLowerCase(), title: "Source record " + change.issue.toLowerCase(),
+      expected: short(change.before), observed: short(change.after),
+    });
+  }
+  for (let start = 0; start < comparisons.length; start += 200) {
+    if (!(await current(f, state))) throw Error("The sync was stopped.");
+    await f.inventory.observe({ customer: m.customer, items: comparisons.slice(start, start + 200) });
+  }
   const snapshot = await store(f, "base." + state.job + "." + m.id, plan.snapshot, 90 * 86400);
   const samples = { key: "diff." + state.job + "." + m.id, parts: 0 };
   const all = [...drift, ...delta];

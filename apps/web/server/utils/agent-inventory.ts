@@ -6,10 +6,11 @@ import type { z } from "zod";
 import { inInventory, inventoryCustomers, inventoryScope } from "./access";
 import type { AgentAudit } from "./agent";
 import { relationships, writeRelationship } from "./inventory/relationships";
+import { observations } from "./inventory/observations";
 import { assetGraph } from "./inventory/graph";
 import { apiChanges, apiDocuments, apiVersions, saveApiDocument } from "./inventory/api-documents";
 import { routeHistory, routesShown, schemaDiff } from "./inventory/route-history";
-import type { agentAddRelationship, agentEndRelationship, agentListRelationships, agentGraphQuery, agentApiHistory, agentApiChanges, agentApiUpload, agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
+import type { agentInventoryObservations, agentAssetObservations, agentAddRelationship, agentEndRelationship, agentListRelationships, agentGraphQuery, agentApiHistory, agentApiChanges, agentApiUpload, agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
 import { agentMay } from "./agent-rights";
 import type { SessionUser } from "./auth";
 import { filterSchema, listRules, type Filters } from "./inventory";
@@ -384,6 +385,16 @@ async function relationshipAsset(agent: SessionUser, asset: string, customer?: s
   const row = await assetCalled(agent, { asset, customer, network });
   if (customer && (await whoseFor(agent, customer)).id !== row.customerId) noAsset();
   return row;
+}
+
+export async function agentObservations(agent: SessionUser, q: z.infer<typeof agentInventoryObservations> | z.infer<typeof agentAssetObservations>) {
+  assertAgentMay(agent, "inventory_read");
+  if ("asset" in q) {
+    const asset = await relationshipAsset(agent, q.asset, q.customer, q.network);
+    return observations(agent, asset.customerId, q, asset);
+  }
+  const whose = await whoseFor(agent, q.customer);
+  return observations(agent, whose.id, q);
 }
 
 export async function agentRelationships(agent: SessionUser, q: z.infer<typeof agentListRelationships>) {

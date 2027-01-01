@@ -126,6 +126,6 @@ const OPENING: ReadonlySet<PluginRunKind> = new Set(["panel", "widget", "check",
 const DECISIONS: ReadonlySet<PluginMethod> = new Set(["triage.accept", "inbox.dismiss", "inventory.report"]);
 /** Why a run of this kind may not make this call: what somebody decides, or has to pay for, takes more than opening a page that the plugin has something on. */
 export function refusedInKind(kind: PluginRunKind, method: PluginMethod): string | null {
-  if (method === "inventory.serviceStates" && kind !== "schedule") return "Service comparisons are available during a scheduled sync only.";
+  if ((method === "inventory.serviceStates" || method === "inventory.observe") && kind !== "schedule") return "Inventory comparisons are available during a scheduled sync only.";
   return OPENING.has(kind) && DECISIONS.has(method) ? "That is somebody's decision, so it can't happen while a page opens. Do it when they press a button." : null;
 }

@@ -2,7 +2,8 @@ import { ANY_INVENTORY, hiddenTypes, typePolicy, INVENTORY_FORMAT, OWN_INVENTORY
 import { isRegistered } from "@flawtrail/core/inventory/domains";
 import { and, count, everything, isPublicAddress, json, nothing, only, or, sql, type Row, type Where } from "@flawtrail/db";
 import { InventoryError, deliver, inventoryPolicy, reachesCustomer, sourceFor, withRules, type Source } from "@flawtrail/db/inventory";
-import { INVENTORY_LOOKUPS, type InventoryLookup, type InventoryReported, type InventorySource, type InventoryTarget, type PluginManifest } from "@flawtrail/plugin-kit";
+import { saveComparisons } from "../inventory/observations";
+import { INVENTORY_LOOKUPS, type InventoryComparison, type InventoryLookup, type InventoryReported, type InventorySource, type InventoryTarget, type PluginManifest } from "@flawtrail/plugin-kit";
 import { inInventory, inventoryCustomers, inventoryScope } from "../access";
 import type { SessionUser } from "../auth";
 import { inventoryMay } from "../inventory";
@@ -96,6 +97,15 @@ export class InventoryRefusal extends Error {
   ) {
     super(message);
   }
+}
+
+export async function reportObservations(p: Asking, o: { customer: string; items: InventoryComparison[] }) {
+  const source = await sourceOf(p.id, p.name);
+  const customerId = o.customer === OWN_INVENTORY ? null : o.customer;
+  if (p.person || source.state !== "active" || !reachesCustomer(source, customerId) ||
+      (customerId && !(await db.Customer.where({ id: customerId, archived: false }).select("id").first())))
+    throw new InventoryRefusal("forbidden", "This source cannot report observations here.");
+  return saveComparisons(source, customerId, o.items);
 }
 
 /** A registry can compare its own linked records to observations without

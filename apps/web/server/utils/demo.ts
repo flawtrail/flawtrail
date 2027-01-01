@@ -67,6 +67,7 @@ export const DEMO_CAN = [
   "inventory/assets/[id]/facts.post",
   "inventory/assets/[id]/merge/index.post",
   "inventory/assets/[id]/notes.post",
+  "inventory/assets/[id]/observations.post",
   "inventory/assets/[id]/relationships.post",
   "inventory/assets/[id]/separate.post",
   "inventory/export/index.post",

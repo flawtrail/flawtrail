@@ -402,6 +402,8 @@ export interface Flawtrail {
   };
   /** The asset inventory, as far as an administrator let the plugin in under Settings, Asset inventory. */
   readonly inventory: {
+    /** Scheduled comparisons for records previously mapped by this source. Omissions never resolve an observation. */
+    observe(input: { customer: string; items: InventoryComparison[] }): Promise<{ accepted: number }>;
     /** What an administrator decided about it. The customers are those that whoever started this can see too. */
     source(): Promise<InventorySource>;
     /** Schedules only. Observations by other sources for up to 100 of this source’s own external IDs. */
@@ -691,4 +693,16 @@ export function decodeText(bytes: Uint8Array): string {
     else if (c > 0x7f) whole++;
   }
   return broken > whole ? as("windows-1252") : text;
+}
+
+export interface InventoryComparison {
+  externalId: string;
+  key: string;
+  kind: string;
+  title: string;
+  expected: string;
+  observed: string;
+  port?: number;
+  transport?: "tcp" | "udp" | "sctp";
+  status: "open" | "resolved" | "recorded";
 }

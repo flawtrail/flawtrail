@@ -154,6 +154,8 @@ export const TABLES: Record<ModelName, Fate> = {
   InventorySource: { fate: "other" },
   InventoryRun: { fate: "other" },
   InventoryExternal: { fate: "other" },
+  InventorySignal: { fate: "other" },
+  InventorySignalEvent: { fate: "other" },
   InventoryFact: { fate: "other" },
   InventoryContact: { fate: "other" },
   InventoryService: { fate: "other" },

@@ -8,7 +8,7 @@ import { sql } from "../sql";
 import { queueWebhooks } from "../webhooks";
 import { BULK_JOB } from "./bulk";
 import { lockInventory, networksCount, resettle, writeChanges } from "./edit";
-import { tidyHistory } from "./history";
+import { tidyHistory, tidyObservationHistory } from "./history";
 import { tidyInventoryImages } from "./images";
 import { domainsFollow, exposureNow, inheritTags } from "./intake";
 import { ago, allPolicies, oldRecord, TIDY_JOB, unseen, type FollowJob } from "./settings";
@@ -50,6 +50,7 @@ export async function tidyInventory(db: Db, job: FollowJob = {}, now = new Date(
     await passOnTags(db, customerId, policy);
     out.records += await dropRecords(db, customerId, policy);
     out.changes += await shorten(db, customerId, policy);
+    out.changes += await tidyObservationHistory(db, customerId, policy.history);
   }
   ({ images: out.images, originals: out.originals } = await tidyInventoryImages());
   await db.Job.where((j) => and(j.type.in([TIDY_JOB, BULK_JOB]), j.id.neq(TIDY_JOB), j.status.in(["done", "failed"]), j.finishedAt.lt(new Date(now.getTime() - 3 * DAY_MS)))).deleteAndCount();

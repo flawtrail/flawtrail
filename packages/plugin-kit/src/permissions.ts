@@ -61,6 +61,7 @@ export const PLUGIN_METHODS = {
   "templates.add": ["write:templates"],
   "inventory.source": ["write:inventory"],
   "inventory.targets": ["read:inventory", "write:inventory"],
+  "inventory.observe": ["write:inventory"],
   "inventory.serviceStates": ["write:inventory", "read:inventory-services"],
   "inventory.report": ["write:inventory"],
   "documents.list": ["read:documents"],

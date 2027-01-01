@@ -34,8 +34,20 @@ Map source fields such as `site`, `role`, `platform`, `rack`, `cluster`, `vrf`, 
 
 **Records** and **Dependencies** count the input to those rules. Review pending or rejected deliveries in Asset inventory. First approve any pending assets, then sync again to compare their services.
 
+### On the asset and in MCP
+
+The next successful sync publishes each comparison on the corresponding asset. Acknowledged
+discrepancies still count as active. An explicitly open or closed port that agrees with NetBox
+resolves a previous discrepancy. Missing evidence never closes one. Changes to records are
+informational observations. No earlier plugin runs are backfilled.
+
+For a customer-wide list, call `list_inventory_observations` with `customer`, `source: "netbox"`
+and `kind: "undocumented_port"` or `"unavailable_service"`. For changes to NetBox, filter by
+`status: "recorded"`. Use `get_asset_observations` with `asset` and an optional `observationId`
+for its timeline.
+
 ## Access and storage
 
 The plugin sends only GET requests to the configured NetBox API. The host injects the token. Pages are requested from the configured base URL regardless of the pagination link in a reply. The plugin requests `write:inventory` to deliver assets to Flawtrail and `read:inventory-services` to compare port, protocol and state for IDs already linked by this source in the selected customer. It does not run a scanner.
 
-Staged pages expire after one day. The last completed baseline and comparison expire after 90 days. A new sync after expiry establishes a fresh baseline. Stored comparisons and mappings stay in the plugin’s private store. Removing a mapping stops future imports and leaves earlier deliveries in the inventory.
+Staged pages expire after one day. The last completed baseline and comparison expire after 90 days. A new sync after expiry establishes a fresh baseline. Mappings and working snapshots stay in the plugin’s private store. Published observations and history follow the inventory’s access and retention rules. Removing a mapping stops future imports and leaves earlier deliveries in the inventory.

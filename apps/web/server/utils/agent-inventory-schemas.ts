@@ -2,6 +2,7 @@ import { ASSET_STATES, ASSET_TYPES, HTTP_METHODS, EXPORT_FORMATS, EXPOSED_HOW, E
 import { INVENTORY_FORMATS } from "@flawtrail/core/inventory/formats";
 import { z } from "zod";
 import { relationshipQuery, relationNote } from "./inventory/relationship-input";
+import { observationQuery } from "./inventory/observation-input";
 import { graphQuery } from "./inventory/graph-input";
 
 // What programs send to and ask of the asset inventory, for /api/v1 and /api/mcp. What an asset looks like is in
@@ -50,6 +51,8 @@ export const agentAssetQuery = z.object({
   customer,
   network: words(120, "The name of the internal network it is in, when the same address is in several."),
 });
+export const agentAssetObservations = agentAssetQuery.extend(observationQuery.shape);
+export const agentInventoryObservations = observationQuery.extend({ customer });
 export const agentListRelationships = agentAssetQuery.extend(relationshipQuery.shape);
 export const agentAddRelationship = z.object({
   from: agentAssetQuery.shape.asset, to: agentAssetQuery.shape.asset, customer, network: agentAssetQuery.shape.network,

@@ -113,6 +113,7 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     triage: [] as { engagementId: string; issues: Record<string, unknown>[]; source: string }[],
     templates: [] as Record<string, unknown>[],
     /** What it told the asset inventory. */
+    comparisons: [] as { customer: string; items: import("./api.ts").InventoryComparison[] }[],
     inventory: [] as { customer: string; run: string; assets: InventoryAsset[] }[],
     /** The plugin's reports in the shared inbox. Change `state` and `finding` to sort one. */
     inbox: [] as (InboxReport & { report: PluginReport; reason?: string })[],
@@ -372,8 +373,13 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       return { dismissed: true };
     },
     "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, reason: _reason, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => (!o.finding || r.finding === o.finding) && (!o.report || sameIssue(r, o.report)) && (!person || person.canTriage || !!r.finding)), o),
+    "inventory.observe": (input: { customer: string; items: import("./api.ts").InventoryComparison[] }) => {
+      if (!reaches(input.customer)) throw refuse("This source cannot report observations here.", "forbidden");
+      seen.comparisons.push(input);
+      return { accepted: input.items.length };
+    },
     "inventory.serviceStates": ({ customer, externalIds }: { customer: string; externalIds: string[] }) => {
-      if (inventory.state !== "active" || !inventory.customers.some(c => c.id === customer)) throw refuse("This source cannot compare services here.");
+      if (inventory.state !== "active" || !inventory.customers.some(c => c.id === customer)) throw refuse("This source cannot compare services here.", "forbidden");
       const observations = (options.serviceStates ?? []).filter(s => s.customer === customer && externalIds.includes(s.externalId));
       if (observations.length > 2000) throw refuse("Too many services to compare in one batch.", "conflict");
       return observations.map(({ externalId, transport, port, state }) => ({ externalId, transport, port, state }));

@@ -396,6 +396,17 @@ record was left out.
 
 Changing any of this takes the permission *Set up*.
 
+### Observations
+
+Open **Observations** on an asset to see how its sources compare. The count includes open and
+acknowledged discrepancies. Filter to **Source changes** for informational updates. The tab appears
+after the first observation. Only internal users with access to that inventory can see the comparisons.
+
+**History** shows when a discrepancy appeared, changed, was acknowledged, resolved or reopened.
+Acknowledging it records a review. It stays active until the source explicitly confirms a match.
+If a source stops reporting, check the last confirmation date. The history policy for that customer
+also applies to observation events. The latest state and first and last confirmations remain.
+
 ### NetBox
 
 In **Settings → Plugins → NetBox**, use a read-only token. Under **Asset inventory → Sources**, grant access to

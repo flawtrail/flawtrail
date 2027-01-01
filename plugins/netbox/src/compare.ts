@@ -1,4 +1,4 @@
-import type { Flawtrail, InventoryAsset } from "@flawtrail/plugin-kit";
+import type { Flawtrail, InventoryAsset, InventoryComparison } from "@flawtrail/plugin-kit";
 import { asset, type Entry, type Kind } from "./netbox.ts";
 
 export interface Difference {
@@ -108,6 +108,7 @@ async function observed(f: Flawtrail, customer: string, externalIds: string[]): 
 
 export async function differences(f: Flawtrail, customer: string, prefix: string, plan: ReturnType<typeof prepare>) {
   const out: Difference[] = [];
+  const comparisons: InventoryComparison[] = [];
   const keys = [...plan.expected.keys()];
   for (let i = 0; i < keys.length; i += 100) {
     const states = await observed(f, customer, keys.slice(i, i + 100).map(k => prefix + k));
@@ -118,9 +119,20 @@ export async function differences(f: Flawtrail, customer: string, prefix: string
       const port = s.transport + "/" + s.port;
       const declared = plan.expected.get(key)?.has(port);
       const base = { kind: row.kind, id: row.id, label: row.value };
-      if (s.state === "open" && !declared) out.push({ ...base, issue: "Undocumented", before: "Not listed", after: port + " open" });
-      if (declared && ["closed", "missing"].includes(s.state)) out.push({ ...base, issue: "Unavailable", before: port, after: port + " " + s.state });
+      if (s.transport !== "tcp" && s.transport !== "udp" && s.transport !== "sctp") continue;
+      const extra = s.state === "open" && !declared;
+      const unavailable = declared && (s.state === "closed" || s.state === "missing");
+      if (!extra && !unavailable && s.state !== "open" && s.state !== "closed") continue;
+      const before = declared ? port : "Not listed";
+      const after = port + " " + s.state;
+      if (extra || unavailable) out.push({ ...base, issue: extra ? "Undocumented" : "Unavailable", before, after });
+      comparisons.push({
+        externalId: s.externalId, key: port, port: s.port, transport: s.transport,
+        kind: extra ? "undocumented_port" : unavailable ? "unavailable_service" : "matching_service",
+        title: extra ? "Undocumented open port" : unavailable ? "Declared service unavailable" : "Service matches declaration",
+        expected: before, observed: after, status: extra || unavailable ? "open" : "resolved",
+      });
     }
   }
-  return out;
+  return { drift: out, comparisons };
 }

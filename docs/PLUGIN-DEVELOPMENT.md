@@ -790,6 +790,27 @@ The grant can include internal assets. The call never returns an address, banner
 An empty result means no comparable evidence. The host refuses more than 2,000 observations
 in one response, so split large requests. See [NetBox](../plugins/netbox) for an example.
 
+**Publishing observations.** A schedule with `write:inventory` can use `inventory.observe`
+for a source's own mapped records. Supply a stable key for each distinct comparison.
+
+```ts
+await flawtrail.inventory.observe({
+  customer,
+  items: [{
+    externalId: "server-7", key: "support_group", kind: "owner_mismatch",
+    title: "Support group differs", expected: "Payments", observed: "Platform", status: "open",
+  }],
+});
+```
+
+Send 1–200 items per request. The host verifies each external ID against this source's active
+customer grant and the asset type policy. Unmapped items, including items awaiting review,
+are skipped. A port comparison carries both `port` and `transport`. Send `resolved` with the
+same key only after confirming agreement. Omitting a comparison leaves it unchanged. Send
+`recorded` for information such as changes between versions. A repeat updates confirmation
+time. A material change reopens an acknowledged discrepancy. Do not send secrets, raw responses
+or private configuration in the labels and values.
+
 **Asset dependencies.** With `write:inventory`, a plugin can report a directed
 link it knows about. For example, the customer portal uses the payment API.
 

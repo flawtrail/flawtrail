@@ -146,6 +146,28 @@ describe("NetBox", () => {
     expect(last.results[0]?.samples).toHaveLength(1);
   });
 
+  it("publishes asset drift and source changes, resolving only confirmed matches", async () => {
+    const { createHash } = await import("node:crypto");
+    const externalId = createHash("sha256").update(site).digest("hex").slice(0, 20) + "/11/addresses/4";
+    const { data, fetch } = fixture();
+    const state = { externalId, customer: "aster", port: 8443, transport: "tcp", state: "open" };
+    const p = await create({ fetch, serviceStates: [state] });
+    await map(p);
+    await sync(p);
+    expect(p.seen.comparisons[0]).toMatchObject({ customer: "aster", items: [
+      { externalId, key: "tcp/8443", status: "open", kind: "undocumented_port" },
+    ] });
+    state.state = "filtered";
+    await sync(p);
+    expect(p.seen.comparisons).toHaveLength(1);
+    state.state = "open";
+    data["ipam/services"] = [{ ...service, port_mappings: ["tcp/8443"] }];
+    await sync(p);
+    expect(p.seen.comparisons.at(-1)?.items).toMatchObject([
+      { key: "tcp/8443", status: "resolved" }, { key: "record", status: "recorded", kind: "source_changed" },
+    ]);
+  });
+
   it("reads legacy service assignments and rejects malformed port declarations", () => {
     expect(read("services", { id: 1, name: "DNS", device, ports: [53], protocol: { value: "udp" } }, 11, [])).toMatchObject({ parent: "devices/42", ports: ["udp/53"] });
     expect(() => read("services", { ...service, port_mappings: ["tcp/0"] }, 11, [])).toThrow(/port mapping/);

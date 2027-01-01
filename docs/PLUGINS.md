@@ -17,6 +17,7 @@ on how to set it up.
 
 | Plugin | What it does | Contacts |
 |---|---|---|
+| [NetBox](../plugins/netbox/README.md) | Imports inventory and dependencies for mapped tenants and compares declared services with observations | Your NetBox |
 | [Jira](../plugins/jira/README.md) | Creates tickets for released findings and keeps the two in step | Your Jira |
 | [Azure DevOps](../plugins/azure-devops/README.md) | The same with work items, in Azure DevOps Services or on your own server | Your Azure DevOps |
 | [ServiceNow](../plugins/servicenow/README.md) | The same with incidents, vulnerable items or records in a table of your own | Your ServiceNow |

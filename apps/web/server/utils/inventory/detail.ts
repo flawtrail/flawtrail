@@ -1,5 +1,5 @@
 import { routeSummary, type EndpointData, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, networkOf, providerName, typePolicy, type AssetField, type AssetType, type Exposure, type FactKey, type Who } from "@flawtrail/core/inventory";
-import { always, and, count, type Row } from "@flawtrail/db";
+import { always, and, count, sql, type Row } from "@flawtrail/db";
 import { inventoryPolicy, type ServiceData } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
 import { lookupsFor } from "../plugins/inventory";
@@ -82,6 +82,12 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     subnetOf(user, asset),
   ]);
   const [port, page] = [typePolicy(policy, "service"), typePolicy(policy, "endpoint")];
+  const [observations] = inside && typePolicy(policy, asset.type as AssetType).shown ? await db.rows(sql`
+    SELECT count(*)::int AS total, count(*) FILTER (WHERE s.status IN ('open', 'acknowledged'))::int AS active
+    FROM "InventoryExternal" e JOIN "InventorySignal" s ON s."externalId" = e.id
+    WHERE e."assetId" = ${id} AND e.scope = ${asset.customerId ?? "own"}
+      AND (${port.shown}::boolean OR s.port IS NULL)
+  `, { total: "int", active: "int" }) : [];
   // The other ends of what it is related to, those they can see.
   const others = await db.InventoryAsset.where((a) => a.id.in([...new Set([...from.map((r) => r.toId), ...to.map((r) => r.fromId)])]))
     .where(relationshipScope(user, asset.customerId, policy))
@@ -149,7 +155,7 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     subdomains: asset.type === "domain" ? await subdomainsOf(user, asset) : [],
     notes: notes.map((n) => ({ id: n.id, serviceId: n.serviceId, text: n.text, author: n.author, mine: n.authorId === user.id, createdAt: iso(n.createdAt)!, updatedAt: iso(n.updatedAt)! })),
     findings: listed,
-    counts: { images, changes, review },
+    counts: { images, changes, review, observations: observations?.active ?? 0, hasObservations: !!observations?.total },
     may: inventoryMay(user),
     /** The plugins that may look it up: their buttons are on its page. */
     plugins: inventoryMay(user).edit ? await lookupsFor(asset) : [],

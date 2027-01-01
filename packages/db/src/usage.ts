@@ -29,7 +29,7 @@ const WORTH_A_TIP = 100 * 1024 * 1024;
 export const OLD_ORIGINAL_DAYS = 90;
 
 const SOURCES = ["InventoryRecord", "InventoryObservation", "InventoryFact", "InventoryExternal", "InventoryRun"];
-const HISTORY = ["InventoryChange", "InventorySnapshot"];
+const HISTORY = ["InventorySignalEvent", "InventoryChange", "InventorySnapshot"];
 const EXTRAS = /^(?:Theme|Plugin|ComponentDefinition)/;
 /** What the servers need to do their work. */
 const OTHER = /^(?:Job|Email|WebhookDelivery|ServiceCheck|Live|UserSession|AgentConnectionToken|OAuth|Counter|RemovedFile|_)/;
