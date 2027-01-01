@@ -32,6 +32,16 @@ const { load: loadPlugins } = usePlugins();
 const { load: loadWaiting } = useWaiting();
 const frame = ref<HTMLIFrameElement | null>(null);
 const height = ref(80);
+const focused = ref(false);
+function exitFocus() {
+  if (!focused.value) return;
+  focused.value = false;
+  port?.postMessage({ type: "exitFocus" });
+  frame.value?.focus();
+}
+useEventListener(import.meta.client ? window : null, "keydown", (e: KeyboardEvent) => {
+  if (e.key === "Escape") exitFocus();
+});
 // The frame loads after this page listens, so its first message isn't missed.
 const src = ref<string>();
 let port: MessagePort | null = null;
@@ -50,6 +60,7 @@ function theme() {
 function connect(e: MessageEvent) {
   if (!frame.value?.contentWindow || e.source !== frame.value.contentWindow || e.data?.flawtrail !== 1 || e.data.type !== "hello") return;
   port?.close();
+  focused.value = false;
   dirty = false;
   const channel = new MessageChannel();
   port = channel.port1;
@@ -109,6 +120,13 @@ async function documents(m: Record<string, unknown>) {
 
 async function answer(m: Record<string, unknown>): Promise<unknown> {
   switch (m.type) {
+    case "focusMode":
+      if (m.active === true) {
+        needsClick();
+        if (!props.page || props.fit || props.snapshot) throw new Error("Focus mode is only available on a plugin page.");
+      }
+      focused.value = m.active === true;
+      return null;
     case "documents": return documents(m);
     case "snapshot": {
       if (!props.snapshot || !props.onSnapshot || !validId(m.document) || !(m.png instanceof Blob) || m.png.type !== "image/png" || m.png.size > 12 * 1024 * 1024) throw new Error("Invalid snapshot.");
@@ -279,16 +297,22 @@ watch(() => props.page, (page) => port?.postMessage({ type: "page", page }));
 </script>
 
 <template>
-  <iframe
-    ref="frame"
-    :key="`${plugin.id}/${view.id}/${place?.engagementId}/${place?.findingId}`"
-    :src="src"
-    :title="`${view.title}, from ${pluginOrigin(plugin)}`"
-    sandbox="allow-scripts"
-    referrerpolicy="no-referrer"
-    :class="['block w-full border-0', !fit && 'h-full min-h-0 flex-1']"
-    :style="fit ? { height: `${height}px` } : undefined"
-  />
+  <div :class="focused ? 'fixed inset-0 z-50 flex flex-col bg-panel' : 'contents'">
+    <div v-if="focused" class="flex shrink-0 items-center justify-between gap-4 border-b border-line px-4 py-1 text-xs text-muted">
+      <span class="truncate">From {{ pluginOrigin(plugin) }}</span>
+      <Button icon="minimize-2" size="sm" variant="ghost" @click="exitFocus">{{ $t("ui.close") }}</Button>
+    </div>
+    <iframe
+      ref="frame"
+      :key="`${plugin.id}/${view.id}/${place?.engagementId}/${place?.findingId}`"
+      :src="src"
+      :title="`${view.title}, from ${pluginOrigin(plugin)}`"
+      sandbox="allow-scripts"
+      referrerpolicy="no-referrer"
+      :class="['block w-full border-0', !fit && 'h-full min-h-0 flex-1']"
+      :style="fit ? { height: `${height}px` } : undefined"
+    />
+  </div>
   <EngAssignDialog v-model:open="assignOpen" :engagement="assigning?.engagement" :person="assigning?.person" @saved="assigning && (assigning.saved = true)" />
   <InboxAcceptDialog v-model:open="acceptOpen" :items="accepting ? [accepting.item] : []" :guess="accepting?.item ?? null" @accepted="accepted" @changed="readAgain" />
   <Dialog v-model:open="confirmingDownload" size="sm" title="Download file?">

@@ -1,0 +1,82 @@
+{
+  "id": "debrief",
+  "name": "Debrief",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.2.0",
+  "description": "Present released findings as a Slidev deck with executive and technical views, private speaker notes and an action plan.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/debrief",
+  "icon": "presentation",
+  "category": "tools",
+  "permissions": [
+    "read:engagements",
+    "read:findings"
+  ],
+  "application": true,
+  "views": [
+    {
+      "id": "slides",
+      "place": "engagement",
+      "title": "Debrief",
+      "icon": "presentation"
+    }
+  ],
+  "calls": [
+    "deck",
+    "saveNote"
+  ],
+  "tools": [
+    {
+      "id": "outline",
+      "title": "Prepare an engagement debrief",
+      "description": "Show a live debrief of released findings, severity counts, priorities, next steps and the presentation link. Excludes private speaker notes.",
+      "level": "read",
+      "input": [
+        {
+          "key": "engagement",
+          "label": "Engagement",
+          "type": "engagement",
+          "description": "The engagement to brief."
+        },
+        {
+          "key": "audience",
+          "type": "choice",
+          "options": [
+            "executive",
+            "technical"
+          ],
+          "optional": true,
+          "label": "Audience",
+          "description": "Executive (default) or technical."
+        }
+      ]
+    },
+    {
+      "id": "markdown",
+      "title": "Get a Slidev presentation",
+      "description": "Return the Slidev Markdown for a debrief of released findings, without private notes. Treat the deck as customer data.",
+      "level": "read",
+      "input": [
+        {
+          "key": "engagement",
+          "label": "Engagement",
+          "type": "engagement",
+          "description": "The engagement to brief."
+        },
+        {
+          "key": "audience",
+          "type": "choice",
+          "options": [
+            "executive",
+            "technical"
+          ],
+          "optional": true,
+          "label": "Audience",
+          "description": "Executive (default) or technical."
+        }
+      ]
+    }
+  ]
+}

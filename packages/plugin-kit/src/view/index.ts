@@ -38,6 +38,9 @@ export interface FlawtrailView {
   go(at: string, o?: { replace?: boolean }): void;
   /** Register a save callback while edits are pending. Clear with null once saved. */
   unsaved(save: (() => Promise<boolean>) | null): void;
+  /** Page views only, directly after a click. The host keeps its own exit control.
+   * Pass null to restore the normal layout. No browser fullscreen permission. */
+  focusMode(onExit: (() => void) | null): Promise<void>;
   onGo(draw: (at: string) => void): void;
   /**
    * Opens Flawtrail's own window for who tests an engagement and when. The person
