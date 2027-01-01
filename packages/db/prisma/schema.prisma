@@ -2014,6 +2014,8 @@ model PluginDocument {
   createdAt CreatedAt
   updatedAt UpdatedAt
   history PluginDocumentRevision[]
+
+  @@check(expression: sql`(num_nonnulls("customerId", "engagementId", "findingId") = 1)`, map: "PluginDocument_single_owner")
 }
 
 model PluginDocumentRevision {
