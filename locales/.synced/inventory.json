@@ -2172,8 +2172,6 @@
     "none": "No matching observations",
     "filter": "Filter observations",
     "more": "Show more",
-    "missing": "Observation unavailable.",
-    "stale": "This observation changed. Review the latest status and try again.",
     "failed": "Could not load observations.",
     "detected": "Detected",
     "changed": "Changed",

@@ -8,8 +8,8 @@ const props = defineProps<{ asset: AssetDetail }>();
 const emit = defineEmits<{ changed: [] }>();
 const url = computed(() => `/api/inventory/assets/${props.asset.id}/observations`);
 const filter = ref("all");
-const filters = computed(() => ["all", "active", "open", "acknowledged", "resolved", "recorded"]
-  .map(value => ({ value, label: $t(`inventory.observations.${value}`) })));
+const filterKeys = ["all", "active", "open", "acknowledged", "resolved", "recorded"] as const;
+const filters = computed(() => filterKeys.map(value => ({ value, label: $t(`inventory.observations.${value}`) })));
 const result = shallowRef<Page>();
 const detail = shallowRef<Page>();
 const selected = ref("");
@@ -17,7 +17,12 @@ const busy = ref(false);
 const loading = ref(false);
 const failed = ref(false);
 const stamp = (at: string) => formatDate(at, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const status = (s: string) => $t(`inventory.observations.${s === "recorded" ? "record" : s}`);
+function status(s: string) {
+  if (s === "recorded") return $t("inventory.observations.record");
+  if (s === "acknowledged" || s === "resolved" || s === "detected" || s === "changed" || s === "reopened")
+    return $t(`inventory.observations.${s}`);
+  return s;
+}
 let controller: AbortController | undefined;
 
 async function load(id = "", page = 1) {

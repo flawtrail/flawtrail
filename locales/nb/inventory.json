@@ -2172,8 +2172,6 @@
     "none": "Ingen samsvarende observasjoner",
     "filter": "Filtrer observasjoner",
     "more": "Vis flere",
-    "missing": "Observasjonen er ikke tilgjengelig.",
-    "stale": "Observasjonen har endret seg. Se over den nye statusen og prøv igjen.",
     "failed": "Kunne ikke laste inn observasjoner.",
     "detected": "Oppdaget",
     "changed": "Endret",

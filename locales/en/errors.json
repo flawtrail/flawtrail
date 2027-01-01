@@ -282,7 +282,11 @@
     "apiService": "Add the service to this asset first.",
     "linkSelf": "Choose two different assets.",
     "linkMissing": "The relationship or asset is unavailable.",
-    "linkStale": "The relationship changed. Review it and try again."
+    "linkStale": "The relationship changed. Review it and try again.",
+    "observations": {
+      "missing": "Observation unavailable.",
+      "stale": "This observation changed. Review the latest status and try again."
+    }
   },
   "inventoryFile": {
     "empty": "That file is empty.",

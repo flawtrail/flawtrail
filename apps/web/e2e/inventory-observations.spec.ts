@@ -81,7 +81,12 @@ test("asset observations share scoped history with MCP, including acknowledgemen
     const result = await get(one.id);
     expect(result.value?.history).toHaveLength(4);
     expect(result.value?.items).toMatchObject([{ status: "acknowledged", revision: 4 }]);
-    expect((await admin.post(endpoint, { data: { action: "acknowledge", revision: 3, observationId: one.id } })).status()).toBe(409);
+    const stale = await admin.post(endpoint, { data: { action: "acknowledge", revision: 3, observationId: one.id } });
+    expect(stale.status()).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      statusMessage: "This observation changed. Review the latest status and try again.",
+      data: { say: { key: "errors.inventory.observations.stale" } },
+    });
     await panel.getByRole("button", { name: "Reopen", exact: true }).click();
     await expect(panel.getByText("Needs review", { exact: true })).toBeVisible();
   } finally {

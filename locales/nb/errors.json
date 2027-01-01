@@ -282,7 +282,11 @@
     "apiService": "Legg til tjenesten på enheten først.",
     "linkSelf": "Velg to ulike ressurser.",
     "linkMissing": "Finner ikke relasjonen eller ressursen.",
-    "linkStale": "Relasjonen ble endret. Se over den og prøv igjen."
+    "linkStale": "Relasjonen ble endret. Se over den og prøv igjen.",
+    "observations": {
+      "missing": "Observasjonen er ikke tilgjengelig.",
+      "stale": "Observasjonen har endret seg. Se over den nye statusen og prøv igjen."
+    }
   },
   "inventoryFile": {
     "empty": "Filen er tom.",
