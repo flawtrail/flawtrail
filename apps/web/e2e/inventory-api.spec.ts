@@ -240,6 +240,46 @@ test("method-specific routes from scanners and MCP keep samples out of summaries
   await page.getByRole("option", { name: "PATCH", exact: true }).click();
   await expect(page.getByRole("button", { name: /Retrieve an account/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Update account details/ })).toBeVisible();
+  const tool = async (args: object = {}) => {
+    const answer = await use(agent, "get_route_history", { asset: host.value, method: "GET", path, ...args });
+    expect(answer.error, answer.text).toBeUndefined();
+    expect(answer.text).not.toMatch(/acct_4127|getAccount|sample@example|responseSample/);
+    return JSON.parse(answer.text);
+  };
+  // Key order, retries and partial reports must not create a new version or imply removal.
+  const { operationId, parameters, responses } = read.openapi;
+  await send([{ ...read, openapi: { responses, parameters, operationId } }]);
+  await send([{ ...route, method: "PATCH" }]);
+  expect((await tool()).revisions).toHaveLength(1);
+  await send([{ ...route, openapi: { ...read.openapi, operationId: "getAccountDetails" } }]);
+  const complete = { ...service([]), services: [{ port: 443, completeRoutesFor: route.host, endpoints: [{ ...route, method: "PATCH" }] }] };
+  await ok(await agent.post(url, { data: report([complete]) }));
+  expect((await tool()).revisions[0]).toMatchObject({ version: 3, state: "missing", schemaVersion: 2 });
+  const removal = await use(agent, "report_assets", { assets: [service([{ ...route, routeState: "removed", responses: [{ status: 410 }] }])] });
+  expect(removal.error, removal.text).toBeUndefined();
+  await send([{ ...route, observedAt: "2023-01-02T10:00:00Z" }]);
+  const history = await tool();
+  expect(history.current).toMatchObject({ state: "removed", version: 4, schemaVersion: 2 });
+  expect(history.revisions.map((r: { state: string }) => r.state)).toEqual(["removed", "missing", "observed", "observed"]);
+  expect(history.revisions[0]).toMatchObject({ version: 4, status: 410, schemaVersion: 2 });
+  expect((await tool({ before: 3 })).revisions).toHaveLength(2);
+  expect((await tool({ method: "POST" })).result).toBe("unknown");
+  expect((await use(agent, "get_route_history", { asset: host.value, path, method: "GET", customer: orbit.key })).error).toBeTruthy();
+  expect((await db.InventoryRouteRevision.where({ endpointId: endpoint }).select("operation").all()).filter(r => r.operation)).toHaveLength(2);
+
+  await page.reload();
+  await hydrated(page);
+  await page.getByRole("button", { name: /Reported removed/ }).click();
+  const pane = page.locator(".route-info");
+  await pane.getByRole("tab", { name: "History" }).click();
+  await expect(pane.getByRole("listitem")).toHaveCount(4);
+  await expect(pane).toContainText("Missing from inventory");
+  await expectNoHorizontalOverflow(page);
+  await expectUsable(page, "API route history");
+  await pane.getByRole("button", { name: "OpenAPI · v1", exact: true }).click();
+  await expect(pane.locator(".cm-content")).toContainText('"getAccount"');
+  await send([read]);
+  expect((await tool()).revisions[0].changes).toContain("restored");
   await send([{ ...route, responseSample: null }]);
   expect((await admin.get(sample)).status()).toBe(404);
 });

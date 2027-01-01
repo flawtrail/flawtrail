@@ -60,6 +60,7 @@ export interface InventoryCertificate {
   chain?: string[];
 }
 export interface InventoryEndpoint {
+  routeState?: "observed" | "removed" | "missing";
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "TRACE" | "CONNECT";
   summary?: string;
   apiVersion?: string;
@@ -90,6 +91,7 @@ export interface InventoryService {
   fingerprints?: { kind: string; value: string; observedAt?: string }[];
   software?: InventorySoftware[];
   certificate?: InventoryCertificate;
+  completeRoutesFor?: string;
   endpoints?: InventoryEndpoint[];
   observedAt?: string;
 }

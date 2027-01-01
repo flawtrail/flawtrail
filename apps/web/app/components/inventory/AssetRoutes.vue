@@ -3,7 +3,7 @@ import { Badge, Button, CodeEditor, Icon, LoadingText, Select, Tabs, TextField, 
 import { useMediaQuery } from "@vueuse/core";
 
 const props = defineProps<{ asset: AssetDetail }>();
-type Part = "overview" | "sample" | "schema";
+type Part = "overview" | "sample" | "schema" | "history";
 const narrow = useMediaQuery("(max-width: 767px)");
 const query = ref("");
 const method = ref("all");
@@ -31,6 +31,7 @@ const tabs = computed(() => [
   { value: "overview", label: $t("inventory.routes.overview") },
   ...(item.value?.hasSchema ? [{ value: "schema", label: $t("inventory.routes.schema") }] : []),
   ...(item.value?.hasSample ? [{ value: "sample", label: $t("inventory.routes.sample") }] : []),
+  ...(item.value?.revision ? [{ value: "history", label: $t("inventory.routes.history") }] : []),
 ]);
 const tones: Record<string, Tone> = { GET: "success", POST: "accent", PUT: "warning", PATCH: "warning", DELETE: "danger" };
 const attachment = shallowRef<{ at?: string; text: string }>();
@@ -41,7 +42,7 @@ async function load() {
   failed.value = false;
   attachment.value = undefined;
   const e = item.value;
-  if (!e || part.value === "overview" || !tabs.value.some(t => t.value === part.value)) return;
+  if (!e || part.value === "overview" || part.value === "history" || !tabs.value.some(t => t.value === part.value)) return;
   try {
     const result = await api<{ at?: string; text: string }>(`/api/inventory/assets/${props.asset.id}/routes/${e.id}`, { query: { part: part.value }, quiet: true });
     if (request === current) attachment.value = result;
@@ -86,7 +87,8 @@ watch([item, part], load);
             <span class="block truncate font-mono text-[0.8125rem] font-semibold text-ink" :title="r.path">{{ r.path }}</span>
             <span class="mt-1 flex items-center gap-1.5 truncate text-xs text-muted">
               <Icon v-if="r.auth === 'required'" name="lock" :size="12" />
-              <span class="truncate">{{ r.summary || r.address }}</span>
+              <span v-if="r.routeState && r.routeState !== 'observed'" class="truncate text-warning">{{ $t("inventory.routes." + r.routeState) }}</span>
+              <span v-else class="truncate">{{ r.summary || r.address }}</span>
             </span>
           </span>
           <span class="badges flex items-center gap-2">
@@ -113,6 +115,10 @@ watch([item, part], load);
           <Button square size="sm" variant="ghost" icon="copy" :aria-label="$t('inventory.routes.copy')" @click="copyText(item.method + ' ' + item.path)" />
         </div>
         <div class="mt-2 text-xs break-all text-muted">{{ item.address }}</div>
+        <div v-if="item.routeState && item.routeState !== 'observed'" class="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
+          <Badge :tone="item.routeState === 'removed' ? 'danger' : 'warning'">{{ $t("inventory.routes." + item.routeState) }}</Badge>
+          <span v-if="item.reportedAt">{{ fullDate(item.reportedAt) }}</span>
+        </div>
         <p v-if="item.summary" class="mt-3 text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">{{ item.summary }}</p>
       </div>
       <Tabs v-if="tabs.length > 1" v-model="part" :tabs="tabs" :aria-label="$t('inventory.routes.route')" list-class="px-4!" />
@@ -126,6 +132,7 @@ watch([item, part], load);
           <div><dt>{{ $t("inventory.routes.last") }}</dt><dd :title="fullDate(item.lastSeenAt)">{{ timeAgo(item.lastSeenAt) }}</dd></div>
         </dl>
       </div>
+      <AssetRouteHistory v-else-if="part === 'history'" :key="item.id" :url="`/api/inventory/assets/${asset.id}/routes/${item.id}`" />
       <div v-else class="p-4">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted">
           <span>{{ part === "schema" ? $t("inventory.routes.operation") : $t("inventory.routes.json") }}</span>

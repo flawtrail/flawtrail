@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import {
-  prepareRoutes, type EndpointData, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, applyMapping, assetSchema, canonical, clean, cleanText, domainKey, exposureOf, hostKey, hostingOf, instantOf, isDomain, isNothing, isPrivate,
+  prepareRoutes, type EndpointData, type HttpMethod, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, applyMapping, assetSchema, canonical, clean, cleanText, domainKey, exposureOf, hostKey, hostingOf, instantOf, isDomain, isNothing, isPrivate,
   isWho, mappingSchema, mayFill, modeOf, noCounts, parseIp, parseNetwork, portRanges, providerKey, readField, sameValue,
   type AssetField, type AssetList, type AssetRead, type AssetType, type CertificateReport, type ChangeKind, type FieldRead, type IntakeCounts, type IntakeResult, type Mode, type Policy, type ProposalKind, type ProposalReason,
   type RelationKind, type ServiceReport, type Who,
@@ -267,6 +267,7 @@ class Chunk {
     observations: [] as Record<string, unknown>[],
     seenAgain: [] as Record<string, unknown>[],
     records: [] as Record<string, unknown>[],
+    revisions: [] as Record<string, unknown>[],
     endpoints: new Map<string, Record<string, unknown>>(),
     dns: new Map<string, Record<string, unknown>>(),
     dnsEnded: [] as Record<string, unknown>[],
@@ -279,6 +280,7 @@ class Chunk {
   };
   private proposals = new Map<string, Row<"InventoryProposal">>();
   private observed = new Map<string, Seen[]>();
+  private byService = new Map<string, Row<"InventoryEndpoint">[]>();
   private endpoints = new Map<string, Row<"InventoryEndpoint">>();
   private dns = new Map<string, Row<"InventoryDns">[]>();
   private uses = new Map<string, Row<"InventoryCertificateUse">[]>();
@@ -412,6 +414,7 @@ class Chunk {
         services.length ? db.InventoryEndpoint.where((x) => x.serviceId.in(services.map((y) => y.id))).all() : [],
       ]);
       this.observed = grouped(observed, (o) => o.hash);
+      this.byService = grouped(endpoints, (x) => x.serviceId);
       this.endpoints = new Map(endpoints.map((x) => [`${x.serviceId} ${x.host} ${x.path} ${x.kind} ${x.method}`, x]));
     }
   }
@@ -718,7 +721,7 @@ class Chunk {
       if (r.names?.length || r.dns?.length || r.relations?.length || r.certificates?.length) w.why.push(`Names, DNS records, certificates and links from ${this.source.name} are left out as long as what it sees waits for approval`);
       for (const s of list) {
         const there = draft.services.get(portName(s));
-        if (there && !s.endpoints?.some(e => e.method) && there.state === s.state && (!s.product || there.product === s.product) && (!s.version || there.version === s.version)) {
+        if (there && !s.completeRoutesFor && !s.endpoints?.some(e => e.method) && there.state === s.state && (!s.product || there.product === s.product) && (!s.version || there.version === s.version)) {
           // It says what is known already: nothing to ask, and one more who saw it.
           const at = s.observedAt ? instantOf(s.observedAt) : w.observedAt;
           if (this.sees(w) && s.state === "open" && at > there.lastSeenAt) draft.services.set(portName(s), { ...there, lastSeenAt: at, dirty: true });
@@ -788,7 +791,19 @@ class Chunk {
     const whole = clean({ ...seen, ...(software && { software }), ...(s.fingerprints && { fingerprints: s.fingerprints.map(({ observedAt: _at, ...f }) => f) }), ...(endpoints && { endpoints: endpoints.map(({ observedAt: _at, openapi: _spec, responseSample: _sample, ...e }) => e) }), ...(certificate && { certificate: certificate.sha256 }) }).value;
     this.observe(draft.row.id, next.id, "service", `${draft.row.id} ${name} ${canonical(whole)}`, whole as object, at, exactAt, record);
 
-    for (const e of endpoints ?? []) {
+    const routes = [...(endpoints ?? [])];
+    if (s.completeRoutesFor) {
+      const host = domainKey(s.completeRoutesFor) ?? s.completeRoutesFor.toLowerCase();
+      const listed = new Set(routes.map(e => e.method + " " + e.path));
+      // A full list speaks only for this source, service and host. A missing item is not a confirmed removal.
+      for (const old of this.byService.get(next.id) ?? []) {
+        if (old.method && old.host === host && old.sourceId === this.source.id &&
+            !listed.has(old.method + " " + old.path) && (old.data as EndpointData).routeState !== "removed") {
+          routes.push({ host, path: old.path, method: old.method as HttpMethod, kind: "http", routeState: "missing" });
+        }
+      }
+    }
+    for (const e of routes) {
       const [host, path, kind] = [e.host ? (domainKey(e.host) ?? short(e.host, 253).toLowerCase()) : "", short(e.path || "/", 1000), (e.kind || "http").toLowerCase()];
       const when = e.observedAt ? instantOf(e.observedAt) : at;
       const method = e.method ?? "";
@@ -796,25 +811,51 @@ class Chunk {
       const old = this.out.endpoints.get(key) ?? this.endpoints.get(key);
       const last = old ? new Date(old.lastSeenAt as string | Date) : null;
       const first = old ? new Date(old.firstSeenAt as string | Date) : null;
+      const state = e.routeState ?? "observed";
+      if (!old && state !== "observed") continue;
       const previous = (old?.data ?? {}) as EndpointData;
-      const facts: EndpointData = clean({ responses: e.responses ?? (method ? previous.responses : []) ?? [], technologies: e.technologies ?? (method ? previous.technologies : []) ?? [] }).value as EndpointData;
-      if (method) {
+      const facts: EndpointData = clean({ responses: e.responses ?? (method && previous.routeState === state ? previous.responses : []) ?? [], technologies: e.technologies ?? (method ? previous.technologies : []) ?? [] }).value as EndpointData;
+      const newer = !last || when >= new Date(previous.reportedAt ?? last);
+      const id = old?.id ?? newId();
+      if (method && newer) {
         facts.summary = e.summary ?? previous.summary;
         facts.auth = e.auth ?? previous.auth;
         facts.apiVersion = e.apiVersion ?? previous.apiVersion;
-        // A status-only observation must not erase a previously supplied example or specification.
-        if (e.openapi !== null && (e.openapi || previous.openapi)) {
-          facts.openapi = e.openapi ?? previous.openapi;
-          facts.schemaAt = e.openapi ? when.toISOString() : previous.schemaAt;
+        facts.routeState = state;
+        facts.reportedAt = when.toISOString();
+        const beforeHash = previous.schemaHash ?? (previous.openapi ? sha(canonical(previous.openapi)) : undefined);
+        const hash = e.openapi === null ? undefined : e.openapi ? sha(canonical(e.openapi)) : beforeHash;
+        const changed = hash !== beforeHash;
+        const changes: string[] = [];
+        if (!old) changes.push("added");
+        else {
+          if (state !== previous.routeState) changes.push(state === "observed" ? "restored" : state);
+          if (facts.responses?.at(-1)?.status !== previous.responses?.at(-1)?.status) changes.push("status");
+          if (facts.auth !== previous.auth || facts.summary !== previous.summary || facts.apiVersion !== previous.apiVersion) changes.push("details");
         }
+        if (changed) changes.push(hash ? "schema" : "cleared");
+        facts.revision = (previous.revision ?? 0) + (changes.length ? 1 : 0);
+        if (hash) {
+          facts.schemaHash = hash;
+          facts.schemaVersion = changed ? facts.revision : previous.schemaVersion;
+          facts.schemaAt = changed ? when.toISOString() : previous.schemaAt;
+        }
+        if (changes.length) {
+          this.out.revisions.push({
+            id: newId(), endpointId: id, version: facts.revision, observedAt: facts.reportedAt, sourceId: this.source.id,
+            state, status: facts.responses?.at(-1)?.status ?? null, changes, schemaVersion: facts.schemaVersion ?? null,
+            operation: changed ? e.openapi ?? null : null,
+          });
+        }
+        // Samples are current-only. Never copy their content into the journal.
         if (e.responseSample !== null && (e.responseSample || previous.responseSample)) {
           facts.responseSample = e.responseSample ?? previous.responseSample;
           facts.sampleAt = e.responseSample ? when.toISOString() : previous.sampleAt;
         }
       }
-      const newer = !last || when >= last;
       if (last && first && when.getTime() === last.getTime() && canonical(old!.data) === canonical(facts)) continue;
-      this.out.endpoints.set(key, { id: old?.id ?? newId(), serviceId: next.id, host, path, kind, method, data: newer ? facts : old!.data, sourceId: newer ? this.source.id : old!.sourceId, firstSeenAt: iso(earlier(first, when)), lastSeenAt: iso(later(last, when)) });
+      const seen = state === "observed";
+      this.out.endpoints.set(key, { id, serviceId: next.id, host, path, kind, method, data: newer ? facts : old!.data, sourceId: newer ? this.source.id : old!.sourceId, firstSeenAt: iso(seen ? earlier(first, when) : first!), lastSeenAt: iso(seen ? later(last, when) : last!) });
     }
     if (certificate) this.certificate(draft, next.id, certificate, at);
   }
@@ -1058,6 +1099,31 @@ class Chunk {
       ["assetId", "transport", "port"], ["state", "name", "product", "version", "tls", "data", "held", "sourceId", "firstSeenAt", "lastSeenAt", "goneAt", "asId"],
     );
     await put(db, "InventoryEndpoint", { id: "text", serviceId: "text", host: "text", path: "text", kind: "text", method: "text", data: "jsonb", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp" }, [...out.endpoints.values()], ["serviceId", "host", "path", "kind", "method"], ["data", "sourceId", "firstSeenAt", "lastSeenAt"]);
+    if (out.revisions.length) {
+      await put(db, "InventoryRouteRevision", {
+        id: "text", endpointId: "text", version: "integer", observedAt: "timestamp", sourceId: "text", state: "text",
+        status: "integer", changes: "text[]", schemaVersion: "integer", operation: "jsonb",
+      }, out.revisions, ["endpointId", "version"], [], ["operation"]);
+      // Trim only changed routes. Keep the schema that the oldest remaining version still references.
+      const { keep, months, changes } = this.known.policy.history;
+      const retained = keep === "months"
+        ? sql`used."observedAt" >= (now() AT TIME ZONE 'UTC') - make_interval(months => ${months}::int)`
+        : sql`used.version > (e.data->>'revision')::int - ${changes}::int`;
+      const ids = out.revisions.filter(r => Number(r.version) > (keep === "changes" ? changes : 1)).map(r => String(r.endpointId));
+      if (keep !== "all" && ids.length) {
+        const cutoff = keep === "months"
+          ? sql`r."observedAt" < (now() AT TIME ZONE 'UTC') - make_interval(months => ${months}::int)`
+          : sql`r.version <= (e.data->>'revision')::int - ${changes}::int`;
+        await db.run(sql`
+          DELETE FROM "InventoryRouteRevision" r USING "InventoryEndpoint" e
+          WHERE r."endpointId" = ANY(${ids}::text[]) AND r."endpointId" = e.id AND ${cutoff}
+            AND r.version < (e.data->>'revision')::int
+            AND (r.operation IS NULL OR NOT EXISTS (
+              SELECT 1 FROM "InventoryRouteRevision" used WHERE used."endpointId" = r."endpointId"
+                AND used."schemaVersion" = r.version AND used.version > r.version
+                AND (used.version = (e.data->>'revision')::int OR ${retained})))`);
+      }
+    }
     // The same record from before keeps its id, so which one it is, is only known now.
     const hashes = [...new Set(out.observations.flatMap((o) => (o.recordHash as string | null) ?? []))];
     const kept = new Map(hashes.length ? (await db.InventoryRecord.where((r) => and(r.sourceId.eq(this.source.id), r.hash.in(hashes))).select("id", "hash").all()).map((r) => [r.hash, r.id]) : []);

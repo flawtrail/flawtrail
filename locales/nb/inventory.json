@@ -1952,6 +1952,24 @@
     "again": "Prøv igjen",
     "version": "API-versjon",
     "schemaHelp": "Operasjonen er levert av kilden. Referanser blir ikke lastet inn.",
-    "noStatus": "Ingen svar registrert"
+    "noStatus": "Ingen svar registrert",
+    "history": "Historikk",
+    "specAt": "OpenAPI · v{{v}}",
+    "evidence": "Basert på lagrede rapporter. En manglende rute kan fortsatt være aktiv.",
+    "older": "Eldre",
+    "newer": "Nyere",
+    "removed": "Meldt fjernet",
+    "missing": "Mangler i oversikten",
+    "events": {
+      "baseline": "Første lagrede versjon",
+      "added": "Rute lagt til",
+      "restored": "Sett igjen",
+      "missing": "Mangler i oversikten",
+      "removed": "Meldt fjernet",
+      "schema": "Skjema lagret",
+      "cleared": "Skjema fjernet",
+      "details": "Detaljer endret",
+      "status": "Status endret"
+    }
   }
 }

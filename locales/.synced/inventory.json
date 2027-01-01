@@ -1952,6 +1952,24 @@
     "again": "Try again",
     "version": "API version",
     "schemaHelp": "Inline operation supplied by the source. References are not loaded.",
-    "noStatus": "No response recorded"
+    "noStatus": "No response recorded",
+    "history": "History",
+    "specAt": "OpenAPI · v{{v}}",
+    "evidence": "Based on saved reports. A missing route may still be live.",
+    "older": "Older",
+    "newer": "Newer",
+    "removed": "Reported removed",
+    "missing": "Missing from inventory",
+    "events": {
+      "baseline": "First saved version",
+      "added": "Route added",
+      "restored": "Seen again",
+      "missing": "Missing from inventory",
+      "removed": "Reported removed",
+      "schema": "Schema saved",
+      "cleared": "Schema cleared",
+      "details": "Details changed",
+      "status": "Status changed"
+    }
   }
 }

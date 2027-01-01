@@ -133,7 +133,8 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
         return {
           id: e.id, host: e.host, path: e.path, kind: e.kind, ...routeSummary(data),
           ...(e.method && { method: e.method, routeSource: internal ? sources.get(e.sourceId ?? "")?.name : undefined,
-            hasSchema: internal && !!data.openapi, hasSample: internal && inventoryMay(user).originals && !!data.responseSample }),
+            revision: internal ? data.revision : undefined, reportedAt: data.reportedAt,
+            hasSchema: internal && !!data.schemaVersion, hasSample: internal && inventoryMay(user).originals && !!data.responseSample }),
           firstSeenAt: iso(e.firstSeenAt)!, lastSeenAt: iso(e.lastSeenAt)!, stale: isOld(e.lastSeenAt, page.staleDays),
         };
       }),

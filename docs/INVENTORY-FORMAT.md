@@ -142,6 +142,7 @@ each port is read, and takes much longer.
 | `software` | A list with `vendor`, `product`, `version`, `part`, `cpe`, `confidence`, `source` and `evidence` |
 | `fingerprints` | A list with `kind`, `value` and `observedAt` |
 | `certificate` | `sha256` is required. `subject`, `issuer`, `names`, `serial`, `notBefore`, `notAfter` and `chain` say more |
+| `completeRoutesFor` | Host name for an explicitly complete API route list on this service. Omit for partial observations. |
 | `endpoints` | Pages and paths: `host`, `path`, `kind`, `technologies`, `observedAt`, and `responses` with `status`, `title`, `server`, `url`, `protocol`, `size` and hashes, in the order they came |
 | `observedAt` | When this port was seen, if that isn't when the asset was |
 
@@ -202,6 +203,33 @@ For scanner imports, httpx JSON lines with a recognized method produce route ent
 Optional `openapi` and `responseSample` fields follow the same rules. Raw body and
 request fields are ignored. Other integrations can send the format above through
 `POST /api/v1/inventory/assets` or use the same assets array with MCP `report_assets`.
+
+### Route and schema history
+
+Every route has a timeline. The first observation, a changed status, summary,
+authentication policy or API version, a changed or cleared operation, disappearance
+and reappearance create new versions. Reordering JSON keys or sending another
+sample does not create a schema version. Each saved operation is linked to the
+route version that introduced it. Sample bodies have no version history.
+
+A normal report is partial. Omitting a path leaves it unchanged. For a complete
+inventory of a single service and virtual host, set `completeRoutesFor` to the
+host name and include an explicit `endpoints` array. Each operation must specify
+that host. An empty array means none remain in that list. Only routes last
+reported by the same source on that host and service can become **missing**.
+Never set this on a partial, filtered, paginated or failed import.
+
+An explicit `routeState` of `removed` records the source's claim of removal.
+Use `missing` for absence from a list. A later observation defaults to `observed`.
+Older reports do not undo newer ones. The last time a route was seen is
+separate from when a removal was reported. A missing entry or a 404 alone
+does not prove that a deployment removed a route.
+
+Use MCP `get_route_history` with `asset`, `method` and `path`. Include `host` and
+`port` if more than one operation matches. It returns up to 20 changes, newest
+first. Pass `nextBefore` as `before` for an older page. It does not fetch a URL.
+The history follows the inventory's retention setting, keeping the schema
+needed to read a retained version.
 
 ## CSV
 

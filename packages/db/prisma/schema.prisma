@@ -2471,6 +2471,23 @@ model InventoryService {
   @@index([port, assetId], map: "InventoryService_port_assetId_idx", where: sql`(state = 'open'::text)`)
 }
 
+/// One row on a meaningful change. Only schema changes carry a document. No response samples here.
+model InventoryRouteRevision {
+  id Id @id
+  endpointId String
+  endpoint InventoryEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryRouteRevision_endpoint_version")
+  version Int
+  observedAt Moment
+  sourceId String?
+  state String
+  status Int?
+  changes String[]
+  schemaVersion Int?
+  operation Jsonb?
+
+  @@index([endpointId, version], map: "InventoryRouteRevision_endpoint_version", unique: true)
+}
+
 /// What answers there under one name and path. Several names can share an address and a port.
 model InventoryEndpoint {
   id Id @id
@@ -2491,6 +2508,9 @@ model InventoryEndpoint {
   images InventoryImage[]
   findings InventoryFinding[]
 
+  revisions InventoryRouteRevision[]
+
+  @@index([serviceId, path, method], map: "InventoryEndpoint_service_path_method", where: sql`(method <> ''::text)`)
   @@index([serviceId, host, path, kind, method], map: "InventoryEndpoint_route_key", unique: true)
 }
 

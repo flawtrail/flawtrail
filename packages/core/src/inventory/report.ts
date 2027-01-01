@@ -72,6 +72,7 @@ export type HttpMethod = (typeof HTTP_METHODS)[number];
 export const endpointSchema = z.object({
   /** Omit for existing website observations. Methods distinguish operations on one path. */
   method: z.string().trim().toUpperCase().pipe(z.enum(HTTP_METHODS)).optional(),
+  routeState: z.enum(["observed", "removed", "missing"]).optional(),
   summary: words(180).optional(),
   apiVersion: words(40).optional(),
   auth: z.enum(["required", "public", "unknown"]).optional(),
@@ -106,6 +107,8 @@ export const serviceSchema = z.object({
   fingerprints: z.array(z.object({ kind: words(40), value: words(500), observedAt: instant.optional() })).max(40).optional(),
   software: z.array(softwareSchema).max(100).optional(),
   certificate: certificateSchema.optional(),
+  /** Explicitly complete for this one virtual host and service. Omitted for partial reports. */
+  completeRoutesFor: words(253).optional(),
   endpoints: z.array(endpointSchema).max(INVENTORY_LIMITS.endpoints).optional(),
   observedAt: instant.optional(),
 });

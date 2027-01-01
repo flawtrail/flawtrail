@@ -48,6 +48,14 @@ export const agentAssetQuery = z.object({
   customer,
   network: words(120, "The name of the internal network it is in, when the same address is in several."),
 });
+export const agentRouteQuery = agentAssetQuery.extend({
+  method: z.enum(HTTP_METHODS).optional().describe("Include the method when multiple operations share this path."),
+  path: z.string().min(1).max(1000).regex(/^\/(?!\/)[^?#\s]*$/).describe("The exact stored path or template, without query or fragment."),
+  host: z.string().max(253).optional(),
+  port: z.number().int().min(0).max(65535).optional(),
+  transport: z.enum(["tcp", "udp"]).default("tcp"),
+  before: z.number().int().positive().max(2147483647).optional().describe("Pass nextBefore from the previous page to see older changes."),
+});
 
 /** What is said about a scanner's file. */
 export const agentFileQuery = z.object({
@@ -93,10 +101,12 @@ const agentAsset = z.looseObject({
         product: z.string().max(200).optional().describe("nginx"),
         version: z.string().max(100).optional(),
         tls: z.boolean().optional(),
+        completeRoutesFor: z.string().min(1).max(253).optional().describe("Only for a complete list of operations on one host and port. An omitted route from this source is marked missing. Omit this field for partial reports."),
         endpoints: z.array(z.looseObject({
           host: z.string().max(253).optional(),
           path: z.string().max(1000).optional(),
           method: z.enum(HTTP_METHODS).optional(),
+          routeState: z.enum(["observed", "removed", "missing"]).optional().describe("Defaults to observed. Specify removed only with explicit evidence. Missing means absent from an inventory, not proof of removal."),
           summary: z.string().max(180).optional(),
           apiVersion: z.string().max(40).optional(),
           auth: z.enum(["required", "public", "unknown"]).optional(),

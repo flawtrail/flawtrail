@@ -27,9 +27,13 @@ function checked(value: unknown, limit: number, sample: boolean) {
 /** Before proposals, history and writes, on the parsed copy, never on callers' input. */
 export function prepareRoutes(asset: AssetRead): string | undefined {
   let size = 0;
+  for (const s of asset.services ?? []) {
+    if (s.completeRoutesFor !== undefined && (!s.endpoints || !/^[a-z0-9.:-]+$/i.test(s.completeRoutesFor) || s.endpoints.some(e => !e.method || e.host?.toLowerCase() !== s.completeRoutesFor!.toLowerCase())))
+      return "A complete route list needs an explicit endpoints array for exactly one host.";
+  }
   for (const service of asset.services ?? []) for (const e of service.endpoints ?? []) {
     if (!e.method) {
-      if ([e.openapi, e.responseSample, e.apiVersion, e.summary, e.auth].some(v => v !== undefined)) return "Supply a method for an API route.";
+      if ([e.openapi, e.responseSample, e.apiVersion, e.summary, e.auth, e.routeState].some(v => v !== undefined)) return "Supply a method for an API route.";
       continue;
     }
     const path = (e.path ?? "").split(/[?#]/, 1)[0]!;
@@ -56,11 +60,16 @@ export function prepareRoutes(asset: AssetRead): string | undefined {
 }
 
 export type EndpointData = Pick<EndpointReport, "responses" | "technologies" | "summary" | "auth" | "apiVersion" | "openapi" | "responseSample"> & {
+  routeState?: EndpointReport["routeState"];
+  reportedAt?: string;
+  revision?: number;
+  schemaVersion?: number;
+  schemaHash?: string;
   schemaAt?: string;
   sampleAt?: string;
 };
 
 /** Listings, ordinary JSON exports, agents and history never receive the sample or schema. */
-export function routeSummary({ openapi: _schema, responseSample: _sample, schemaAt: _schemaAt, sampleAt: _sampleAt, ...rest }: EndpointData) {
+export function routeSummary({ schemaHash: _hash, schemaVersion: _version, revision: _revision, reportedAt: _reportedAt, openapi: _schema, responseSample: _sample, schemaAt: _schemaAt, sampleAt: _sampleAt, ...rest }: EndpointData) {
   return rest;
 }

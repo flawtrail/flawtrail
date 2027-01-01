@@ -1,11 +1,12 @@
-import { ANY_INVENTORY, INVENTORY_FORMAT, OWN_INVENTORY, domainKey, hostKey, instantOf, isPrivate, parseIp, parseNetwork, reaches, type IntakeCounts, type IntakeResult, type InventoryReport } from "@flawtrail/core/inventory";
+import { ANY_INVENTORY, INVENTORY_FORMAT, OWN_INVENTORY, domainKey, hostKey, instantOf, isPrivate, parseIp, parseNetwork, reaches, type EndpointData, type IntakeCounts, type IntakeResult, type InventoryReport } from "@flawtrail/core/inventory";
 import { and, count, everything, or, publicOrigin, same, type Row, type Where } from "@flawtrail/db";
 import { InventoryError, deliver, reachesCustomer, sourceFor, takeIn, type Source } from "@flawtrail/db/inventory";
 import type { H3Event } from "h3";
 import type { z } from "zod";
 import { inInventory, inventoryCustomers, inventoryScope } from "./access";
 import type { AgentAudit } from "./agent";
-import type { agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
+import { routeHistory, routesShown } from "./inventory/route-history";
+import type { agentRouteQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
 import { agentMay } from "./agent-rights";
 import type { SessionUser } from "./auth";
 import { filterSchema, listRules, type Filters } from "./inventory";
@@ -374,6 +375,28 @@ function detailFor(a: AssetDetail) {
   };
 }
 export type AgentAsset = ReturnType<typeof detailFor>;
+
+/** Exact lookup of a known route on an accessible asset, without loading its siblings or any documents. */
+export async function agentRouteHistory(agent: SessionUser, q: z.infer<typeof agentRouteQuery>) {
+  assertAgentMay(agent, "inventory_read");
+  const asset = await assetCalled(agent, q);
+  if (!(await routesShown(asset.customerId))) agentError(403, "Inventory endpoints are hidden.");
+  const matches = await db.InventoryEndpoint.where({ path: q.path }).where(e => q.method ? e.method.eq(q.method) : e.method.neq(""))
+    .where(e => and(q.host !== undefined ? e.host.eq(q.host.toLowerCase()) : everything(),
+      e.service.some(s => and(s.assetId.eq(asset.id), q.port !== undefined ? s.port.eq(q.port) : everything(), s.transport.eq(q.transport)))))
+    .limit(2).select("id", "host", "method", "path", "firstSeenAt", "lastSeenAt", "data")
+    .include("service", s => s.select("port", "transport")).all();
+  if (!matches.length) return { result: "unknown", message: "No matching history. This does not establish removal." };
+  if (matches.length > 1) agentError(409, "Specify the exact method, host and port to distinguish these operations.");
+  const { id, service, data, ...route } = matches[0]!;
+  const { routeState, revision, schemaVersion, reportedAt } = data as EndpointData;
+  const history = await routeHistory(id, q.before);
+  return {
+    asset: asset.id, ...route, ...service, ...history,
+    current: { state: routeState, version: revision, schemaVersion: schemaVersion ?? null, reportedAt: reportedAt ?? route.lastSeenAt },
+    evidence: "Stored observations only. Missing means absent from a list. Removed is a source's explicit report. No network check was made.",
+  };
+}
 
 export async function agentAssetById(agent: SessionUser, id: string): Promise<AgentAsset> {
   assertAgentMay(agent, "inventory_read");

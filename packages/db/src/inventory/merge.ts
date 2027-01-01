@@ -133,7 +133,13 @@ class Move {
     const at = new Map(there.map((e) => [place(e), e]));
     for (const e of ends) this.endpoints.set(e.id, at.get(place(e))?.id ?? e.id);
     await this.go("InventoryEndpoint", ends.filter((e) => !at.has(place(e))).map((row) => ({ row, to: { serviceId: this.services.get(row.serviceId as string) } })));
-    await this.grow("InventoryEndpoint", ends.flatMap((e) => { const old = at.get(place(e)); return old ? [{ row: old, is: { data: text(e.lastSeenAt) > text(old.lastSeenAt) ? e.data : old.data, ...both(e, old) } }] : []; }));
+    // Revision numbers and schema references belong to their own endpoint. On a collision keep the destination's journal intact.
+    await this.grow("InventoryEndpoint", ends.flatMap((e) => {
+      const old = at.get(place(e));
+      if (!old) return [];
+      const data = !e.method && text(e.lastSeenAt) > text(old.lastSeenAt) ? e.data : old.data;
+      return [{ row: old, is: { data, ...both(e, old) } }];
+    }));
   }
 
   private readonly service = (row: Raw) => (row.serviceId ? (this.services.get(row.serviceId as string) ?? (row.serviceId as string)) : null);

@@ -344,6 +344,8 @@ An agent can report [API routes](INVENTORY-FORMAT.md#api-routes) with `report_as
 Include `method` and `path` under `services[].endpoints[]`. An inline OpenAPI operation and a pre-redacted
 JSON response sample are optional. Agent reads return route metadata and omit both attachments.
 
+For a removal review, use `get_route_history` with the asset, HTTP method and exact path. Check the source, timestamp and status against the deployment you are reviewing. An explicit removal, a route omitted from a complete list and an unknown route are different outcomes. This is historical evidence only. See [route history](INVENTORY-FORMAT.md#route-and-schema-history).
+
 What is in the inventory was seen. It doesn't say that anything may be tested: that is the scope of an engagement.
 
 Adding screenshots takes both permissions. Only the team sees a screenshot until a person shares it, and an agent can't look at
@@ -459,6 +461,7 @@ Either way in, it has these tools:
 | `log_activity` | Logs what it ran, against what and when, in the [activity log](ACTIVITY-LOG.md) |
 | `list_inventories` | Whose asset inventory it can work in. This and the next five need [permissions of their own](#when-it-works-in-the-asset-inventory) |
 | `search_assets`, `get_asset` | What is known about an address, a name or a network: ports, names, owner, exposure, and who said so. `q` takes [the same filters as the search in the app](INVENTORY.md#find-what-you-look-for), such as `port:443 software:nginx<1.25.4 -tag:PCI`, and then each asset has the software that fits in `matches` |
+| `get_route_history` | Reads the recorded state and schema versions of one method and path, newest first |
 | `report_assets` | Adds assets it found, or what is new about known ones |
 | `import_inventory_scan` | Sends a scanner's file with hosts and services, such as Nmap's XML |
 | `add_asset_screenshot` | Adds a screenshot to an asset |

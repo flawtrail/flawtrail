@@ -335,6 +335,46 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("the inventory's intake", () => 
     expect(await count(db.InventoryEndpoint)).toBe(1);
   });
 
+  it("versions only changed routes and scopes a complete list to its source, port and virtual host", async () => {
+    const scanner = await source("import:routes", "import");
+    const other = await source("import:other", "import");
+    const host = "api.aster.example";
+    const value = "192.0.2.44";
+    const operation = { method: "GET", path: "/v1/accounts/{id}", host, openapi: { operationId: "getAccount" } };
+    const endpoints = Array.from({ length: 500 }, (_, i) => ({ ...operation, path: "/v1/accounts/" + i }));
+    const deliver = (day: number, list: typeof endpoints, from = scanner, complete = false) =>
+      give(from, [{ type: "ip", value, observedAt: at(day), services: [{ port: 443, endpoints: list, ...(complete && { completeRoutesFor: host }) }] }]);
+    await deliver(1, endpoints);
+    expect(await count(db.InventoryRouteRevision)).toBe(500);
+    await deliver(2, endpoints);
+    await deliver(3, [], other, true);
+    await deliver(4, endpoints.slice(1));
+    expect(await count(db.InventoryRouteRevision)).toBe(500);
+    await deliver(5, endpoints.slice(1), scanner, true);
+    await deliver(6, endpoints.slice(1), scanner, true);
+    expect(await count(db.InventoryRouteRevision)).toBe(501);
+    const missing = there(await db.InventoryRouteRevision.where({ state: "missing" }).first());
+    expect(missing).toMatchObject({ version: 2, schemaVersion: 1, operation: null });
+    await deliver(3, endpoints);
+    expect(await count(db.InventoryRouteRevision)).toBe(501);
+    await deliver(7, endpoints);
+    expect(await db.InventoryRouteRevision.where({ endpointId: missing.endpointId, version: 3 }).first())
+      .toMatchObject({ state: "observed", changes: ["restored"], schemaVersion: 1, operation: null });
+  });
+
+  it("retains a referenced schema until the last version that needs it expires", async () => {
+    const scanner = await source("import:routes", "import");
+    await savePolicy(db, { customerId: aster, set: { history: { keep: "changes", changes: 2, months: 12 } }, reset: [] });
+    for (const n of [1, 2, 3, 4, 5]) {
+      await give(scanner, [{ type: "ip", value: "192.0.2.50", observedAt: at(n), services: [{ port: 443, endpoints: [{
+        method: "GET", path: "/health", responses: [{ status: 200 + n }],
+        ...(n === 1 || n === 4 ? { openapi: { operationId: "status" + n } } : {}),
+      }] }] }]);
+      if (n === 3) expect((await db.InventoryRouteRevision.where({ version: 1 }).first())?.operation).toBeTruthy();
+    }
+    expect((await db.InventoryRouteRevision.orderBy(r => r.version.asc()).all()).map(r => r.version)).toEqual([4, 5]);
+  });
+
   it("takes two at once one after the other", async () => {
     const [a, b] = await Promise.all([source("import:nmap", "import"), source("import:masscan", "import")]);
     const list = Array.from({ length: 300 }, (_, i): AssetReport => ({ type: "ip", value: `10.1.${Math.floor(i / 250)}.${(i % 250) + 1}`, services: [{ port: 22 }] }));
