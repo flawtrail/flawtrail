@@ -1970,6 +1970,22 @@
       "cleared": "Schema cleared",
       "details": "Details changed",
       "status": "Status changed"
-    }
+    },
+    "compare": "Compare schemas",
+    "from": "From",
+    "to": "To",
+    "swap": "Swap versions",
+    "olderSchemas": "Load older versions",
+    "same": "No schema changes between these versions.",
+    "needTwo": "Two saved schemas are needed for a comparison.",
+    "diffError": "Couldn’t compare these versions. Check that both are still available.",
+    "diff": {
+      "added": "Added",
+      "removed": "Removed",
+      "changed": "Changed"
+    },
+    "saveVersion": "Download v{{v}}",
+    "full": "Full API schema",
+    "fullHelp": "Observed routes with schemas on {{host}}"
   }
 }

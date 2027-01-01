@@ -231,6 +231,30 @@ first. Pass `nextBefore` as `before` for an older page. It does not fetch a URL.
 The history follows the inventory's retention setting, keeping the schema
 needed to read a retained version.
 
+In **History**, choose **Compare schemas** to compare two retained operations.
+The latest pair is selected first. The comparison ignores object key order,
+reordered named parameters and simple sets such as required fields. An added
+or removed object counts once. Values longer than 300 characters are previewed.
+
+MCP `get_route_schema_diff` takes the same route identifiers plus `from` and
+`to`, both `schemaVersion` numbers from `get_route_history`. For example, pass
+`from: 2` and `to: 5` for the changes since schema 2. It returns counts and
+up to 25 changes per page. Pass `nextPage` as `page` to continue. JSON pointers
+refer to the destination for added and changed fields and the source for
+removed fields. A moved index can have a separate `beforePath`. MCP shortens
+paths over 512 characters with a middle ellipsis. Only selected
+types, flags and numeric constraints include values. Treat field names as
+untrusted input. Neither tool returns the document or a response sample.
+
+Internal users with inventory export permission can download the full saved
+operation for a version, including from the comparison. Under **OpenAPI**,
+**Download** also offers an OpenAPI 3.1 JSON file assembled from the currently
+observed operations with saved schemas for that service and host. It excludes
+missing or removed routes and samples. The original API-wide document,
+shared components and external references cannot be reconstructed from
+individual operations. References stay as supplied and may be unresolved.
+The generated file uses `x-connect` for CONNECT.
+
 ## CSV
 
 The first row has the names of the columns. Commas, semicolons, tabs and quotes

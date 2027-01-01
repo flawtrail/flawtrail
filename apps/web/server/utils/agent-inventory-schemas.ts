@@ -57,6 +57,12 @@ export const agentRouteQuery = agentAssetQuery.extend({
   before: z.number().int().positive().max(2147483647).optional().describe("Pass nextBefore from the previous page to see older changes."),
 });
 
+export const agentSchemaQuery = agentRouteQuery.omit({ before: true }).extend({
+  from: z.number().int().positive().max(2147483647).describe("Earlier schemaVersion from get_route_history."),
+  to: z.number().int().positive().max(2147483647).describe("Later schemaVersion from get_route_history."),
+  page: z.number().int().positive().max(2147483647).default(1).describe("Use nextPage to read more changes."),
+});
+
 /** What is said about a scanner's file. */
 export const agentFileQuery = z.object({
   customer,

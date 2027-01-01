@@ -244,6 +244,9 @@ export default defineEventHandler(async (event) => {
           case "search_assets": {
             return mcpToolText(await agentSearchAssets(me, parseArgs(MCP_INPUTS.search_assets, args)));
           }
+          case "get_route_schema_diff": {
+            return mcpToolText(await agentSchemaDiff(me, parseArgs(MCP_INPUTS.get_route_schema_diff, args)));
+          }
           case "get_route_history": {
             return mcpToolText(await agentRouteHistory(me, parseArgs(MCP_INPUTS.get_route_history, args)));
           }

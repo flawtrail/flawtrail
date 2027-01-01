@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import type { APIRequestContext, APIResponse } from "@playwright/test";
 import { closeDb, db, contains, there } from "@flawtrail/db";
@@ -235,13 +236,18 @@ test("method-specific routes from scanners and MCP keep samples out of summaries
   await expect(page.locator(".route-info .cm-line span").first()).toBeVisible();
   expect(requested).toEqual(["schema", "sample"]);
   await expectUsable(page, "API route response sample");
+  await page.getByRole("tab", { name: "OpenAPI" }).click();
+  const whole = page.waitForEvent("download");
+  await page.locator(".route-info").getByRole("button", { name: "Download" }).click();
+  await page.getByRole("menuitem", { name: /Full API schema/ }).click();
+  expect(JSON.parse(await readFile(await (await whole).path(), "utf8"))).toMatchObject({ openapi: "3.1.0", paths: { [path]: { get: read.openapi } } });
   if (info.project.name === "mobile") await page.getByRole("button", { name: "All routes" }).click();
   await page.getByRole("combobox", { name: "HTTP method" }).click();
   await page.getByRole("option", { name: "PATCH", exact: true }).click();
   await expect(page.getByRole("button", { name: /Retrieve an account/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Update account details/ })).toBeVisible();
   const tool = async (args: object = {}) => {
-    const answer = await use(agent, "get_route_history", { asset: host.value, method: "GET", path, ...args });
+    const answer = await use(agent, "get_route_history", { asset: host.value, method: "GET", path, host: route.host, ...args });
     expect(answer.error, answer.text).toBeUndefined();
     expect(answer.text).not.toMatch(/acct_4127|getAccount|sample@example|responseSample/);
     return JSON.parse(answer.text);
@@ -251,7 +257,38 @@ test("method-specific routes from scanners and MCP keep samples out of summaries
   await send([{ ...read, openapi: { responses, parameters, operationId } }]);
   await send([{ ...route, method: "PATCH" }]);
   expect((await tool()).revisions).toHaveLength(1);
-  await send([{ ...route, openapi: { ...read.openapi, operationId: "getAccountDetails" } }]);
+  const latest = {
+    parameters: [{ ...parameters[0], schema: { type: "integer" } }],
+    responses: { ...responses, "410": { description: "Retired" } }, deprecated: true,
+  };
+  await send([{ ...route, openapi: latest }]);
+  const compare = { asset: host.value, path, method: "GET", from: 1, to: 2 };
+  const answer = await use(agent, "get_route_schema_diff", compare);
+  expect(answer.error, answer.text).toBeUndefined();
+  expect(answer.text).not.toMatch(/acct_4127|getAccount|Retired|responseSample/);
+  expect(JSON.parse(answer.text)).toMatchObject({
+    counts: { added: 2, removed: 1, changed: 1 },
+    changes: expect.arrayContaining([
+      expect.objectContaining({ kind: "added", path: "/responses/410" }),
+      expect.objectContaining({ kind: "removed", path: "/operationId" }),
+      expect.objectContaining({ kind: "changed", path: "/parameters/0/schema/type", before: "string", after: "integer" }),
+    ]),
+  });
+  for (const wrong of [{ customer: orbit.key }, { method: "PATCH" }, { to: 99 }]) {
+    expect((await use(agent, "get_route_schema_diff", { ...compare, ...wrong })).error).toBeTruthy();
+  }
+  const file = `${detail}/routes/${endpoint}?part=`;
+  expect((await agent.get(file + "openapi")).status()).toBe(401);
+  expect((await admin.get(file + "diff&from=1&to=99")).status()).toBe(404);
+  expect((await admin.get(file + "download&version=99")).status()).toBe(404);
+  await send([{ ...route, method: "PATCH", openapi: { operationId: "patchAccount" } },
+    { ...route, host: "other.aster.example", openapi: { operationId: "differentHost" } }]);
+  // An unqualified path now has two hosts. Scope all further lookups to the original host.
+  expect((await use(agent, "get_route_schema_diff", compare)).error).toBeTruthy();
+  const apiFile = await admin.get(file + "openapi");
+  expect(apiFile.headers()["content-disposition"]).toContain("attachment");
+  expect(apiFile.headers()["cache-control"]).toContain("no-store");
+  expect((await apiFile.json()).paths).toEqual({ [path]: { get: latest, patch: { operationId: "patchAccount" } } });
   const complete = { ...service([]), services: [{ port: 443, completeRoutesFor: route.host, endpoints: [{ ...route, method: "PATCH" }] }] };
   await ok(await agent.post(url, { data: report([complete]) }));
   expect((await tool()).revisions[0]).toMatchObject({ version: 3, state: "missing", schemaVersion: 2 });
@@ -276,10 +313,37 @@ test("method-specific routes from scanners and MCP keep samples out of summaries
   await expect(pane).toContainText("Missing from inventory");
   await expectNoHorizontalOverflow(page);
   await expectUsable(page, "API route history");
+  expect((await (await admin.get(file + "openapi")).json()).paths).toEqual({ [path]: { patch: { operationId: "patchAccount" } } });
+  await pane.getByRole("button", { name: "Compare schemas" }).click();
+  const diff = page.getByRole("dialog", { name: "Compare schemas" });
+  await expect(diff).toContainText("2 Added");
+  await expect(diff).toContainText("/parameters/0/schema/type");
+  await expect(diff).toContainText("getAccount");
+  await expectNoHorizontalOverflow(page);
+  await expectUsable(page, "API schema comparison");
+  await diff.getByRole("button", { name: "Swap versions" }).click();
+  await expect(diff).toContainText("2 Removed");
+  await diff.getByRole("combobox", { name: "To", exact: true }).click();
+  await page.getByRole("option", { name: /v2 ·/ }).click();
+  await expect(diff).toContainText("No schema changes");
+  await page.keyboard.press("Escape");
+  await expect(diff).toBeHidden();
   await pane.getByRole("button", { name: "OpenAPI · v1", exact: true }).click();
   await expect(pane.locator(".cm-content")).toContainText('"getAccount"');
+  const saved = page.waitForEvent("download");
+  await pane.getByRole("button", { name: "Download v1" }).click();
+  const download = await saved;
+  expect(download.suggestedFilename()).toMatch(/-v1\.json$/);
+  expect(JSON.parse(await readFile(await download.path(), "utf8"))).toEqual(read.openapi);
   await send([read]);
   expect((await tool()).revisions[0].changes).toContain("restored");
   await send([{ ...route, responseSample: null }]);
   expect((await admin.get(sample)).status()).toBe(404);
+  // Cross an export batch boundary between two methods of the same path.
+  const batch = Array.from({ length: 31 }, (_, i) => ({ ...route, path: "/items/" + i, openapi: { operationId: "item" + i } }));
+  await send(batch);
+  const paths = (await (await admin.get(file + "openapi")).json()).paths;
+  expect(Object.keys(paths)).toHaveLength(32);
+  expect(paths[path]).toEqual({ get: read.openapi, patch: { operationId: "patchAccount" } });
+  for (const row of batch) expect(paths[row.path]).toEqual({ get: row.openapi });
 });

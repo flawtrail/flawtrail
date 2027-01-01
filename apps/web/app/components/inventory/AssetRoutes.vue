@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Badge, Button, CodeEditor, Icon, LoadingText, Select, Tabs, TextField, type Tone } from "@flawtrail/ui";
+import { Badge, Button, CodeEditor, Icon, LoadingText, Menu, type MenuEntry, Select, Tabs, TextField, type Tone } from "@flawtrail/ui";
 import { useMediaQuery } from "@vueuse/core";
 
 const props = defineProps<{ asset: AssetDetail }>();
@@ -34,7 +34,18 @@ const tabs = computed(() => [
   ...(item.value?.revision ? [{ value: "history", label: $t("inventory.routes.history") }] : []),
 ]);
 const tones: Record<string, Tone> = { GET: "success", POST: "accent", PUT: "warning", PATCH: "warning", DELETE: "danger" };
-const attachment = shallowRef<{ at?: string; text: string }>();
+type Attachment = { at?: string; text: string; version?: number };
+const attachment = shallowRef<Attachment>();
+const url = computed(() => `/api/inventory/assets/${props.asset.id}/routes/${item.value?.id}`);
+const downloads = computed<MenuEntry[]>(() => {
+  const version = attachment.value?.version;
+  const row = item.value;
+  if (!row || !version) return [];
+  return [
+    { icon: "file-code-2", label: $t("inventory.routes.saveVersion", { v: version }), description: row.method + " " + row.path, onSelect: () => downloadFile(url.value + "?part=download&version=" + version) },
+    { icon: "braces", label: $t("inventory.routes.full"), description: $t("inventory.routes.fullHelp", { host: row.address }), onSelect: () => downloadFile(url.value + "?part=openapi") },
+  ];
+});
 const failed = ref(false);
 let request = 0;
 async function load() {
@@ -44,7 +55,7 @@ async function load() {
   const e = item.value;
   if (!e || part.value === "overview" || part.value === "history" || !tabs.value.some(t => t.value === part.value)) return;
   try {
-    const result = await api<{ at?: string; text: string }>(`/api/inventory/assets/${props.asset.id}/routes/${e.id}`, { query: { part: part.value }, quiet: true });
+    const result = await api<Attachment>(url.value, { query: { part: part.value }, quiet: true });
     if (request === current) attachment.value = result;
   } catch {
     if (request === current) failed.value = true;
@@ -132,11 +143,14 @@ watch([item, part], load);
           <div><dt>{{ $t("inventory.routes.last") }}</dt><dd :title="fullDate(item.lastSeenAt)">{{ timeAgo(item.lastSeenAt) }}</dd></div>
         </dl>
       </div>
-      <AssetRouteHistory v-else-if="part === 'history'" :key="item.id" :url="`/api/inventory/assets/${asset.id}/routes/${item.id}`" />
+      <AssetRouteHistory v-else-if="part === 'history'" :key="item.id" :url="url" :route="item.method + ' ' + item.path + ' · ' + item.address" :may-export="asset.may.export" />
       <div v-else class="p-4">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted">
           <span>{{ part === "schema" ? $t("inventory.routes.operation") : $t("inventory.routes.json") }}</span>
-          <span class="flex items-center gap-1"><Icon name="lock" :size="12" />{{ $t("inventory.routes.restricted") }}</span>
+          <Menu v-if="part === 'schema' && asset.may.export && downloads.length" :items="downloads" placement="bottom-end" width="w-72">
+            <Button size="sm" icon="file-down">{{ $t("app.common.download") }}</Button>
+          </Menu>
+          <span v-else class="flex items-center gap-1"><Icon name="lock" :size="12" />{{ $t("inventory.routes.restricted") }}</span>
         </div>
         <p v-if="failed" role="alert" class="text-sm text-danger">{{ $t("inventory.routes.loadError") }} <Button variant="ghost" size="sm" @click="load">{{ $t("inventory.routes.again") }}</Button></p>
         <template v-else-if="attachment">

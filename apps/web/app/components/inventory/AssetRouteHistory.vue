@@ -2,10 +2,13 @@
 import { Badge, Button, CodeEditor, LoadingText } from "@flawtrail/ui";
 import type { routeHistory } from "../../../server/utils/inventory/route-history";
 
-const props = defineProps<{ url: string }>();
+const props = defineProps<{ url: string; route: string; mayExport: boolean }>();
+const comparing = ref(false);
 type Page = Awaited<ReturnType<typeof routeHistory>>;
 const timeline = shallowRef<Page>();
 const older = ref<number[]>([]);
+const comparable = computed(() => !!older.value.length || !!timeline.value?.nextBefore ||
+  new Set(timeline.value?.revisions.map(r => r.schemaVersion).filter(Boolean)).size > 1);
 function eventLabel(change: string) {
   switch (change) {
     case "added": case "restored": case "removed": case "missing": case "schema": case "cleared": case "status": case "baseline":
@@ -51,7 +54,8 @@ onMounted(load);
   <div class="p-4">
     <div v-if="version" class="mb-3 flex items-center justify-between gap-2">
       <Button size="sm" variant="ghost" icon="arrow-left" @click="open()">{{ $t("inventory.routes.history") }}</Button>
-      <Badge tone="accent">{{ $t("inventory.routes.specAt", { v: version }) }}</Badge>
+      <Button v-if="mayExport && code" size="sm" icon="file-down" @click="downloadFile(url + '?part=download&version=' + version)">{{ $t("inventory.routes.saveVersion", { v: version }) }}</Button>
+      <Badge v-else tone="accent">{{ $t("inventory.routes.specAt", { v: version }) }}</Badge>
     </div>
     <p v-if="failed" role="alert" class="text-sm text-danger">
       {{ $t("inventory.routes.loadError") }}
@@ -59,7 +63,11 @@ onMounted(load);
     </p>
     <CodeEditor v-else-if="version && code" :model-value="code" language="json" readonly min-height="6rem" :aria-label="$t('inventory.routes.operation')" class="sk-scroll max-h-[min(48dvh,28rem)]" />
     <template v-else-if="!version && timeline">
-      <p class="mb-3 text-xs leading-relaxed text-muted">{{ $t("inventory.routes.evidence") }}</p>
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p class="flex-1 basis-44 text-xs leading-relaxed text-muted">{{ $t("inventory.routes.evidence") }}</p>
+        <Button v-if="comparable" size="sm" icon="git-compare" @click="comparing = true">{{ $t("inventory.routes.compare") }}</Button>
+      </div>
+      <AssetSchemaDiff v-if="comparable" v-model:open="comparing" :url="url" :route="route" :may-export="mayExport" />
       <ol class="sk-scroll max-h-[min(55dvh,31rem)] overflow-auto">
         <li v-for="r in timeline.revisions" :key="r.version" class="relative flex items-start gap-3 pb-5 last:pb-0">
           <span class="flex w-9 shrink-0 justify-center rounded-md bg-sunken py-1 font-mono text-xs font-semibold text-ink-2">v{{ r.version }}</span>

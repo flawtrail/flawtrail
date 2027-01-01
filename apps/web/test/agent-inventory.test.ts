@@ -128,7 +128,7 @@ describe.skipIf(!hasDb)("the asset inventory with an API key", () => {
       expect(await listEngagementsFor(me, true)).toEqual([]);
       await expect(engagementBrief(me, shop)).rejects.toMatchObject({ statusCode: 404 });
       expect((await inventoriesOpenTo(me)).map((w) => w.name)).toEqual(["Aster AS"]);
-      expect(MCP_TOOLS.filter((t) => agentMayUse(me, t.name)).map((t) => t.name)).toEqual(expect.arrayContaining(["list_inventories", "search_assets", "get_asset", "get_route_history", "report_assets"]));
+      expect(MCP_TOOLS.filter((t) => agentMayUse(me, t.name)).map((t) => t.name)).toEqual(expect.arrayContaining(["list_inventories", "search_assets", "get_asset", "get_route_history", "get_route_schema_diff", "report_assets"]));
     });
 
     it("has to be said, and is never more than whoever makes the key can open", async () => {

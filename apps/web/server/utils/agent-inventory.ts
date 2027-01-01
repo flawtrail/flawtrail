@@ -5,8 +5,8 @@ import type { H3Event } from "h3";
 import type { z } from "zod";
 import { inInventory, inventoryCustomers, inventoryScope } from "./access";
 import type { AgentAudit } from "./agent";
-import { routeHistory, routesShown } from "./inventory/route-history";
-import type { agentRouteQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
+import { routeHistory, routesShown, schemaDiff } from "./inventory/route-history";
+import type { agentRouteQuery, agentSchemaQuery, agentAssetQuery, agentAssetsQuery, agentAssetsSchema, agentExportQuery, agentFileQuery, agentInventoryReport, agentNetworksQuery, agentPictureAbout, agentScreenshotSchema } from "./agent-inventory-schemas";
 import { agentMay } from "./agent-rights";
 import type { SessionUser } from "./auth";
 import { filterSchema, listRules, type Filters } from "./inventory";
@@ -377,7 +377,7 @@ function detailFor(a: AssetDetail) {
 export type AgentAsset = ReturnType<typeof detailFor>;
 
 /** Exact lookup of a known route on an accessible asset, without loading its siblings or any documents. */
-export async function agentRouteHistory(agent: SessionUser, q: z.infer<typeof agentRouteQuery>) {
+async function knownRoute(agent: SessionUser, q: z.infer<typeof agentRouteQuery>) {
   assertAgentMay(agent, "inventory_read");
   const asset = await assetCalled(agent, q);
   if (!(await routesShown(asset.customerId))) agentError(403, "Inventory endpoints are hidden.");
@@ -386,9 +386,24 @@ export async function agentRouteHistory(agent: SessionUser, q: z.infer<typeof ag
       e.service.some(s => and(s.assetId.eq(asset.id), q.port !== undefined ? s.port.eq(q.port) : everything(), s.transport.eq(q.transport)))))
     .limit(2).select("id", "host", "method", "path", "firstSeenAt", "lastSeenAt", "data")
     .include("service", s => s.select("port", "transport")).all();
-  if (!matches.length) return { result: "unknown", message: "No matching history. This does not establish removal." };
+  if (!matches.length) return;
   if (matches.length > 1) agentError(409, "Specify the exact method, host and port to distinguish these operations.");
-  const { id, service, data, ...route } = matches[0]!;
+  return { asset, row: matches[0]! };
+}
+
+export async function agentSchemaDiff(agent: SessionUser, q: z.infer<typeof agentSchemaQuery>) {
+  const found = await knownRoute(agent, q);
+  if (!found) agentError(404, "No matching route.");
+  const { host, method, path, service, id } = found.row;
+  const diff = await schemaDiff(id, q.from, q.to, q.page, true);
+  if (!diff) agentError(404, "Use two retained schemaVersion numbers from get_route_history for this route.");
+  return { asset: found.asset.id, host, method, path, ...service, ...diff };
+}
+
+export async function agentRouteHistory(agent: SessionUser, q: z.infer<typeof agentRouteQuery>) {
+  const found = await knownRoute(agent, q);
+  if (!found) return { result: "unknown", message: "No matching history. This does not establish removal." };
+  const { asset, row: { id, service, data, ...route } } = found;
   const { routeState, revision, schemaVersion, reportedAt } = data as EndpointData;
   const history = await routeHistory(id, q.before);
   return {

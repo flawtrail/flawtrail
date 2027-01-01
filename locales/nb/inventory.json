@@ -1970,6 +1970,22 @@
       "cleared": "Skjema fjernet",
       "details": "Detaljer endret",
       "status": "Status endret"
-    }
+    },
+    "compare": "Sammenlign skjemaer",
+    "from": "Fra",
+    "to": "Til",
+    "swap": "Bytt om versjonene",
+    "olderSchemas": "Last inn eldre versjoner",
+    "same": "Ingen skjemaendringer mellom disse versjonene.",
+    "needTwo": "Du trenger to lagrede skjemaer for å sammenligne.",
+    "diffError": "Kunne ikke sammenligne versjonene. Sjekk at begge fortsatt er tilgjengelige.",
+    "diff": {
+      "added": "Lagt til",
+      "removed": "Fjernet",
+      "changed": "Endret"
+    },
+    "saveVersion": "Last ned v{{v}}",
+    "full": "Hele API-skjemaet",
+    "fullHelp": "Kun observerte ruter på {{host}}"
   }
 }
