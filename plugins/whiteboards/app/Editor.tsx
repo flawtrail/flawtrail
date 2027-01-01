@@ -136,7 +136,7 @@ function Canvas({ id, close, sdk, board }: Props & { board: Board; sdk: Engine }
       <div className="canvas">
         <Excalidraw initialData={{ elements: board.content.elements, files: board.content.files, scrollToContent: true,
           appState: { viewBackgroundColor: board.content.background, currentItemFontFamily: 2 } }}
-          theme={dark ? "dark" : "light"} viewModeEnabled={!board.writable} autoFocus validateEmbeddable={false}
+          theme={dark ? "dark" : "light"} viewModeEnabled={!board.writable} validateEmbeddable={false}
           UIOptions={{ canvasActions: { export: false, loadScene: false, saveToActiveFile: false, saveAsImage: false, toggleTheme: false } }}
           excalidrawAPI={value => { api.current = value; }}
           onLinkOpen={(element,event) => { event.preventDefault(); if (element.link && /^\/(systems|findings|api\/assets)\/[\w-]+$/.test(element.link)) flawtrail.open(element.link); }}
