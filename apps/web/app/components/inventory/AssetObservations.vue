@@ -87,13 +87,13 @@ onBeforeUnmount(() => controller?.abort());
     <article v-for="item in result?.items" :key="item.id" class="min-w-0 rounded-xl border border-line bg-panel [overflow-wrap:anywhere]">
       <header class="flex flex-wrap items-center gap-2 px-4 pt-4">
         <span v-if="item.port" class="rounded-md bg-sunken px-2 py-1 font-mono text-xs font-semibold">{{ item.port }}/{{ item.transport }}</span>
-        <h3 class="text-sm font-semibold">{{ item.title }}</h3>
+        <h3 class="min-w-0 flex-1 text-sm font-semibold">{{ item.title }}</h3>
         <span class="ml-auto rounded-full px-2.5 py-1 text-xs font-medium" :class="item.status === 'open' ? 'bg-warning-soft text-warning' : item.status === 'resolved' ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent-text'">{{ item.status === "open" ? $t("inventory.observations.needsReview") : status(item.status) }}</span>
       </header>
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-2 text-xs text-muted">
         <span class="font-medium text-ink-2">{{ item.source }}</span>
-        <span>·</span>{{ $t("inventory.observations.first") }} {{ stamp(item.firstAt) }}
-        <span>·</span>{{ $t("inventory.observations.last") }} {{ stamp(item.lastAt) }}
+        <span>·</span><span>{{ $t("inventory.observations.first") }} {{ stamp(item.firstAt) }}</span>
+        <span class="max-sm:hidden">·</span><span>{{ $t("inventory.observations.last") }} {{ stamp(item.lastAt) }}</span>
       </div>
       <dl class="mx-4 my-4 grid gap-3 rounded-lg bg-sunken px-4 py-3 sm:grid-cols-2">
         <div v-for="field in (['expected', 'observed'] as const)" :key="field">

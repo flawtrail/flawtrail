@@ -196,7 +196,7 @@ function addNote() {
     <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.asset.tabs.label')" class="mb-5" list-class="px-0!" />
     <button v-if="tab === 'ports' && a.counts.observations" type="button" class="mb-4 flex w-full flex-wrap items-center gap-2 rounded-lg border border-line bg-panel px-4 py-3 text-left text-sm font-medium hover:bg-hover" @click="tab = 'observations'">
       <span class="size-2 rounded-full bg-warning" />
-      {{ a.counts.observations === 1 ? $t("inventory.observations.one") : $t("inventory.observations.summary", { count: a.counts.observations }) }}
+      {{ $t("inventory.observations.summary", { count: a.counts.observations }) }}
       <span class="ml-auto text-accent-text">{{ $t("inventory.observations.show") }} →</span>
     </button>
     <AssetPorts v-if="tab === 'ports'" :asset="a" />

@@ -2161,7 +2161,6 @@
     "acknowledged": "Bekreftet",
     "resolved": "Løst",
     "recorded": "Kildeendringer",
-    "summary": "{count} aktive observasjoner",
     "show": "Se observasjoner",
     "history": "Historikk",
     "first": "Først oppdaget",
@@ -2186,7 +2185,8 @@
     "reviewed": "Gjennomgang lagret",
     "close": "Lukk historikk",
     "load": "Laster observasjoner…",
-    "one": "1 aktiv observasjon",
-    "needsReview": "Må vurderes"
+    "needsReview": "Må vurderes",
+    "summary_one": "{{count}} aktiv observasjon",
+    "summary_other": "{{count}} aktive observasjoner"
   }
 }

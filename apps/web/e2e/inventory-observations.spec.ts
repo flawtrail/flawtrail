@@ -66,7 +66,7 @@ test("asset observations share scoped history with MCP, including acknowledgemen
     expect((await admin.get(endpoint + "?observationId=" + other.id)).status()).toBe(404);
     await page.goto("/inventory/" + one.asset);
     await hydrated(page);
-    await expect(page.getByRole("button", { name: /Review observations/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Review observations/i })).toContainText("2 active observations");
     await shot("ports");
     await page.getByRole("button", { name: /Review observations/i }).click();
     await expect(page.getByText("Undocumented open port", { exact: true })).toBeVisible();

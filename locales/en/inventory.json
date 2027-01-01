@@ -2161,7 +2161,6 @@
     "acknowledged": "Acknowledged",
     "resolved": "Resolved",
     "recorded": "Source changes",
-    "summary": "{count} active observations",
     "show": "Review observations",
     "history": "History",
     "first": "First detected",
@@ -2186,7 +2185,8 @@
     "reviewed": "Review saved",
     "close": "Close history",
     "load": "Loading observations…",
-    "one": "1 active observation",
-    "needsReview": "Needs review"
+    "needsReview": "Needs review",
+    "summary_one": "{{count}} active observation",
+    "summary_other": "{{count}} active observations"
   }
 }
