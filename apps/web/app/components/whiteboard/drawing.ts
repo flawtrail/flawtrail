@@ -17,6 +17,7 @@ export function templates() { return [
 ]; }
 
 export async function engine() {
+  // This server-only diagnostic stays English for developers. The editor runs only in the browser.
   if (import.meta.server) throw new Error("Excalidraw requires a browser");
   (window as Window & { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = location.origin + "/_whiteboard/";
   const [sdk] = await Promise.all([import("@excalidraw/excalidraw"), import("@excalidraw/excalidraw/index.css")]);
