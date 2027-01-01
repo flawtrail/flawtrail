@@ -236,6 +236,8 @@ export interface Bytes {
 /** How bytes are written as text. */
 export type BytesForm = "text" | "hex" | "base64";
 
+export type DocumentVersion = { revision: number; title: string; author: string; updatedAt: string };
+export type SavedDocument<T> = DocumentVersion & { content: T };
 export interface Flawtrail {
   readonly api: number;
   readonly plugin: { id: string; version: string };
@@ -384,9 +386,14 @@ export interface Flawtrail {
     ): Promise<{ created: number; skipped: number }>;
   };
 
-  /** Metadata only. The calling person needs full access to the exact owner. */
+  /** Ordinary collections expose only metadata. Managed collections have one record per owner. */
   readonly documents: {
     list(collection: string, owner: { engagement: string } | { finding: string }): Promise<{ id: string; title: string; revision: number }[]>;
+    /** The host resolves a managed engagement or its customer using the engagement ID. */
+    read<T = unknown>(collection: string, engagement: string, revision?: number): Promise<{ item: SavedDocument<T> | null; writable: boolean }>;
+    history(collection: string, engagement: string): Promise<DocumentVersion[]>;
+    /** Revision 0 creates a record. A stale write returns null without changing it. */
+    save(collection: string, engagement: string, update: { revision: number; title: string; content: unknown }): Promise<DocumentVersion | null>;
   };
   readonly storage: {
     get<T = unknown>(key: string, scope?: StorageScope): Promise<T | null>;

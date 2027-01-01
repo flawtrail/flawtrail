@@ -1,7 +1,7 @@
 import type { FindingDetail, FindingSummary, Flawtrail } from "@flawtrail/plugin-kit";
 
 export type Audience = "executive" | "technical";
-export const sections = ["Opening", "Summary", "Key finding", "Action plan", "Close"] as const;
+export const sections = ["Opening", "Summary", "Key finding", "Action plan", "Close", "Custom"] as const;
 export type Section = typeof sections[number];
 export type Slide = { section: Section; title: string; body: string; lines: string[] };
 export const levels = ["critical", "high", "medium", "low", "info"] as const;
@@ -95,12 +95,24 @@ export function outline(b: Brief, audience: Audience): Slide[] {
 
 // Slidev source may be compiled as Vue outside this sandbox. Keep the structure,
 // layouts and directives constant. Data stays on one line inside literal spans.
+export function lightCover(hex: string) {
+  const tone = parseInt(hex.slice(1), 16);
+  return ((tone >> 16) * 299 + ((tone >> 8) & 255) * 587 + (tone & 255) * 114) > 155000;
+}
 const literal = (s: string) => "<span v-pre>" + tidy(s, 340).replace(/[^\p{L}\p{N} ]/gu, c => "&#" + c.codePointAt(0) + ";") + "</span>";
-export function markdown(slides: Slide[]) {
+export function markdown(slides: Slide[], brand?: import("./editor.ts").Brand) {
+  const font = { Flawtrail: "system-ui", System: "system-ui", Georgia: "Georgia", Monospace: "monospace" };
+  const style = brand ? "<style> .slidev-layout {font-family:" + font[brand.font] + "} .slidev-layout.cover,.slidev-layout.center {background:" +
+    brand.background + ";color:" + (lightCover(brand.background) ? "#17182c" : "white") + "} .slidev-layout:not(.cover):not(.center) h1 {color:" + brand.accent + "} </style>" : "";
   return slides.map((slide, i) => [
     "---", ...(i === 0 ? ["theme: default", "aspectRatio: 16/9", "download: false"] : []),
-    "layout: " + (i === 0 ? "cover" : slide.section === "Close" ? "center" : "default"),
+    "layout: " + (slide.section === "Opening" ? "cover" : slide.section === "Close" ? "center" : "default"),
     "section: " + slide.section, "---", "", "# " + literal(slide.title), "", literal(slide.body), "",
     ...slide.lines.map(line => "- " + literal(line)), "",
+    ...(i === 0 && brand ? [
+      ...(brand.name ? ["<div class=\"debrief-brand\">" + literal(brand.name) + "</div>"] : []),
+      ...(brand.logo ? ['<img alt="Logo" style="position:absolute;top:28px;right:32px;max-width:162px;max-height:60px" src="' + brand.logo + '" />'] : []),
+      "", style, "",
+    ] : []),
   ].join("\n")).join("\n") + "\n";
 }
