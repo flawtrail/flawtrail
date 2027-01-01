@@ -175,3 +175,71 @@ test("a key that only adds hears nothing about what is there, and other keys see
   expect((await other.post("/api/v1/inventory/assets", { data: report([host], { customer: aster.key }) })).status()).toBe(403);
   expect((await rpc<{ tools: { name: string }[] }>(other, "tools/list")).tools.map((t) => t.name).filter((n) => /asset|inventor/.test(n))).toEqual([]);
 });
+
+test("method-specific routes from scanners and MCP keep samples out of summaries", async ({ page }, info) => {
+  const { token } = await ok<{ token: { secret: string } }>(await admin.post("/api/agents", {
+    data: { name: NAME, token: { name: NAME, rights: ["inventory", "inventory_read"], all: false, engagementIds: [], inventoryOf: [aster.id], expiresInDays: 1 } },
+  }));
+  const agent = await withKey(token.secret);
+  const url = "/api/v1/inventory/assets";
+  await ok(await agent.post(url, { data: report([host]) }));
+  const { id } = there(await db.User.where({ name: NAME }).select("id").first());
+  const source = there(await db.InventorySource.where({ key: `agent:${id}` }).first());
+  await db.InventorySource.where({ id: source.id }).updateFirst({ rules: { ...(source.rules as object), creates: "auto" } });
+  const service = (endpoints: object[]) => ({ ...host, hostname: "api.aster.example", services: [{ port: 443, name: "https", tls: true, endpoints }] });
+  const path = "/v1/accounts/{id}";
+  const route = { host: "api.aster.example", path, auth: "required", apiVersion: "v1", method: "GET" };
+  const read = {
+    ...route, summary: "Retrieve an account",
+    responses: [{ status: 200, reason: "OK" }],
+    openapi: { operationId: "getAccount", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "Account details" } } },
+    responseSample: { id: "acct_4127", status: "active", currency: "NOK", plan: "Business", contact: { email: "sample@example.org" } },
+  };
+  const send = (endpoints: object[]) => agent.post(url, { data: report([service(endpoints)]) }).then(ok);
+  await send([read]);
+  const result = await use(agent, "report_assets", { assets: [service([
+    { ...route, responses: [{ status: 200, reason: "OK" }] },
+    { ...route, method: "PATCH", summary: "Update account details", responses: [{ status: 204 }] },
+  ])] });
+  expect(result.error, result.text).toBeUndefined();
+  const asset = (await ok<Found>(await agent.get(url))).assets[0]!.id;
+  const detail = `/api/inventory/assets/${asset}`;
+  const { asset: data } = await ok<{ asset: { services: { endpoints: { method: string; id: string }[] }[] } }>(await admin.get(detail));
+  const rows = data.services[0]!.endpoints;
+  expect(rows.map(e => e.method)).toEqual(["GET", "PATCH"]);
+  const endpoint = rows.find(e => e.method === "GET")!.id;
+  const sample = `${detail}/routes/${endpoint}?part=sample`;
+  expect((await ok<{ text: string }>(await admin.get(sample))).text).toContain("[removed]");
+  expect((await agent.get(sample)).status()).toBe(401);
+  expect(JSON.stringify(data)).not.toMatch(/acct_4127|getAccount/);
+  const exported = await ok<{ json: string }>(await admin.get(detail + "/json"));
+  expect(exported.json).toContain("PATCH");
+  expect(exported.json).not.toMatch(/acct_4127|getAccount/);
+  expect((await use(agent, "get_asset", { asset: host.value })).text).not.toMatch(/acct_4127|getAccount/);
+
+  const requested: string[] = [];
+  page.on("request", (r) => {
+    const address = new URL(r.url());
+    if (address.pathname.startsWith(detail + "/routes/")) requested.push(address.searchParams.get("part") ?? "");
+  });
+  await page.goto(`/inventory/${asset}?tab=routes`);
+  await hydrated(page);
+  await page.getByRole("button", { name: /Retrieve an account/ }).click();
+  await expect(page.locator(".route-info .cm-editor")).toHaveCount(0);
+  expect(requested).toEqual([]);
+  await page.getByRole("tab", { name: "OpenAPI" }).click();
+  await expect(page.locator(".route-info .cm-content")).toContainText("getAccount");
+  await page.getByRole("tab", { name: "Response" }).click();
+  await expect(page.locator(".route-info .cm-content")).toContainText("acct_4127");
+  await expectNoHorizontalOverflow(page);
+  await expect(page.locator(".route-info .cm-line span").first()).toBeVisible();
+  expect(requested).toEqual(["schema", "sample"]);
+  await expectUsable(page, "API route response sample");
+  if (info.project.name === "mobile") await page.getByRole("button", { name: "All routes" }).click();
+  await page.getByRole("combobox", { name: "HTTP method" }).click();
+  await page.getByRole("option", { name: "PATCH", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Retrieve an account/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Update account details/ })).toBeVisible();
+  await send([{ ...route, responseSample: null }]);
+  expect((await admin.get(sample)).status()).toBe(404);
+});

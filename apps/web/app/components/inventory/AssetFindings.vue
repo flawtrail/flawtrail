@@ -13,7 +13,7 @@ const rows = computed(() => {
     const s = props.asset.services.find((x) => x.id === f.serviceId);
     const e = s?.endpoints.find((x) => x.id === f.endpointId);
     const row = all.get(f.id) ?? { finding: f, links: [] };
-    row.links.push({ link: f.link, where: s ? [`${s.port}/${s.transport}`, e && `${e.host}${e.path}`].filter(Boolean).join(" ") : "" });
+    row.links.push({ link: f.link, where: s ? [`${s.port}/${s.transport}`, e && [e.method, `${e.host}${e.path}`].filter(Boolean).join(" ")].filter(Boolean).join(" ") : "" });
     all.set(f.id, row);
   }
   return [...all.values()];

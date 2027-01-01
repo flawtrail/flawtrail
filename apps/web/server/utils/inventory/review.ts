@@ -1,4 +1,4 @@
-import { EXPOSURES, PROPOSALS, PROPOSAL_REASONS, isWho, type AssetReport, type AssetType, type Exposure, type ProposalKind, type ProposalReason, type Who } from "@flawtrail/core/inventory";
+import { routeSummary, type EndpointReport, EXPOSURES, PROPOSALS, PROPOSAL_REASONS, isWho, type AssetReport, type AssetType, type Exposure, type ProposalKind, type ProposalReason, type Who } from "@flawtrail/core/inventory";
 import { and, contains, count, everything, nothing, only, or, sql, type Row, type Where } from "@flawtrail/db";
 import { answersTo, assetFields, outdate, standings, type DecisionKind, type Standing } from "@flawtrail/db/inventory";
 import { z } from "zod";
@@ -176,6 +176,7 @@ async function groupsOf(user: SessionUser, scope: Where<"InventoryProposal">, li
     const isPeople = p.kind === "value" && isWho(def?.type ?? "");
     const nobody = isPeople && p.reason === "person_unknown" ? namesIn(p.suggested) : [];
     const words = (v: unknown) => (p.kind === "value" && p.what === "system" ? (systems.find((x) => x.id === v)?.name ?? "") : isPeople || p.kind === "new" ? null : v);
+    const service = p.kind === "service" ? (s.would as { endpoints?: EndpointReport[] }) : null;
     const alike = nobody.length ? unknown.filter((u) => u.id !== p.id && u.sourceId === p.sourceId && Array.isArray(u.suggested) && namesIn(u.suggested).some((n) => nobody.includes(n))).length : 0;
     const item: QuestionOnPage = {
       id: p.id, mark: s.mark, kind: p.kind as ProposalKind, reason: p.reason as ProposalReason, what: p.what,
@@ -183,7 +184,7 @@ async function groupsOf(user: SessionUser, scope: Where<"InventoryProposal">, li
       source: (({ id, name, kind }) => ({ id, name, kind }))(sources.get(p.sourceId)!), observedAt: p.observedAt.toISOString(), createdAt: p.createdAt.toISOString(),
       // Numbers of networks aren't something people type.
       answers: answersTo(p).filter((a) => a !== "correct" || p.what !== "asn"),
-      now: words(s.now), suggested: words(s.would),
+      now: words(s.now), suggested: service?.endpoints ? { ...service, endpoints: service.endpoints.map((e) => routeSummary(e)) } : words(s.would),
       who: isPeople ? { now: ((s.now as Who[]) ?? []).map(who), suggested: ((s.would as Who[]) ?? []).map(who) } : null,
       from: s.from && { source: sources.get(s.from.sourceId)?.name ?? "", held: s.from.held, by: people.find((u) => u.id === s.from!.byId)?.name ?? "", at: s.from.at },
       report: p.kind === "new" ? reportOnPage(p, byKey) : null,

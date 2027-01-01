@@ -60,6 +60,13 @@ export interface InventoryCertificate {
   chain?: string[];
 }
 export interface InventoryEndpoint {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS" | "TRACE" | "CONNECT";
+  summary?: string;
+  apiVersion?: string;
+  auth?: "required" | "public" | "unknown";
+  /** Inline operation only. Do not send raw bodies, credentials or personal data. */
+  openapi?: Record<string, unknown> | null;
+  responseSample?: Record<string, unknown> | unknown[] | null;
   host?: string;
   path?: string;
   kind?: string;

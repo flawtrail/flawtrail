@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import {
-  ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, applyMapping, assetSchema, canonical, clean, cleanText, domainKey, exposureOf, hostKey, hostingOf, instantOf, isDomain, isNothing, isPrivate,
+  prepareRoutes, type EndpointData, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, applyMapping, assetSchema, canonical, clean, cleanText, domainKey, exposureOf, hostKey, hostingOf, instantOf, isDomain, isNothing, isPrivate,
   isWho, mappingSchema, mayFill, modeOf, noCounts, parseIp, parseNetwork, portRanges, providerKey, readField, sameValue,
   type AssetField, type AssetList, type AssetRead, type AssetType, type CertificateReport, type ChangeKind, type FieldRead, type IntakeCounts, type IntakeResult, type Mode, type Policy, type ProposalKind, type ProposalReason,
   type RelationKind, type ServiceReport, type Who,
@@ -185,6 +185,8 @@ function readOne(raw: unknown, at: number, d: Delivery, now: Date): Wanted | Int
   const no = (why: string): IntakeResult => ({ at, what, result: "rejected", why: [why], unread: true });
   if (!read.success) return no(read.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "The asset"}: ${i.message}`).join("; "));
   const r = read.data;
+  const routeProblem = prepareRoutes(r);
+  if (routeProblem) return no(routeProblem);
   const id = identify(r.type, r.value);
   if ("error" in id) return no(id.error);
   const { may } = d.source;
@@ -410,7 +412,7 @@ class Chunk {
         services.length ? db.InventoryEndpoint.where((x) => x.serviceId.in(services.map((y) => y.id))).all() : [],
       ]);
       this.observed = grouped(observed, (o) => o.hash);
-      this.endpoints = new Map(endpoints.map((x) => [`${x.serviceId} ${x.host} ${x.path} ${x.kind}`, x]));
+      this.endpoints = new Map(endpoints.map((x) => [`${x.serviceId} ${x.host} ${x.path} ${x.kind} ${x.method}`, x]));
     }
   }
   private beyond(rows: Map<string, Asset>, more: string[]): string[] {
@@ -716,7 +718,7 @@ class Chunk {
       if (r.names?.length || r.dns?.length || r.relations?.length || r.certificates?.length) w.why.push(`Names, DNS records, certificates and links from ${this.source.name} are left out as long as what it sees waits for approval`);
       for (const s of list) {
         const there = draft.services.get(portName(s));
-        if (there && there.state === s.state && (!s.product || there.product === s.product) && (!s.version || there.version === s.version)) {
+        if (there && !s.endpoints?.some(e => e.method) && there.state === s.state && (!s.product || there.product === s.product) && (!s.version || there.version === s.version)) {
           // It says what is known already: nothing to ask, and one more who saw it.
           const at = s.observedAt ? instantOf(s.observedAt) : w.observedAt;
           if (this.sees(w) && s.state === "open" && at > there.lastSeenAt) draft.services.set(portName(s), { ...there, lastSeenAt: at, dirty: true });
@@ -783,20 +785,36 @@ class Chunk {
 
     // What was seen, whole: the page shows it, and a later delivery is compared with it.
     const { observedAt: _, endpoints, certificate, ...seen } = s;
-    const whole = clean({ ...seen, ...(software && { software }), ...(s.fingerprints && { fingerprints: s.fingerprints.map(({ observedAt: _at, ...f }) => f) }), ...(endpoints && { endpoints: endpoints.map(({ observedAt: _at, ...e }) => e) }), ...(certificate && { certificate: certificate.sha256 }) }).value;
+    const whole = clean({ ...seen, ...(software && { software }), ...(s.fingerprints && { fingerprints: s.fingerprints.map(({ observedAt: _at, ...f }) => f) }), ...(endpoints && { endpoints: endpoints.map(({ observedAt: _at, openapi: _spec, responseSample: _sample, ...e }) => e) }), ...(certificate && { certificate: certificate.sha256 }) }).value;
     this.observe(draft.row.id, next.id, "service", `${draft.row.id} ${name} ${canonical(whole)}`, whole as object, at, exactAt, record);
 
     for (const e of endpoints ?? []) {
       const [host, path, kind] = [e.host ? (domainKey(e.host) ?? short(e.host, 253).toLowerCase()) : "", short(e.path || "/", 1000), (e.kind || "http").toLowerCase()];
       const when = e.observedAt ? instantOf(e.observedAt) : at;
-      const key = `${next.id} ${host} ${path} ${kind}`;
+      const method = e.method ?? "";
+      const key = `${next.id} ${host} ${path} ${kind} ${method}`;
       const old = this.out.endpoints.get(key) ?? this.endpoints.get(key);
       const last = old ? new Date(old.lastSeenAt as string | Date) : null;
       const first = old ? new Date(old.firstSeenAt as string | Date) : null;
-      const facts = clean({ responses: e.responses ?? [], technologies: e.technologies ?? [] }).value as object;
+      const previous = (old?.data ?? {}) as EndpointData;
+      const facts: EndpointData = clean({ responses: e.responses ?? (method ? previous.responses : []) ?? [], technologies: e.technologies ?? (method ? previous.technologies : []) ?? [] }).value as EndpointData;
+      if (method) {
+        facts.summary = e.summary ?? previous.summary;
+        facts.auth = e.auth ?? previous.auth;
+        facts.apiVersion = e.apiVersion ?? previous.apiVersion;
+        // A status-only observation must not erase a previously supplied example or specification.
+        if (e.openapi !== null && (e.openapi || previous.openapi)) {
+          facts.openapi = e.openapi ?? previous.openapi;
+          facts.schemaAt = e.openapi ? when.toISOString() : previous.schemaAt;
+        }
+        if (e.responseSample !== null && (e.responseSample || previous.responseSample)) {
+          facts.responseSample = e.responseSample ?? previous.responseSample;
+          facts.sampleAt = e.responseSample ? when.toISOString() : previous.sampleAt;
+        }
+      }
       const newer = !last || when >= last;
       if (last && first && when.getTime() === last.getTime() && canonical(old!.data) === canonical(facts)) continue;
-      this.out.endpoints.set(key, { id: old?.id ?? newId(), serviceId: next.id, host, path, kind, data: newer ? facts : old!.data, sourceId: this.source.id, firstSeenAt: iso(earlier(first, when)), lastSeenAt: iso(later(last, when)) });
+      this.out.endpoints.set(key, { id: old?.id ?? newId(), serviceId: next.id, host, path, kind, method, data: newer ? facts : old!.data, sourceId: newer ? this.source.id : old!.sourceId, firstSeenAt: iso(earlier(first, when)), lastSeenAt: iso(later(last, when)) });
     }
     if (certificate) this.certificate(draft, next.id, certificate, at);
   }
@@ -1039,7 +1057,7 @@ class Chunk {
       drafts.flatMap((d) => [...d.services.values()].filter((s) => s.dirty).map((s) => ({ ...s, firstSeenAt: iso(s.firstSeenAt), lastSeenAt: iso(s.lastSeenAt), goneAt: iso(s.goneAt) }))),
       ["assetId", "transport", "port"], ["state", "name", "product", "version", "tls", "data", "held", "sourceId", "firstSeenAt", "lastSeenAt", "goneAt", "asId"],
     );
-    await put(db, "InventoryEndpoint", { id: "text", serviceId: "text", host: "text", path: "text", kind: "text", data: "jsonb", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp" }, [...out.endpoints.values()], ["serviceId", "host", "path", "kind"], ["data", "sourceId", "firstSeenAt", "lastSeenAt"]);
+    await put(db, "InventoryEndpoint", { id: "text", serviceId: "text", host: "text", path: "text", kind: "text", method: "text", data: "jsonb", sourceId: "text", firstSeenAt: "timestamp", lastSeenAt: "timestamp" }, [...out.endpoints.values()], ["serviceId", "host", "path", "kind", "method"], ["data", "sourceId", "firstSeenAt", "lastSeenAt"]);
     // The same record from before keeps its id, so which one it is, is only known now.
     const hashes = [...new Set(out.observations.flatMap((o) => (o.recordHash as string | null) ?? []))];
     const kept = new Map(hashes.length ? (await db.InventoryRecord.where((r) => and(r.sourceId.eq(this.source.id), r.hash.in(hashes))).select("id", "hash").all()).map((r) => [r.hash, r.id]) : []);

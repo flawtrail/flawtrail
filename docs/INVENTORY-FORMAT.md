@@ -149,6 +149,60 @@ A property that isn't in these tables is left out. For a file, the answer lists
 them, so a misspelt one doesn't disappear without a word. What has no place of
 its own can go in `record`.
 
+## API routes
+
+An entry in `services[].endpoints[]` with a `method` and a `path` appears on the asset’s
+**API routes** tab. Each service, virtual host, path and method is counted separately.
+Use a path template and leave out identifiers, query strings and credentials. Without
+a method the entry stays a web page. A route can be reported with just a method and a path.
+
+```json
+{
+  "format": "flawtrail.inventory/1",
+  "assets": [{
+    "type": "ip",
+    "value": "192.0.2.10",
+    "services": [{
+      "port": 443,
+      "name": "https",
+      "tls": true,
+      "endpoints": [{
+        "host": "api.aster.example",
+        "method": "GET",
+        "path": "/v1/accounts/{id}",
+        "summary": "Retrieve an account",
+        "auth": "required",
+        "apiVersion": "v1",
+        "responses": [{ "status": 200, "reason": "OK" }],
+        "openapi": {
+          "operationId": "getAccount",
+          "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+          "responses": { "200": { "description": "Account details" } }
+        },
+        "responseSample": { "id": "example", "status": "active" }
+      }]
+    }]
+  }]
+}
+```
+
+- `auth` accepts `required`, `public` or `unknown`. Report what you know. A status code alone does not establish the access policy.
+- `openapi` accepts one inline OpenAPI operation as JSON, up to 64 KiB.
+  References stay as text. Flawtrail does not fetch or run them.
+- `responseSample` accepts a pre-redacted JSON object or array up to 16 KiB.
+  Send only data you intend to store. Remove personal information and credentials before submission.
+  Flawtrail also masks common sensitive fields, but cannot identify every sensitive value.
+- Keep attachments under 128 KiB combined per asset. Omitting either attachment preserves its previous value.
+  Supply `null` in a later inventory report to clear it from the route.
+- Internal users who can see the service and endpoint can open the operation.
+  Reading a sample also requires permission to view original inventory records.
+  Both attachments are omitted from ordinary asset summaries, agent reads and JSON inventory exports.
+
+For scanner imports, httpx JSON lines with a recognized method produce route entries.
+Optional `openapi` and `responseSample` fields follow the same rules. Raw body and
+request fields are ignored. Other integrations can send the format above through
+`POST /api/v1/inventory/assets` or use the same assets array with MCP `report_assets`.
+
 ## CSV
 
 The first row has the names of the columns. Commas, semicolons, tabs and quotes

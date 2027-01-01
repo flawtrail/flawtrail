@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assetSchema, type AssetReport } from "../src/inventory";
+import { assetSchema, prepareRoutes, routeSummary, type AssetReport } from "../src/inventory";
 import { FORMAT_META, FileError, INVENTORY_FORMATS, PackedAssets, readInventoryFile, type FileRead, type ReadOptions } from "../src/inventory/formats";
 import { stopwatch } from "./worked";
 
@@ -201,10 +201,58 @@ describe("httpx", () => {
     expect(name).toMatchObject({ type: "domain", dns: [{ type: "A", value: "192.0.2.10" }, { type: "CNAME", value: "lb.aster.example" }], certificates: [{ sha256: "ef".repeat(32) }] });
     expect(JSON.stringify(name.record)).not.toContain("<html>");
   });
+  it("keeps methods distinct, omits raw bodies and takes only explicitly supplied JSON attachments", async () => {
+    const url = "https://portal.aster.example/v1/accounts?test=private-query";
+    const scan = await read([
+      line({ url, method: "get", body: "raw-body", openapi: { operationId: "listAccounts" }, responseSample: [{ id: "sample-only" }] }),
+      line({ url, method: "POST", response: "raw-response" }),
+    ].join("\n"));
+    const endpoints = service(one(scan, "192.0.2.10"), 443)!.endpoints;
+    expect(endpoints).toMatchObject([
+      { method: "GET", path: "/v1/accounts", openapi: { operationId: "listAccounts" }, responseSample: [{ id: "sample-only" }] },
+      { method: "POST", path: "/v1/accounts" },
+    ]);
+    expect(JSON.stringify(assets(scan))).not.toMatch(/raw-body|raw-response|private-query/);
+    expect(JSON.stringify(assets(scan).map(a => a.record))).not.toMatch(/listAccounts|sample-only/);
+  });
+  it("can keep a method on a named host without an IP address", async () => {
+    const scan = await read(line({ method: "GET", host_ip: undefined }));
+    expect(service(one(scan, "portal.aster.example"), 443)?.endpoints).toMatchObject([{ method: "GET", path: "/" }]);
+  });
   it("leaves the addresses of a CDN alone, and sites that didn't answer", async () => {
     const r = await read([line({ cdn: true, cdn_name: "cloudflare", cdn_type: "waf", a: ["198.51.100.1"], host_ip: "198.51.100.1" }), line({ url: "https://old.aster.example", failed: true })].join("\n"));
     expect(assets(r)).toEqual([expect.objectContaining({ type: "domain", value: "portal.aster.example", hosting: { provider: "cloudflare" }, dns: [{ type: "A", value: "198.51.100.1" }] })]);
     expect(note(r, "silent")?.count).toBe(1);
+  });
+});
+
+describe("API route attachments", () => {
+  const parse = (fields: object) => assetSchema.parse({
+    type: "ip", value: "192.0.2.10", services: [{ port: 443, endpoints: [{ path: "/v1/teams/{id}", method: "get", ...fields }] }],
+  });
+  it("cleans data before review and keeps examples out of summaries", () => {
+    const asset = parse({
+      path: "/v1/teams/{id}?session=private-query#fragment",
+      openapi: { operationId: "getTeam", example: "private-example", responses: { default: { description: "Error" } } },
+      responseSample: [{ contact: { email: "user@example.com", access_token: "secret" }, active: false }],
+      responses: [{ status: 200, url: "https://example.com?session=private-query" }],
+    });
+    expect(prepareRoutes(asset)).toBeUndefined();
+    const e = asset.services![0]!.endpoints![0]!;
+    expect(e).toMatchObject({
+      method: "GET", path: "/v1/teams/{id}", kind: "http",
+      openapi: { operationId: "getTeam", responses: { default: { description: "Error" } } },
+      responseSample: [{ contact: { email: "[removed]", access_token: "[removed]" }, active: false }],
+    });
+    expect(JSON.stringify(e)).not.toMatch(/private-query|private-example|fragment/);
+    expect(routeSummary(e)).toEqual({ method: "GET", path: "/v1/teams/{id}", kind: "http", responses: [{ status: 200 }] });
+  });
+  it("rejects paths with authorities, unsafe keys, oversized samples and operations without a method", () => {
+    for (const fields of [
+      { path: "//outside.example" }, { path: "https://outside.example/" }, { host: "user@example.com" },
+      { responseSample: { value: "ø".repeat(9000) } }, { responseSample: { user: { constructor: "invalid" } } },
+      { openapi: { description: "x".repeat(65537) } }, { method: undefined, openapi: {} },
+    ]) expect(prepareRoutes(parse(fields))).toBeTruthy();
   });
 });
 

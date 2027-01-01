@@ -66,7 +66,18 @@ export const responseSchema = z.object({
   versions: z.array(words(20)).max(20).optional(),
 });
 
+export const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE", "CONNECT"] as const;
+export type HttpMethod = (typeof HTTP_METHODS)[number];
+
 export const endpointSchema = z.object({
+  /** Omit for existing website observations. Methods distinguish operations on one path. */
+  method: z.string().trim().toUpperCase().pipe(z.enum(HTTP_METHODS)).optional(),
+  summary: words(180).optional(),
+  apiVersion: words(40).optional(),
+  auth: z.enum(["required", "public", "unknown"]).optional(),
+  /** Optional inline OpenAPI operation and deliberately shared JSON example, never a raw response. */
+  openapi: z.record(z.string(), z.unknown()).nullable().optional(),
+  responseSample: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).nullable().optional(),
   host: words(253).optional(),
   path: text(1000).optional(),
   kind: words(40).optional(),

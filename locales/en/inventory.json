@@ -338,7 +338,8 @@
       "findings": "Findings",
       "screenshots": "Screenshots",
       "notes": "Notes",
-      "history": "History"
+      "history": "History",
+      "routes": "API routes"
     },
     "edit": "Edit",
     "copy": "Copy its address",
@@ -1920,5 +1921,37 @@
     "write": "Search",
     "linkNone": "Link assets",
     "inLog": "a search for assets"
+  },
+  "routes": {
+    "find": "Search routes",
+    "method": "HTTP method",
+    "methods": "All methods",
+    "auth": "Authentication",
+    "required": "Required",
+    "public": "Public",
+    "unknown": "Unknown",
+    "title": "API routes",
+    "route": "Route",
+    "source": "Reported by",
+    "first": "First seen",
+    "last": "Last seen",
+    "overview": "Overview",
+    "sample": "Response",
+    "schema": "OpenAPI",
+    "json": "JSON response sample",
+    "operation": "OpenAPI operation",
+    "captured": "Recorded {{when}}",
+    "restricted": "Internal only",
+    "notice": "A supplied example, excluded from exports. Check for personal data before sharing.",
+    "empty": "No routes match these filters.",
+    "clear": "Clear filters",
+    "back": "All routes",
+    "status": "Last status",
+    "copy": "Copy method and path",
+    "loadError": "Unable to read this attachment.",
+    "again": "Try again",
+    "version": "API version",
+    "schemaHelp": "Inline operation supplied by the source. References are not loaded.",
+    "noStatus": "No response recorded"
   }
 }

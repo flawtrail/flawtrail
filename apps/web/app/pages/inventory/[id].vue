@@ -30,15 +30,22 @@ const TABS = {
   ip: ["ports", "names", "tls"], host: ["ports", "names", "tls"], device: ["ports", "names", "tls"],
   domain: ["hosts", "dns", "subdomains", "tls"], application: ["hosts", "tls"], network: [],
 } as const;
-type AssetTab = "ports" | "names" | "tls" | "hosts" | "dns" | "subdomains" | "findings" | "screenshots" | "notes" | "history";
+type AssetTab = "routes" | "ports" | "names" | "tls" | "hosts" | "dns" | "subdomains" | "findings" | "screenshots" | "notes" | "history";
 const open = computed(() => a.value.services.filter((s) => s.state === "open"));
 const hosts = computed(() => a.value.relations.filter((r) => ["ip", "host", "device"].includes(r.asset.type) && !r.endedAt));
 const counts = computed<Partial<Record<AssetTab, number>>>(() => ({
+  routes: a.value.services.reduce((n, s) => n + s.endpoints.filter((e) => e.method).length, 0),
   ports: open.value.length, names: a.value.names.length, tls: new Set(a.value.certificates.filter((c) => !c.endedAt).map((c) => c.sha256)).size,
   hosts: hosts.value.length, dns: a.value.dns.filter((d) => !d.endedAt).length, subdomains: a.value.subdomains.length,
   findings: new Set(a.value.findings.map((f) => f.id)).size, screenshots: a.value.counts.images, notes: a.value.notes.length,
 }));
-const tabs = computed(() => ([...TABS[a.value.type].filter((t) => t !== "ports" || !a.value.without.services), "findings", "screenshots", ...(a.value.may.inside ? (["notes", "history"] as const) : [])] as AssetTab[]).map((t) => ({ value: t, label: $t(`inventory.asset.tabs.${t}`), count: counts.value[t] })));
+const tabs = computed(() => {
+  const names: AssetTab[] = TABS[a.value.type].filter((t) => t !== "ports" || !a.value.without.services);
+  if (counts.value.routes) names.splice(names.includes("ports") ? names.indexOf("ports") + 1 : names.length, 0, "routes");
+  names.push("findings", "screenshots");
+  if (a.value.may.inside) names.push("notes", "history");
+  return names.map((t) => ({ value: t, label: $t(`inventory.asset.tabs.${t}`), count: counts.value[t] }));
+});
 const tab = computed<AssetTab>({
   get: () => tabs.value.find((t) => t.value === route.query.tab)?.value ?? tabs.value[0]!.value,
   set: (t) => void router.replace({ query: { ...route.query, tab: t === tabs.value[0]!.value ? undefined : t, port: undefined } }),
@@ -183,6 +190,7 @@ function addNote() {
 
     <Tabs v-model="tab" :tabs="tabs" :aria-label="$t('inventory.asset.tabs.label')" class="mb-5" list-class="px-0!" />
     <AssetPorts v-if="tab === 'ports'" :asset="a" />
+    <AssetRoutes v-else-if="tab === 'routes'" :asset="a" />
     <AssetNames v-else-if="tab === 'names'" :asset="a" />
     <AssetHosts v-else-if="tab === 'hosts'" :hosts="hosts" />
     <AssetDns v-else-if="tab === 'dns'" :asset="a" />

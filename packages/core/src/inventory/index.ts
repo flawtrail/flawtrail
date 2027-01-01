@@ -3,6 +3,7 @@ export * from "./address";
 export * from "./names";
 export * from "./places";
 export * from "./report";
+export * from "./routes";
 export * from "./policy";
 export * from "./mapping";
 export * from "./decide";

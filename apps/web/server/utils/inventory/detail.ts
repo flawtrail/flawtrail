@@ -1,4 +1,4 @@
-import { ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, networkOf, providerName, typePolicy, type AssetField, type AssetType, type Exposure, type FactKey, type Who } from "@flawtrail/core/inventory";
+import { routeSummary, type EndpointData, ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, appliesTo, networkOf, providerName, typePolicy, type AssetField, type AssetType, type Exposure, type FactKey, type Who } from "@flawtrail/core/inventory";
 import { always, and, count, type Row } from "@flawtrail/db";
 import { inventoryPolicy, type ServiceData } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
@@ -67,7 +67,7 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     sourceNames(user),
     inventoryPolicy(db, asset.customerId),
     listRules(user, asset.customerId),
-    db.InventoryService.where({ assetId: id }).orderBy([(s) => s.port.asc(), (s) => s.transport.asc()]).limit(2000).include("endpoints", (e) => e.orderBy([(x) => x.host.asc(), (x) => x.path.asc()])).all(),
+    db.InventoryService.where({ assetId: id }).orderBy([(s) => s.port.asc(), (s) => s.transport.asc()]).limit(2000).include("endpoints", (e) => e.orderBy([(x) => x.host.asc(), (x) => x.path.asc(), (x) => x.method.asc()])).all(),
     db.InventoryExposure.where({ assetId: id }).orderBy((e) => e.observedAt.desc()).all(),
     inside ? db.InventoryNote.where({ assetId: id }).orderBy((n) => n.createdAt.desc()).select("id", "serviceId", "text", "createdAt", "updatedAt", "authorId").include("author", (u) => u.select("id", "name")).all() : [],
     db.InventoryFinding.where({ assetId: id }).select("id", "serviceId", "endpointId").include("finding", (f) => always(f.select("id"))).all(),
@@ -127,7 +127,16 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
       banner: inside ? (s.data as ServiceData).banner : undefined,
       source: sources.get(s.sourceId ?? "")?.name ?? "", sourceKind: sources.get(s.sourceId ?? "")?.kind ?? "",
       firstSeenAt: iso(s.firstSeenAt)!, lastSeenAt: iso(s.lastSeenAt)!, stale: isOld(s.lastSeenAt, port.staleDays),
-      endpoints: (page.shown ? s.endpoints : []).map((e) => ({ id: e.id, host: e.host, path: e.path, kind: e.kind, ...(e.data as { responses?: Response[]; technologies?: string[] }), firstSeenAt: iso(e.firstSeenAt)!, lastSeenAt: iso(e.lastSeenAt)!, stale: isOld(e.lastSeenAt, page.staleDays) })),
+      endpoints: (page.shown ? s.endpoints : []).map((e) => {
+        const data = e.data as EndpointData;
+        const internal = inside && user.kind === "human" && !user.tokenId;
+        return {
+          id: e.id, host: e.host, path: e.path, kind: e.kind, ...routeSummary(data),
+          ...(e.method && { method: e.method, routeSource: internal ? sources.get(e.sourceId ?? "")?.name : undefined,
+            hasSchema: internal && !!data.openapi, hasSample: internal && inventoryMay(user).originals && !!data.responseSample }),
+          firstSeenAt: iso(e.firstSeenAt)!, lastSeenAt: iso(e.lastSeenAt)!, stale: isOld(e.lastSeenAt, page.staleDays),
+        };
+      }),
     })),
     certificates: certificates.map((u) => ({
       id: u.id, serviceId: u.serviceId, sha256: u.certificate.sha256, subject: u.certificate.subject, issuer: u.certificate.issuer, names: u.certificate.names, serial: u.certificate.serial,
@@ -146,7 +155,6 @@ export async function assetDetail(user: SessionUser, asset: Asset) {
     ungiven: inventoryMay(user).edit && inventoryMay(user).manage ? await lookupsFor(asset, { given: false }) : [],
   };
 }
-interface Response { url?: string; protocol?: string; status?: number; reason?: string; title?: string | null; server?: string; size?: number; versions?: string[] }
 export type AssetDetail = Awaited<ReturnType<typeof assetDetail>>;
 
 /** The network it is in: the smallest that is known, or its /24. */

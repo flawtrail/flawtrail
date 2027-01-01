@@ -338,7 +338,8 @@
       "findings": "Funn",
       "screenshots": "Skjermbilder",
       "notes": "Notater",
-      "history": "Historikk"
+      "history": "Historikk",
+      "routes": "API-ruter"
     },
     "edit": "Rediger",
     "copy": "Kopier adressen",
@@ -1920,5 +1921,37 @@
     "write": "Søk",
     "linkNone": "Knytt til eiendeler",
     "inLog": "et søk etter eiendeler"
+  },
+  "routes": {
+    "find": "Søk i ruter",
+    "method": "HTTP-metode",
+    "methods": "Alle metoder",
+    "auth": "Autentisering",
+    "required": "Påkrevd",
+    "public": "Offentlig",
+    "unknown": "Ukjent",
+    "title": "API-ruter",
+    "route": "Rute",
+    "source": "Rapportert av",
+    "first": "Først sett",
+    "last": "Sist sett",
+    "overview": "Oversikt",
+    "sample": "Svar",
+    "schema": "OpenAPI",
+    "json": "Eksempel på JSON-svar",
+    "operation": "OpenAPI-operasjon",
+    "captured": "Registrert {{when}}",
+    "restricted": "Kun internt",
+    "notice": "Et innsendt eksempel, utelatt fra eksport. Se etter personopplysninger før du deler.",
+    "empty": "Ingen ruter samsvarer med filtrene.",
+    "clear": "Fjern filtre",
+    "back": "Alle ruter",
+    "status": "Siste status",
+    "copy": "Kopier metode og sti",
+    "loadError": "Kunne ikke lese vedlegget.",
+    "again": "Prøv igjen",
+    "version": "API-versjon",
+    "schemaHelp": "Operasjonen er levert av kilden. Referanser blir ikke lastet inn.",
+    "noStatus": "Ingen svar registrert"
   }
 }

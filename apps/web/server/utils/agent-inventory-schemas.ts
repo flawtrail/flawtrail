@@ -1,4 +1,4 @@
-import { ASSET_STATES, ASSET_TYPES, EXPORT_FORMATS, EXPOSED_HOW, EXPOSURES, INVENTORY_LIMITS, RELATIONS, SERVICE_STATES, TRANSPORTS, reportSchema } from "@flawtrail/core/inventory";
+import { ASSET_STATES, ASSET_TYPES, HTTP_METHODS, EXPORT_FORMATS, EXPOSED_HOW, EXPOSURES, INVENTORY_LIMITS, RELATIONS, SERVICE_STATES, TRANSPORTS, reportSchema } from "@flawtrail/core/inventory";
 import { INVENTORY_FORMATS } from "@flawtrail/core/inventory/formats";
 import { z } from "zod";
 
@@ -93,6 +93,17 @@ const agentAsset = z.looseObject({
         product: z.string().max(200).optional().describe("nginx"),
         version: z.string().max(100).optional(),
         tls: z.boolean().optional(),
+        endpoints: z.array(z.looseObject({
+          host: z.string().max(253).optional(),
+          path: z.string().max(1000).optional(),
+          method: z.enum(HTTP_METHODS).optional(),
+          summary: z.string().max(180).optional(),
+          apiVersion: z.string().max(40).optional(),
+          auth: z.enum(["required", "public", "unknown"]).optional(),
+          responses: z.array(z.looseObject({ status: z.number().int().optional() })).max(50).optional(),
+          openapi: z.record(z.string(), z.unknown()).nullable().optional(),
+          responseSample: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).nullable().optional(),
+        })).max(INVENTORY_LIMITS.endpoints).optional().describe("Known web pages or API routes. Supply method and a path template for an operation. Optional inline OpenAPI operation and pre-redacted JSON sample. Never include personal data, headers or credentials."),
       }),
     )
     .max(INVENTORY_LIMITS.services)

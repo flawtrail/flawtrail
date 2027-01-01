@@ -1,6 +1,6 @@
 import { parseIp } from "../address";
 import { domainKey } from "../names";
-import { INVENTORY_LIMITS, type AssetReport, type CertificateReport } from "../report";
+import { HTTP_METHODS, INVENTORY_LIMITS, type AssetReport, type CertificateReport } from "../report";
 import { isRow, listOf, placeOf, port, texts, time, transport, whole, words, Together, type Building, type Endpoint, type Row, type Service } from "./build";
 import { either, jsonReader } from "./ports";
 import type { Found, ReadOptions, Reader } from "./types";
@@ -20,11 +20,13 @@ function site(all: Together, o: { url: string; ip?: string; seen?: string; port?
   if (ip && named) ip.names.add(named);
   if (ip && name && address) records(name, address.family === 4 ? "A" : "AAAA", [address.text]);
   const number = port(o.port) ?? place.port;
-  if (ip && number) {
-    const old = ip.services.get(`${number}/tcp`)?.endpoints ?? [];
+  // A host-only observation can describe an operation without claiming an address for that host.
+  const owner = ip ?? (o.page?.method ? name : null);
+  if (owner && number) {
+    const old = owner.services.get(`${number}/tcp`)?.endpoints ?? [];
     const page = o.page && { ...(named && { host: named }), ...o.page };
-    const there = page && old.some((e) => e.host === page.host && e.path === page.path && e.kind === page.kind);
-    all.service(ip, number, "tcp", { tls: place.tls || undefined, name: place.tls === undefined ? undefined : place.tls ? "https" : "http", observedAt: o.seen, ...o.more, ...(page && !there && { endpoints: [...old, page].slice(0, 500) }) });
+    const there = page && old.some((e) => e.host === page.host && e.path === page.path && e.kind === page.kind && e.method === page.method);
+    all.service(owner, number, "tcp", { tls: place.tls || undefined, name: place.tls === undefined ? undefined : place.tls ? "https" : "http", observedAt: o.seen, ...o.more, ...(page && !there && { endpoints: [...old, page].slice(0, 500) }) });
   }
   return { ip, name };
 }
@@ -51,8 +53,13 @@ export function httpxReader(found: Found): Reader {
       const certificate = tls && certificateOf(tls);
       const tech = texts(row.tech, 100);
       const place = placeOf(url);
+      const verb = words(row.method)?.toUpperCase();
+      const method = HTTP_METHODS.find((m) => m === verb);
+      // Only explicitly supplied, structured attachments go through the inventory route policy.
+      const operation = method && isRow(row.openapi) ? row.openapi : undefined;
+      const sample = method && (isRow(row.responseSample) || Array.isArray(row.responseSample)) ? row.responseSample : undefined;
       const response = {
-        url,
+        ...(method ? {} : { url }),
         ...(whole(row.status_code, 999) && { status: whole(row.status_code, 999) }),
         ...(typeof row.title === "string" && { title: row.title.slice(0, 500) }),
         ...(words(row.webserver, 300) && { server: words(row.webserver, 300) }),
@@ -65,7 +72,11 @@ export function httpxReader(found: Found): Reader {
       const got = site(all, {
         url, ip, seen, port: row.port,
         more: { ...(certificate && { certificate, tls: true }), ...(words(tls?.tls_version, 40) && { protocols: [words(tls!.tls_version, 40)!.replace(/^tls1(\d)$/, "TLS 1.$1")] }) },
-        page: { path: place?.path?.slice(0, 1000) ?? "/", kind: "http", responses: [response], ...(tech.length && { technologies: tech }) },
+        page: {
+          ...(method && { method }), path: (method ? place?.path?.split("?")[0] : place?.path)?.slice(0, 1000) || "/",
+          kind: "http", responses: [response], ...(tech.length && { technologies: tech }),
+          ...(operation && { openapi: operation }), ...(sample && { responseSample: sample }),
+        },
       });
       if (!got) return;
       if (got.name) {
@@ -82,7 +93,14 @@ export function httpxReader(found: Found): Reader {
       const number = whole(words(asn?.as_number)?.replace(/^AS/i, ""), 4_294_967_295);
       if (got.ip && asn) got.ip.asset.hosting = { ...(number && { asn: number }), ...(words(asn.as_name) && { asnName: words(asn.as_name) }), ...(words(asn.as_country, 60) && { country: words(asn.as_country, 60) }) };
       // Whole pages are no facts about an asset.
-      const { body: _b, raw_body: _w, request: _q, response: _r, raw_header: _h, ...rest } = row;
+      const { body: _b, raw_body: _w, request: _q, response: _r, raw_header: _h, openapi: _operation, responseSample: _sample, ...rest } = row;
+      // Do not retain a second copy of the path with credentials or query parameters in the source record.
+      if (method) {
+        for (const field of ["url", "input", "path", "location", "final_url"]) {
+          const value = rest[field];
+          if (typeof value === "string") rest[field] = value.split(/[?#]/, 1)[0]!.replace(/^(https?:\/\/)[^/]*@/i, "$1");
+        }
+      }
       const kept = got.name ?? got.ip;
       if (kept && kept.rows.length < 50) kept.rows.push(rest);
     },

@@ -175,7 +175,8 @@ export const CodeEditor = show(
   `<div class="grid max-w-2xl gap-5">
     <CodeEditor v-model="vue" language="vue" aria-label="Template" :errors="[{ line: 3, column: 5, message: 'The element <strong> has no end tag.' }]" />
     <CodeEditor v-model="css" language="css" aria-label="Styles" min-height="6rem" />
+    <CodeEditor :model-value="sample" language="json" aria-label="JSON response sample" readonly min-height="6rem" />
     <CodeEditor model-value="Only to read." language="text" aria-label="Read only" readonly min-height="3rem" />
   </div>`,
-  () => ({ vue: ref('<div class="callout">\n  <p>{{ props.title }}</p>\n  <strong>{{ report.findings.length }} findings\n</div>'), css: ref(".callout {\n  border-left: 3px solid var(--primary);\n  padding: 0 4mm;\n}") }),
+  () => ({ sample: JSON.stringify({ id: "acct_4127", active: true, balance: 125, currency: "NOK" }, null, 2), vue: ref('<div class="callout">\n  <p>{{ props.title }}</p>\n  <strong>{{ report.findings.length }} findings\n</div>'), css: ref(".callout {\n  border-left: 3px solid var(--primary);\n  padding: 0 4mm;\n}") }),
 );

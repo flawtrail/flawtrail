@@ -275,7 +275,8 @@
       "unusable": "Svaret fra AI-en kunne ikke brukes. Prøv igjen.",
       "slow": "AI-en brukte for lang tid. Prøv igjen.",
       "notYours": "Bare testerne i oppdraget kan bruke assistenten her."
-    }
+    },
+    "routeMissing": "Rutevedlegget er ikke tilgjengelig."
   },
   "inventoryFile": {
     "empty": "Filen er tom.",

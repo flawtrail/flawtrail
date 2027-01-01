@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { ENVIRONMENT_FIELD, INVENTORY_FORMAT, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, domainKey, hostPort, isWebName, providerName, targetNames, typePolicy, webAddresses, type AssetField, type AssetReport, type AssetType, type ExportFormat } from "@flawtrail/core/inventory";
+import { routeSummary, type EndpointData, ENVIRONMENT_FIELD, INVENTORY_FORMAT, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, domainKey, hostPort, isWebName, providerName, targetNames, typePolicy, webAddresses, type AssetField, type AssetReport, type AssetType, type ExportFormat } from "@flawtrail/core/inventory";
 import { always, and, asIs, only, sql, type Row, type Sql, type Where } from "@flawtrail/db";
 import { identify, inventoryPolicy, type ServiceData } from "@flawtrail/db/inventory";
 import type { H3Event } from "h3";
@@ -340,7 +340,7 @@ async function reportsOf(x: Export, ids: string[]): Promise<AssetReport[]> {
         return filled({
           port: s.port, transport: s.transport as "tcp", state: s.state as "open", name: s.name, product: s.product, version: s.version, tls: s.tls || undefined, protocols, banner: inside ? banner : "", software, fingerprints,
           certificate: on.has(s.id) ? certificateOf(on.get(s.id)!.certificate) : undefined,
-          endpoints: sees.endpoints ? s.endpoints.map((e) => filled({ host: e.host, path: e.path, kind: e.kind, observedAt: iso(e.lastSeenAt), ...(e.data as { responses?: object[]; technologies?: string[] }) })) : [],
+          endpoints: sees.endpoints ? s.endpoints.map((e) => filled({ host: e.host, path: e.path, kind: e.kind, observedAt: iso(e.lastSeenAt), ...(e.method && { method: e.method }), ...routeSummary(e.data as EndpointData) })) : [],
           observedAt: iso(s.lastSeenAt),
         });
       }),

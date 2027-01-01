@@ -340,6 +340,10 @@ also not of the customer it tests.
 - **An administrator can narrow it.** The source has a list of customers too, and both have to allow a report. Pausing the source
   stops what it sends, whichever key it uses.
 
+An agent can report [API routes](INVENTORY-FORMAT.md#api-routes) with `report_assets` or the inventory REST API.
+Include `method` and `path` under `services[].endpoints[]`. An inline OpenAPI operation and a pre-redacted
+JSON response sample are optional. Agent reads return route metadata and omit both attachments.
+
 What is in the inventory was seen. It doesn't say that anything may be tested: that is the scope of an engagement.
 
 Adding screenshots takes both permissions. Only the team sees a screenshot until a person shares it, and an agent can't look at

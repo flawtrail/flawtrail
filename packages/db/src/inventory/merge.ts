@@ -128,7 +128,7 @@ class Move {
     }));
     if (!same.length) return;
 
-    const place = (e: Raw) => canonical([this.services.get(e.serviceId as string) ?? e.serviceId, e.host, e.path, e.kind]);
+    const place = (e: Raw) => canonical([this.services.get(e.serviceId as string) ?? e.serviceId, e.host, e.path, e.kind, e.method]);
     const [ends, there] = await Promise.all([read(tx, "InventoryEndpoint", sql`t."serviceId" = ${any(same.map((x) => x.s.id))}`), read(tx, "InventoryEndpoint", sql`t."serviceId" = ${any(same.map((x) => x.there.id))}`)]);
     const at = new Map(there.map((e) => [place(e), e]));
     for (const e of ends) this.endpoints.set(e.id, at.get(place(e))?.id ?? e.id);

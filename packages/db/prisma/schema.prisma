@@ -2475,11 +2475,13 @@ model InventoryService {
 model InventoryEndpoint {
   id Id @id
   serviceId String
-  service InventoryService @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryEndpoint_serviceId_host_path_kind_key")
+  service InventoryService @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryEndpoint_route_key")
   host String @default("")
   path String @default("/")
   /// http, or what else a source calls it
   kind String @default("http")
+  /// Empty for an ordinary page or an observation without a known HTTP method.
+  method String @default("")
   /// title, status, server, versions (endpointFactsSchema in core)
   data Jsonb @default(json`{}`)
   sourceId String?
@@ -2489,7 +2491,7 @@ model InventoryEndpoint {
   images InventoryImage[]
   findings InventoryFinding[]
 
-  @@index([serviceId, host, path, kind], map: "InventoryEndpoint_serviceId_host_path_kind_key", unique: true)
+  @@index([serviceId, host, path, kind, method], map: "InventoryEndpoint_route_key", unique: true)
 }
 
 /// What one source saw, for as long as it went on seeing the same.

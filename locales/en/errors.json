@@ -275,7 +275,8 @@
       "unusable": "The AI's answer couldn't be used. Try again.",
       "slow": "The AI took too long. Try again.",
       "notYours": "Only the engagement's testers can use the assistant here."
-    }
+    },
+    "routeMissing": "This route attachment is unavailable."
   },
   "inventoryFile": {
     "empty": "That file is empty.",

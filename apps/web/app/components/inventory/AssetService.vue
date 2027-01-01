@@ -6,7 +6,7 @@ const names = computed(() => [...new Set(s.value.endpoints.map((e) => e.host).fi
 const certificates = computed(() => props.asset.certificates.filter((c) => c.serviceId === s.value.id && !c.endedAt));
 const notes = computed(() => props.asset.notes.filter((n) => n.serviceId === s.value.id));
 const findings = computed(() => props.asset.findings.filter((f) => f.serviceId === s.value.id));
-const pages = computed(() => s.value.endpoints.flatMap((e) => { const r = e.responses?.at(-1); return r || e.path !== "/" ? [{ id: e.id, where: `${e.host}${e.path}`, status: r?.status, title: r?.title, technologies: e.technologies ?? [] }] : []; }));
+const pages = computed(() => s.value.endpoints.flatMap((e) => { const r = e.responses?.at(-1); return r || e.path !== "/" ? [{ id: e.id, where: [e.method, `${e.host}${e.path}`].filter(Boolean).join(" "), status: r?.status, title: r?.title, technologies: e.technologies ?? [] }] : []; }));
 const evidence = computed(() => (s.value.software ?? []).flatMap((x) => (x.evidence ?? []).map((v) => ({ product: softwareOf({ product: x.product ?? "", version: x.version ?? "" }), text: Object.values(v).filter((y) => typeof y === "string").join(", ") }))));
 const nothing = computed(() => !names.value.length && !certificates.value.length && !s.value.protocols?.length && !pages.value.length && !s.value.banner && !notes.value.length && !findings.value.length && !s.value.fingerprints?.length && !evidence.value.length);
 /** All of a short one. Of a long one the first lines, until somebody wants the rest. */
