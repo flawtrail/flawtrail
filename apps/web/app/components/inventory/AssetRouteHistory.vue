@@ -6,6 +6,13 @@ const props = defineProps<{ url: string }>();
 type Page = Awaited<ReturnType<typeof routeHistory>>;
 const timeline = shallowRef<Page>();
 const older = ref<number[]>([]);
+function eventLabel(change: string) {
+  switch (change) {
+    case "added": case "restored": case "removed": case "missing": case "schema": case "cleared": case "status": case "baseline":
+      return $t(`inventory.routes.events.${change}`);
+    default: return $t("inventory.routes.events.details");
+  }
+}
 const version = ref<number>();
 const code = shallowRef<string>();
 const failed = ref(false);
@@ -59,7 +66,7 @@ onMounted(load);
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center justify-between gap-1">
               <span class="text-[0.8125rem] font-semibold" :class="r.state === 'removed' ? 'text-danger' : r.state === 'missing' ? 'text-warning' : 'text-ink'">
-                {{ r.changes.map(change => $t('inventory.routes.events.' + change)).join(' · ') }}
+                {{ r.changes.map(eventLabel).join(' · ') }}
               </span>
               <Badge v-if="r.status" :tone="r.status >= 400 ? 'warning' : 'neutral'">{{ r.status }}</Badge>
             </div>

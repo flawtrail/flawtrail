@@ -87,7 +87,7 @@ watch([item, part], load);
             <span class="block truncate font-mono text-[0.8125rem] font-semibold text-ink" :title="r.path">{{ r.path }}</span>
             <span class="mt-1 flex items-center gap-1.5 truncate text-xs text-muted">
               <Icon v-if="r.auth === 'required'" name="lock" :size="12" />
-              <span v-if="r.routeState && r.routeState !== 'observed'" class="truncate text-warning">{{ $t("inventory.routes." + r.routeState) }}</span>
+              <span v-if="r.routeState && r.routeState !== 'observed'" class="truncate text-warning">{{ $t(`inventory.routes.${r.routeState}`) }}</span>
               <span v-else class="truncate">{{ r.summary || r.address }}</span>
             </span>
           </span>
@@ -116,7 +116,7 @@ watch([item, part], load);
         </div>
         <div class="mt-2 text-xs break-all text-muted">{{ item.address }}</div>
         <div v-if="item.routeState && item.routeState !== 'observed'" class="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <Badge :tone="item.routeState === 'removed' ? 'danger' : 'warning'">{{ $t("inventory.routes." + item.routeState) }}</Badge>
+          <Badge :tone="item.routeState === 'removed' ? 'danger' : 'warning'">{{ $t(`inventory.routes.${item.routeState}`) }}</Badge>
           <span v-if="item.reportedAt">{{ fullDate(item.reportedAt) }}</span>
         </div>
         <p v-if="item.summary" class="mt-3 text-sm font-medium text-ink-2 [overflow-wrap:anywhere]">{{ item.summary }}</p>
