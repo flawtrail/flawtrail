@@ -141,6 +141,8 @@ describe.skipIf(!testDb)("an engagement", () => {
 
     // Not a word of it, and not a file, except what another engagement has too.
     expect(await found(e.secret)).toEqual([]);
+    expect(await db.PluginDocument.all()).toMatchObject([{ customerId: w.customer.id, title: "Customer diagram" }]);
+    expect(await count(db.PluginDocumentRevision)).toBe(0);
     const left = await files();
     expect(Object.keys(left).sort()).toEqual([e.inText.path, e.shots[1]!.path].sort());
     expect(await lockedFiles()).toBeGreaterThan(2);
@@ -322,6 +324,7 @@ describe.skipIf(!testDb)("an engagement", () => {
       const locked = /locked away/;
       await expect(db.Finding.create({ engagementId: e.id, title: "late" })).rejects.toThrow(locked);
       await expect(db.EngagementNote.create({ engagementId: e.id, body: "late" })).rejects.toThrow(locked);
+      await expect(db.PluginDocument.create({ pluginId: w.plugin.id, engagementId: e.id, title: "late", author: w.kari.name, content: {} })).rejects.toThrow(locked);
       await expect(db.CommentThread.create({ engagementId: e.id, createdById: w.kari.id })).rejects.toThrow(locked);
       await expect(storeAsset(picture(), { kind: "image", userId: w.kari.id, engagementId: e.id })).rejects.toThrow(locked);
       await expect(db.Engagement.where({ id: e.id }).updateFirst({ summary: "late" }).then(there)).rejects.toThrow(/Engagement_locked_is_empty/);
@@ -468,7 +471,10 @@ describe.skipIf(!testDb)("an engagement", () => {
       expect(await count(db.EngagementMember.where({ engagementId: e.id }))).toBe(1);
       expect(there(await db.Finding.first({ id: other.finding.id }))).toMatchObject({ duplicateOfId: e.second.id });
       const log = there(await db.ActivityEvent.first({ action: "unlocked_engagement" }));
-      expect(log.metadata).toMatchObject({ leftOut: 6, standIn: 2 });
+      // Uninstalling the plugin also left out two drawings and their two revisions.
+      expect(await count(db.PluginDocument)).toBe(0);
+      expect(await count(db.PluginDocumentRevision)).toBe(0);
+      expect(log.metadata).toMatchObject({ leftOut: 10, standIn: 2 });
     });
 
     it("takes a finding elsewhere that points at something else by now as it is", async () => {

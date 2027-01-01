@@ -3,6 +3,9 @@
 // its own backend (`calls` in definePlugin) and a few things of the page.
 
 export interface ViewContext {
+  customerId?: string | null;
+  view?: string;
+  snapshot?: { collection: string; document?: string };
   engagementId: string | null;
   findingId: string | null;
   /** `timeAway`: they can add when they are away, so a button for `flawtrail.timeAway()` makes sense. */
@@ -18,6 +21,10 @@ export interface FlawtrailView {
   readonly ready: Promise<ViewContext>;
   /** Runs calls.<name> in the plugin's backend, with the rights of whoever is looking. */
   call<T = unknown>(name: string, input?: unknown): Promise<T>;
+  /** Collection and record ids only. The host binds every operation to this installed plugin. */
+  documents<T>(collection: string, operation: "list" | "get" | "create" | "update" | "delete" | "history" | "revision" | "thumbnail" | "links", options?: { document?: string; version?: string; query?: Record<string, string | number | undefined>; body?: unknown }): Promise<T>;
+  snapshot(document: string, png: Blob): Promise<void>;
+  exportFile(name: string, data: Blob): Promise<void>;
   toast(message: string, tone?: "success" | "error"): void;
   /** A page in Flawtrail (/findings/…), or an https address, which people confirm first. */
   open(href: string): void;
@@ -29,6 +36,8 @@ export interface FlawtrailView {
    * `replace`: without a step for Back.
    */
   go(at: string, o?: { replace?: boolean }): void;
+  /** Register a save callback while edits are pending. Clear with null once saved. */
+  unsaved(save: (() => Promise<boolean>) | null): void;
   onGo(draw: (at: string) => void): void;
   /**
    * Opens Flawtrail's own window for who tests an engagement and when. The person

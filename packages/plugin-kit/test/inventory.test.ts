@@ -99,6 +99,24 @@ describe("the harness", () => {
     return testPlugin(dir, { inventory, ...options });
   };
 
+  it("keeps document access and inventory reporting independent in the sandbox", async () => {
+    const documents = [
+      { collection: "notes", engagement: "e1", id: "d1", title: "Diagram", revision: 2 },
+      { collection: "notes", engagement: "e2", id: "d2", title: "Other engagement", revision: 1 },
+    ];
+    const collections = [{ id: "notes", owners: ["engagement"], fields: { summary: "string" } }];
+    const list = ["documents", "list", ["notes", { engagement: "e1" }]];
+    const send = ["inventory", "report", [report]];
+    const reader = await plugin({ collections, permissions: ["read:documents", "read:engagements"] }, { documents });
+    await expect(reader.call("ask", list)).resolves.toEqual([{ id: "d1", title: "Diagram", revision: 2 }]);
+    await expect(reader.call("ask", send)).rejects.toThrow(/write:inventory/);
+    expect(reader.seen.inventory).toHaveLength(0);
+
+    const reporter = await plugin({}, { documents });
+    await expect(reporter.call("ask", send)).resolves.toMatchObject({ enriched: 1 });
+    await expect(reporter.call("ask", list)).rejects.toThrow(/read:documents/);
+  });
+
   it("holds a plugin to what it may do", async () => {
     const p = await plugin({});
     expect(await p.call("ask", ["inventory", "targets", [{ types: ["domain"] }]])).toEqual({ items: [inventory.targets![2]], next: null });

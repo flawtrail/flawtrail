@@ -25,6 +25,7 @@ export default defineEventHandler(async (event) => {
       id,
       repository,
       name: m.name,
+      snapshots: (m.collections ?? []).flatMap(c => c.snapshot ? [{ ...c.snapshot, collection: c.id }] : []),
       icon: m.icon,
       // Only panels, widgets and menus show it, and this goes along with every page.
       iconImage: visible(m.panels).length || visible(m.widgets).length || buttons(m).some((a) => a.places.some((p) => p !== "palette")) ? iconSource(iconSvg) : "",

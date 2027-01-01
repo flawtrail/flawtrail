@@ -737,6 +737,26 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     },
   ),
 
+  // Agent tools can discover records under one accessible owner. Content and previews never enter QuickJS.
+  "documents.list": call(z.tuple([z.string().max(40), z.union([z.strictObject({ engagement: id }), z.strictObject({ finding: id })])]), async (s, [collection, at]) => {
+    const cfg = s.plugin.package.manifest.collections?.find(c => c.id === collection);
+    const denied = () => new Refusal("forbidden", "Document collection unavailable.");
+    if (!s.person || s.person.outside || !cfg) throw denied();
+    if ("finding" in at) {
+      if (!cfg.owners.includes("finding")) throw denied();
+      const { access, finding } = await findingOf(s, at.finding);
+      if (access?.view !== "full") throw denied();
+      const parent = await engagementOf(s, finding.engagementId);
+      if (parent.access?.view !== "full" || parent.engagement.lock) throw denied();
+    } else {
+      if (!cfg.owners.includes("engagement")) throw denied();
+      const parent = await engagementOf(s, at.engagement);
+      if (parent.access?.view !== "full" || parent.engagement.lock) throw denied();
+    }
+    return db.PluginDocument.where({ pluginId: s.plugin.id, collection })
+      .where("finding" in at ? { findingId: at.finding } : { engagementId: at.engagement })
+      .select("id", "title", "revision").orderBy(d => d.updatedAt.desc()).limit(100).all();
+  }),
   "storage.get": call(z.tuple([storageKey, storageScope]), async (s, [key, at]) => {
     const { scope } = await place(s, at);
     return (await db.PluginStore.where((p) => and(p.pluginId.eq(s.plugin.id), p.scope.eq(scope), p.key.eq(key), alive(p))).first())?.value ?? null;

@@ -132,6 +132,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("deleting after a time", () => {
       expect(await count(db.Finding.where((f) => f.engagementId.neq(other.id)))).toBe(0);
       expect(await count(db.InboxItem)).toBe(0);
       expect(await count(db.PluginStore)).toBe(0);
+      expect(await db.PluginDocument.all()).toMatchObject([{ customerId: w.customer.id, title: "Customer diagram" }]);
+      expect(await count(db.PluginDocumentRevision)).toBe(0);
       expect(await count(db.TestRequest)).toBe(0);
       expect(await count(db.Job)).toBe(0);
       // Only the evidence that the other engagement has too.

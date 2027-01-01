@@ -70,7 +70,7 @@ a version is one file for good.
 Code time is the time your code computes, without waiting. A run can send at
 most 200 web requests, and each answer can be 5 MB, or 64 MB [as bytes](#files-and-bytes).
 A request waits 15 seconds, or up to 30 with `timeout` (100 for bytes). An incoming call can bring 1 MB. A stored value can
-be 64 kB, and a plugin can store 20,000 of them. The plugin file can be 4 MB.
+be 64 kB, and a plugin can store 20,000 of them. Classic plugins can be 4 MiB. See [browser applications](#browser-applications) for larger bundles.
 
 ## plugin.json
 
@@ -166,7 +166,7 @@ can have headings, lists, tables, code, quotes, links and pictures:
 
 A picture stands on a line of its own and is a PNG, JPEG, WebP or GIF inside
 the plugin's folder, at most 1 MB each and 20 in all. The build puts them in
-the plugin file, which can be 4 MB. Flawtrail doesn't load pictures from the
+the plugin file's 4 MiB allowance for code and listing material. Flawtrail doesn't load pictures from the
 internet, so nobody outside learns who looks at a plugin; `check` and `build`
 say so when the README has one. Use made-up data in screenshots.
 
@@ -177,6 +177,10 @@ things people want to know.
 
 | Permission | Allows |
 |---|---|
+| `read:customers` | Customer placement and customer-owned documents |
+| `read:documents` | Documents in the plugin's own declared collections, subject to the owner's read permission |
+| `write:documents` | Create, edit and delete those documents where the person may edit |
+| `read:document-links` | System names and image filenames for linking, where permitted |
 | `read:engagements` | Scope, team, dates, status and which customer it is for |
 | `read:people` | Names, roles and consultancies of the people who work here |
 | `read:away` | When people are on holiday, at a conference or in training. Needs `read:people`. |
@@ -934,7 +938,7 @@ await flawtrail.keys.verify(signer, sealed, signature);                // somebo
 
 For what panels can't show. `views/<id>.html` is the page's content,
 `<id>.ts` its script and `<id>.css` its style. `place` is `sidebar`,
-`engagement` (a tab), `finding` (beside the finding) or
+`engagement` (a tab), `customer` (on a customer), `finding` (beside the finding) or
 [`settings`](#a-screen-in-settings). All but the one on a finding are pages:
 their content is in the same column as on Flawtrail's own pages, up to 1,920
 pixels wide on a large screen, so leave the width and the sides of `body` alone.
@@ -1011,6 +1015,84 @@ call leaves it.
 The frame can't send forms either, so `submit` never fires. Listen for `click`
 on the button: inside a `<form>`, Enter in a field clicks it too. Call
 `preventDefault()` there.
+
+### Browser applications
+
+For a rich editor, set `"application": true` in `plugin.json`. Put dependencies
+in the plugin's own `package.json` and install them in your development
+checkout. Start in `app/index.tsx`, `.ts`, `.jsx` or `.js`. Import styles and
+local assets there. The builder inlines WOFF2, PNG, WebP and SVG imports.
+Use `(await flawtrail.ready).view` to choose what to show in each placement.
+
+The publisher bundles the app once for all views. The v2 file is limited to
+36 MiB in total, with at most 16 MiB of JavaScript, 16 MiB of CSS and 4 MiB
+for the rest. Existing screens still use the v1 file format. Flawtrail installs
+the exact approved file. It never runs npm or a plugin's build scripts at
+installation. Bundle dependencies locally and review the publisher's build
+before running it on your own machine.
+
+The browser gets a sandboxed iframe with scripts enabled and an opaque origin.
+The content policy allows the exact script by hash and blocks fetches, remote
+assets and form submission. Use the kit's message channel. Call
+`flawtrail.unsaved(save)` while an edit is pending and `flawtrail.unsaved(null)`
+after it saves. The host asks for a flush before navigation and offers to
+leave if it fails or takes over five seconds. Return a promise of a boolean.
+After a click, `flawtrail.exportFile(filename, blob)` asks the person to approve
+a local PNG, JSON or SVG download of up to 24 MiB.
+
+### Document collections
+
+A plugin can declare up to 12 named collections. A record belongs to exactly
+one customer, engagement or finding. Flawtrail checks the current user's
+access, the installed plugin, its grants and the collection on each request.
+A plugin never supplies a database connection, SQL or a migration.
+
+```json
+{
+  "permissions": ["read:engagements", "read:documents", "write:documents"],
+  "views": [{ "id": "desk", "place": "sidebar", "title": "Project notes" }],
+  "collections": [{
+    "id": "notes", "owners": ["engagement"], "history": true,
+    "fields": { "summary": "string", "items": "array" },
+    "snapshot": { "view": "desk", "label": "Insert notes" }
+  }]
+}
+```
+
+In a team screen, use the client from `@flawtrail/plugin-kit/view`.
+
+```ts
+const { id } = await flawtrail.documents<{ id: string }>("notes", "create", {
+  body: { owner: { kind: "engagement", id: engagementId }, title: "Scope",
+    content: { summary: "Round one", items: [] } }
+});
+const note = await flawtrail.documents<{ revision: number }>("notes", "get", { document: id });
+await flawtrail.documents("notes", "update", {
+  document: id,
+  body: { revision: note.revision, title: "Scope", preview: "",
+    content: { summary: "Round two", items: [] } }
+});
+```
+
+- Declare all top-level fields, up to 64. Each is required and has type
+  `string`, `number`, `boolean`, `array` or `object`. Content can be up to 20 MiB.
+  Validate nested values in your editor before using them.
+- `list` returns accessible metadata and places. Pass `query: { engagement: id }`
+  to also get the current place in `at`. `get` takes an optional `query: { since: revision }`.
+  `thumbnail` and `links` take a document ID.
+- `update` requires the last revision. `delete` takes it in `query.revision`.
+  On a 409, fetch the latest version and reconcile. With history enabled,
+  `history` and `revision` expose up to 30 checkpoints. Use `checkpoint: true`
+  on an update to keep the previous content immediately.
+- For a report, declare a team sidebar view in `snapshot`. Check
+  `(await flawtrail.ready).snapshot` and call `flawtrail.snapshot(id, pngBlob)`
+  from that picker. Flawtrail checks the source, redraws the image and asks
+  for approval. Report images stay fixed until a person refreshes them.
+- A backend tool may call `flawtrail.documents.list("notes", { engagement: id })`
+  or use `{ finding: id }` for a finding collection. It receives up to 100 IDs,
+  titles and revision numbers under that owner. Normal agent and tool permissions
+  still apply. No content, thumbnails or customer-wide search is exposed here.
+- Disabling preserves records. Uninstalling removes the plugin's data.
 
 ### A screen in Settings
 

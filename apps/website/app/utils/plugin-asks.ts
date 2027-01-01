@@ -2,6 +2,10 @@ import type { PluginPermission } from "@flawtrail/plugin-kit/permissions";
 
 /** What a plugin may do, in a word or two for a table. The whole sentence is on the plugin's own page. */
 const ASKS: Record<PluginPermission, { reads: string } | { changes: string }> = {
+  "read:customers": { reads: "customer names" },
+  "read:documents": { reads: "its documents and history" },
+  "read:document-links": { reads: "system and image names" },
+  "write:documents": { changes: "its documents" },
   "read:engagements": { reads: "engagements" },
   "read:people": { reads: "names and roles" },
   "read:away": { reads: "who is away" },

@@ -65,6 +65,7 @@
     inbox: group("inbox", ["add", "list", "attach", "dismiss"]),
     inventory: group("inventory", ["source", "targets", "report"]),
     templates: group("templates", ["add"]),
+    documents: group("documents", ["list"]),
     storage: group("storage", ["get", "set", "add", "delete", "list"]),
     secrets: group("secrets", ["has", "matches", "sign", "verify"]),
     keys: Object.freeze({

@@ -36,6 +36,7 @@ export interface FakeResponse {
 }
 
 export interface TestOptions {
+  documents?: { collection: string; engagement?: string; finding?: string; id: string; title: string; revision: number }[];
   settings?: Record<string, unknown>;
   secrets?: Record<string, string>;
   /** For settings of type "keys". Without them, new ones are made. */
@@ -386,6 +387,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       return { again, created: 0, enriched: again ? 0 : assets.length, unchanged: 0, review: 0, rejected: 0, problems: [] };
     },
     "templates.add": (list) => (seen.templates.push(...list), { created: list.length, skipped: 0 }),
+    "documents.list": (collection: string, at: { finding?: string; engagement?: string }) => (options.documents ?? [])
+      .filter(d => d.collection === collection && (at.finding ? d.finding === at.finding : !!at.engagement && d.engagement === at.engagement))
+      .map(({ id, title, revision }) => ({ id, title, revision })),
     "storage.get": (key, scope) => stored(place(key, scope))?.value ?? null,
     "storage.set": (key, value, o) => {
       reportable(person, key, value, o);

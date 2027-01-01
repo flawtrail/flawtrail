@@ -422,6 +422,10 @@ export interface Flawtrail {
     ): Promise<{ created: number; skipped: number }>;
   };
 
+  /** Metadata only. The calling person needs full access to the exact owner. */
+  readonly documents: {
+    list(collection: string, owner: { engagement: string } | { finding: string }): Promise<{ id: string; title: string; revision: number }[]>;
+  };
   readonly storage: {
     get<T = unknown>(key: string, scope?: StorageScope): Promise<T | null>;
     /** `ttl`: seconds to keep it. A key in `report` in plugin.json is for whoever may write in the engagement. */

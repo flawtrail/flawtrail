@@ -71,7 +71,7 @@ describe("audit history", () => {
 
   // streamDesign (utils/ai/designer.ts) and askAssistant (utils/inventory/assistant.ts) record the use of the assistant themselves.
   it.each(routes.filter((r) => !(r in CHANGE_NOTHING)))("%s records activity", (route) => {
-    expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/\b(recordActivity|streamDesign|askAssistant)\(/);
+    expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/\b(recordActivity|documentActivity|streamDesign|askAssistant)\(/);
   });
 
   it.each(Object.keys(CHANGE_NOTHING))("the exception %s still exists", (route) => {

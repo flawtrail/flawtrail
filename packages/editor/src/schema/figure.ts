@@ -5,6 +5,7 @@ import { Node, mergeAttributes } from "@tiptap/core";
 // never split across pages and its caption always travels with it.
 
 export interface FigureAttrs {
+  pluginSource?: string | null;
   assetId: string | null;
   src: string | null;
   caption: string;
@@ -36,6 +37,7 @@ export const Figure = Node.create({
   addAttributes() {
     return {
       assetId: { default: null },
+      pluginSource: { default: null, rendered: false },
       src: { default: null },
       caption: { default: "" },
       alt: { default: "" },

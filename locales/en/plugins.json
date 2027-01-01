@@ -35,5 +35,15 @@
     "useTitle": "Use the keys in this file?",
     "useText": "{{file}} replaces the signing key and the encryption key. The encryption keys you have now are kept, to read what was sent before. The signing key you have now is not.",
     "useDo": "Use these keys"
+  },
+  "documents": {
+    "leave": "Leave {{name}} without saving your latest changes?",
+    "edit": "Edit source ↗",
+    "refresh": "Refresh snapshot",
+    "selection": "The selection changed. Select the destination and try again.",
+    "refreshed": "Snapshot refreshed",
+    "preparing": "Preparing snapshot…",
+    "inserted": "Snapshot inserted",
+    "choose": "Choose a document from this engagement. The snapshot stays as it is until you refresh it."
   }
 }

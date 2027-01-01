@@ -30,6 +30,7 @@ export default defineEventHandler(async (event) => {
     await tx.AttackStep.where({ findingId: id }).updateAndCount({ findingId: into });
     await tx.InboxItem.where({ findingId: id }).updateAndCount({ findingId: into });
     await moveGiven(tx, id, into);
+    await tx.PluginDocument.where({ findingId: id }).updateAndCount({ findingId: into });
     // What a plugin stored with the other one under the same key stays.
     const kept = await tx.PluginStore.where({ findingId: into }).select("pluginId", "key").all();
     await tx.PluginStore.where({ findingId: id })

@@ -304,5 +304,14 @@
     "noImport": "Den importen er ikke her lenger. Se etter den under Kilder.",
     "paused": "Import fra {{name}} er satt på pause. Noen som administrerer eiendelsoversikten, kan slå den på igjen under Kilder.",
     "disconnected": "{{name}} er koblet fra eiendelsoversikten. Noen som administrerer eiendelsoversikten, kan slå den på igjen under Kilder."
+  },
+  "documents": {
+    "invalid": "Innholdet i dokumentet stemmer ikke med feltene i samlingen.",
+    "tooLarge": "Dokumentet er for stort. Reduser størrelsen til 20 MiB eller mindre.",
+    "missing": "Dokumentet er ikke tilgjengelig.",
+    "readOnly": "Her kan du bare lese dokumenter.",
+    "conflict": "En nyere versjon av dokumentet er tilgjengelig.",
+    "scope": "Kopier til et oppdrag for denne kunden eller lag en kopi i samme oppdrag.",
+    "history": "Denne versjonen er ikke lenger tilgjengelig."
   }
 }

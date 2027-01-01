@@ -106,6 +106,32 @@ describe("settings", () => {
   });
 });
 
+describe("browser applications and collections", () => {
+  const views = [{ id: "desk", place: "sidebar", title: "Desk" }];
+  const manifest = { ...base, application: true, views };
+  const blank = { html: "", script: "", css: "" };
+  const file = { manifest, views: { desk: blank }, server: "", application: { script: "console.log(1)", css: "body{}" } };
+  it("binds the shared application and assets to the approved file", () => {
+    const text = writePackage(file);
+    expect(readPackage(text).package).toMatchObject({ format: "flawtrail-plugin/2", application: file.application });
+    expect(readPackage(text.replace("body{}", "p{}")).hash).not.toBe(readPackage(text).hash);
+    expect(() => readPackage(text.replace("flawtrail-plugin/2", "flawtrail-plugin/1"))).toThrow(/unexpected browser application/);
+    expect(() => readPackage(writePackage({ ...file, application: undefined }))).toThrow(/browser application/);
+    expect(() => readPackage(writePackage({ ...file, views: { desk: { ...blank, html: "<p/>" } } }))).toThrow(/shared bundle/);
+  });
+  it("requires the screen, owner and collection grants before installing", () => {
+    const c = { id: "notes", owners: ["customer"], fields: { summary: "string" } };
+    const permissions = ["read:customers", "read:documents"];
+    expect(says({ application: true })).toMatch(/needs a screen/);
+    expect(says({ collections: [c] })).toMatch(/read:documents/);
+    expect(says({ collections: [c], permissions: ["read:documents"] })).toMatch(/read:customers/);
+    expect(says({ permissions, collections: [c, c] })).toMatch(/Duplicate collection/);
+    const collections = [{ ...c, snapshot: { view: "desk", label: "Insert notes" } }];
+    expect(says({ permissions, collections })).toMatch(/sidebar screen/);
+    expect(says({ permissions, collections, views })).toBe("accepted");
+  });
+});
+
 describe("the plugin file", () => {
   const text = writePackage({ manifest: base, server: "", views: {} });
   it("is known by its exact bytes", () => {
@@ -196,7 +222,7 @@ describe("the Flawtrail a plugin needs", () => {
   it("is said before anything else about a file that this one can't read", () => {
     expect(readPackage(needs("0.2.0"), "0.2.0").package.manifest.minFlawtrail).toBe("0.2.0");
     expect(() => readPackage(needs("0.2.0"), "0.1.0")).toThrow(/^Needs Flawtrail 0\.2\.0 or newer\.$/);
-    const later = JSON.stringify({ format: "flawtrail-plugin/2", manifest: { ...base, minFlawtrail: "0.2.0", something: "new" } });
+    const later = JSON.stringify({ format: "flawtrail-plugin/3", manifest: { ...base, minFlawtrail: "0.2.0", something: "new" } });
     expect(() => readPackage(later, "0.1.0")).toThrow(/^Needs Flawtrail 0\.2\.0 or newer\.$/);
     expect(() => readPackage(later, "0.2.0")).toThrow(/plugin/);
     // Nobody in particular is going to run it: a keeper checks files for every version.

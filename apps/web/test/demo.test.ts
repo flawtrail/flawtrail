@@ -114,6 +114,16 @@ describe("the gate", async () => {
     for (const k of ["demo:test", "demo-file:test", "demo-file"]) await resetThrottle(k);
   });
 
+  it("allows small relationship edits in the demo but keeps uploads and deletion disabled", async () => {
+    const asset = "/api/inventory/assets/cm1";
+    const links = asset + "/relationships";
+    expect((await ask("POST", links, { "content-type": "application/json" })).status).toBe(200);
+    expect((await ask("POST", links, { "content-length": String(256 * 1024 + 1) })).status).toBe(413);
+    expect((await ask("POST", links, { "content-type": "multipart/form-data" })).status).toBe(403);
+    expect((await ask("DELETE", asset)).status).toBe(403);
+    expect((await ask("POST", asset + "/schemas")).status).toBe(403);
+  });
+
   it("isn't there without DEMO", async () => {
     vi.stubEnv("DEMO", "");
     state = "none";

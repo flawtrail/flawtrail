@@ -304,5 +304,14 @@
     "noImport": "That import isn't here any more. Look for it under Sources.",
     "paused": "Imports from {{name}} are paused. Somebody who manages the asset inventory can turn them on again under Sources.",
     "disconnected": "{{name}} is disconnected from the asset inventory. Somebody who manages the asset inventory can turn it on again under Sources."
+  },
+  "documents": {
+    "invalid": "The document content does not match the collection fields.",
+    "tooLarge": "This document is too large. Reduce its size to 20 MiB or less.",
+    "missing": "This document is unavailable.",
+    "readOnly": "You can only read documents here.",
+    "conflict": "A newer version of this document is available.",
+    "scope": "Copy to an engagement for this customer or duplicate within one engagement.",
+    "history": "This version is no longer available."
   }
 }
