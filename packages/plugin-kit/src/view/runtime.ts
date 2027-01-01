@@ -11,6 +11,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
   let measure = () => {};
   let save = null;
   let went = () => {};
+  let exitFocus;
   const waiting = new Map();
   const ask = async (type, data) => {
     await ready;
@@ -52,20 +53,22 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
     };
     new ResizeObserver(measure).observe(root);
     new MutationObserver(measure).observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
-    addEventListener("load", measure, true);
+    window.addEventListener("load", measure, true);
     measure();
   };
 
   const ready = new Promise((resolve) => {
-    addEventListener("message", function first(e) {
+    // Bundled apps (including Vue) can declare a module-level addEventListener helper.
+    window.addEventListener("message", function first(e) {
       if (e.source !== parent || e.data?.flawtrail !== 1 || !e.ports[0]) return;
-      removeEventListener("message", first);
+      window.removeEventListener("message", first);
       port = e.ports[0];
       port.onmessage = ({ data }) => {
         if (data.type === "save") {
           const done = (ok) => data.reply.postMessage(ok === true);
           return Promise.resolve().then(() => save ? save() : true).then(done, () => done(false));
         }
+        if (data.type === "exitFocus") return exitFocus?.();
         if (data.type === "theme") return theme(data.theme);
         if (data.type === "page") return page(data.page);
         if (data.type === "at") return went(data.at);
@@ -96,6 +99,10 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
       unsaved: (callback) => {
         save = callback;
         void ready.then(() => port.postMessage({ type: "dirty", value: !!callback }));
+      },
+      focusMode: (onExit) => {
+        exitFocus = onExit;
+        return ask("focusMode", { active: typeof onExit === "function" });
       },
       onGo: (draw) => void (went = draw),
       assign: ({ engagement = "", person = "" } = {}) => ask("assign", { engagement: String(engagement), person: String(person) }),

@@ -4,7 +4,7 @@ import type { H3Event } from "h3";
 import { AWAY_KEPT_DAYS, AWAY_KIND_KEYS, AWAY_MAX, AWAY_NAME_MAX, ENGAGEMENT_TYPES, NARRATIVE_KEYS, awayProblem, docToMarkdown, findingRef, isAway, isPlannerRole, isSeverity, isTesterRole, joinAway, languageSchema, markdownToDoc, storedEnding, type DocNode, type Severity, type TokenRight } from "@flawtrail/core";
 import { ImportError, issueFingerprint, issuesToImport } from "@flawtrail/core/imports";
 import { SOURCE, text as textIn } from "@flawtrail/i18n";
-import { addAll, allOf, always, and, type CollectionRowOf, count, dayOf, everything, type JsonValue, nothing, type On, or, OutboundError, queuePluginSchedules, requestOutbound, type Row, sql, startsWith, there, type Where } from "@flawtrail/db";
+import { json, addAll, allOf, always, and, type CollectionRowOf, count, dayOf, everything, type JsonValue, nothing, type On, or, OutboundError, queuePluginSchedules, requestOutbound, type Row, sql, startsWith, there, type Where } from "@flawtrail/db";
 import { countScope, formatKeys, formatProblem, hostAllowed, isPluginMethod, isSecret, evidenceInput, heldBytes, inboxInput, MAX_FORMATS, missingPermissions, readFormat, refusedAt, refusedInKind, REPORT_VALUE_MAX, REQUEST_STATES, scopeDiff, scopeInput, secretHosts, triageInput, type AwayRecord, type EngagementDetail, type EngagementSummary, type EvidenceItem, type FindingDetail, type FindingSummary, type InboxReport, type PersonRecord, type PluginMethod, type PluginRunKind, type ScopeDiff, type SystemRecord, type Target, type TeamMember, type ToolInput, type ToolLevel, type ToolRequest } from "@flawtrail/plugin-kit";
 import { BYTES_CALLS, CallError, MAX_FETCHED_BYTES, type RunBytes } from "@flawtrail/plugin-kit/bytes";
 import { KEYS_CALLS } from "@flawtrail/plugin-kit/keys";
@@ -331,6 +331,39 @@ type Calls<K> = Record<keyof K, { input: z.ZodType; work: (s: CallScope, args: n
 const handing = <K extends Shared>(calls: K, scope: (s: CallScope) => unknown) => Object.fromEntries(Object.entries(calls).map(([name, { input, work }]) => [name, { input, work: async (s: CallScope, args: never) => work(scope(s) as never, args) }])) as Calls<K>;
 const forBytes = <K extends Shared>(calls: K) => handing(calls, (s) => s.bytes);
 const forKeys = <K extends Shared>(calls: K) => handing(calls, (s) => ({ bytes: s.bytes, keys: (name: string) => ringOf(s.plugin, name) }));
+
+// A managed collection is opt-in. Only the server handler can open its single
+// record. The caller supplies an engagement, never a document or customer ID.
+const collectionName = z.string().min(1).max(40);
+async function managed(s: CallScope, collection: string, engagementId: string, write = false) {
+  const config = s.plugin.package.manifest.collections?.find(c => c.id === collection && c.managed);
+  const user = s.person;
+  const denied = () => new Refusal("forbidden", "Document collection unavailable.");
+  if (!config || !user || user.outside || (s.kind !== "call" && s.kind !== "tool")) throw denied();
+  const { engagement, access } = write ? await writable(s, engagementId) : await engagementOf(s, engagementId);
+  if (access?.view !== "full" || engagement.lock) throw denied();
+  const customer = config.owners[0] === "customer";
+  let maySave = access.canWrite && s.plugin.package.manifest.permissions.includes("write:documents");
+  if (customer) {
+    // Customer defaults can only be opened by a person in the customer scope.
+    const c = user.kind === "human" && !user.tokenId && !user.vendorId && engagement.customerId
+      ? await db.Customer.where(customerScope(user)).first({ id: engagement.customerId }) : null;
+    if (!c) {
+      if (write) throw denied();
+      return null;
+    }
+    maySave = maySave && !c.archived && mayManageCustomers(user);
+    if (write && !maySave) throw denied();
+  }
+  const owner = customer ? { customerId: engagement.customerId } : { engagementId };
+  const pluginId = s.plugin.id;
+  const key = JSON.stringify([pluginId, collection, owner]);
+  const id = "m" + createHash("sha256").update(key).digest("hex").slice(0, 40);
+  return { config, where: { id, pluginId, collection, ...owner }, maySave, user };
+}
+const managedEdit = z.strictObject({ revision: z.int().min(0), title: z.string().trim().min(1).max(120), content: z.record(z.string(), z.unknown()) });
+const managedMeta = (v: { revision: number; title: string; author: string; createdAt: Date; updatedAt?: Date }) =>
+  ({ revision: v.revision, title: v.title, author: v.author, updatedAt: (v.updatedAt ?? v.createdAt).toISOString() });
 
 const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args: never) => Promise<unknown> }> = {
   "engagements.list": call(z.tuple([options({ ...paging, status: z.array(z.string().max(40)).max(10).optional(), updatedAfter: z.iso.datetime().optional(), team: z.boolean().optional() })]), async (s, [o]) => {
@@ -719,7 +752,50 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
     },
   ),
 
-  // Agent tools can discover records under one accessible owner. Content and previews never enter QuickJS.
+  "documents.read": call(z.union([z.tuple([collectionName, id]), z.tuple([collectionName, id, z.int().positive()])]),
+    async (s, [collection, engagement, revision]) => {
+      const ctx = await managed(s, collection, engagement);
+      if (!ctx) return { item: null, writable: false };
+      const current = await db.PluginDocument.first(ctx.where);
+      const row = !revision || current?.revision === revision ? current :
+        current && ctx.config.history ? await db.PluginDocumentRevision.first({ documentId: current.id, revision }) : null;
+      if (revision && !row) throw new Refusal("not_found", "This version is no longer available.");
+      return { item: row ? { ...managedMeta(row), content: row.content } : null, writable: ctx.maySave };
+    }),
+  "documents.history": call(z.tuple([collectionName, id]), async (s, [collection, engagement]) => {
+    const ctx = await managed(s, collection, engagement);
+    if (!ctx?.config.history) return [];
+    const row = await db.PluginDocument.where(ctx.where).select("id", "title", "revision", "author", "createdAt", "updatedAt").first();
+    if (!row) return [];
+    const older = await db.PluginDocumentRevision.where({ documentId: row.id }).select("revision", "title", "author", "createdAt")
+      .orderBy(v => v.revision.desc()).limit(30).all();
+    return [managedMeta(row), ...older.map(managedMeta)];
+  }),
+  "documents.save": call(z.tuple([collectionName, id, managedEdit]), async (s, [collection, engagement, input]) => {
+    const ctx = await managed(s, collection, engagement, true);
+    if (!ctx) throw new Refusal("forbidden", "Document unavailable.");
+    const { config, where, user } = ctx;
+    if (Buffer.byteLength(JSON.stringify(input.content)) > 256 * 1024) throw new Refusal("limit", "Managed documents can be at most 256 kB.");
+    const data = { content: json(checkDocument({ config }, input.content)), title: input.title, author: user.name, revision: input.revision + 1 };
+    const saved = await db.transaction(async tx => {
+      if (input.revision === 0) {
+        if (!await addAll(tx, "PluginDocument", [{ ...where, ...data }], { skip: true })) return null;
+      } else {
+        const before = await tx.PluginDocument.first({ ...where, revision: input.revision });
+        if (!before || !await tx.PluginDocument.where({ ...where, revision: input.revision }).updateAndCount(data)) return null;
+        if (config.history) {
+          await tx.PluginDocumentRevision.create({ documentId: before.id, title: before.title, revision: before.revision,
+            author: before.author, createdAt: before.updatedAt, content: before.content });
+          await tx.PluginDocumentRevision.where({ documentId: before.id }).where(v => v.revision.lt(data.revision - 30)).deleteAndCount();
+        }
+      }
+      return managedMeta(there(await tx.PluginDocument.where(where).select("revision", "title", "author", "createdAt", "updatedAt").first()));
+    });
+    if (saved) await record(s, { entityType: "plugin", entityId: s.plugin.id, action: "used_plugin", engagementId: engagement,
+      metadata: { name: s.plugin.package.manifest.name, collection, documentId: where.id, revision: saved.revision, operation: input.revision ? "edited" : "created" } });
+    return saved;
+  }),
+  // Ordinary collections expose metadata only.
   "documents.list": call(z.tuple([z.string().max(40), z.union([z.strictObject({ engagement: id }), z.strictObject({ finding: id })])]), async (s, [collection, at]) => {
     const cfg = s.plugin.package.manifest.collections?.find(c => c.id === collection);
     const denied = () => new Refusal("forbidden", "Document collection unavailable.");

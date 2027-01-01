@@ -12,7 +12,7 @@ export async function documentUser(event: H3Event, write = false) {
   const plugin = await activePlugin(pluginId);
   const manifest = plugin?.package.manifest;
   const config = manifest?.collections?.find(c => c.id === collection);
-  if (!manifest || !config || user.outside || user.kind !== "human" || user.tokenId || !onTeam(user) || !manifest.permissions.includes("read:documents")) throw sayError(404, "documents.missing");
+  if (!manifest || !config || config.managed || user.outside || user.kind !== "human" || user.tokenId || !onTeam(user) || !manifest.permissions.includes("read:documents")) throw sayError(404, "documents.missing");
   const writable = manifest.permissions.includes("write:documents");
   if (write && !writable) throw sayError(403, "documents.readOnly");
   setHeader(event, "Cache-Control", "private, no-store");
@@ -93,7 +93,7 @@ const raster = z.string().max(180000).regex(/^data:image\/(?:png|jpeg|webp|gif);
 export const documentPreview = z.union([z.literal(""), raster]);
 export const documentConflict = () => sayError(409, "documents.conflict");
 export const documentContent = z.record(z.string(), z.unknown());
-export function checkDocument(ctx: CollectionAccess, data: unknown) {
+export function checkDocument(ctx: Pick<CollectionAccess, "config">, data: unknown) {
   const { fields } = ctx.config;
   function valid(v: unknown, depth: number): boolean {
     return depth <= 48 && (!v || typeof v !== "object" || Object.entries(v).every(([key, child]) => !["__proto__", "constructor", "prototype"].includes(key) && valid(child, depth + 1)));

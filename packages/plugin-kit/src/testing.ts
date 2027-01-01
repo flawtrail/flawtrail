@@ -224,6 +224,18 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
 
   /** `imported`: the files of this run, by name. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Version = import("./api.ts").SavedDocument<unknown>;
+  const versions = new Map<string, Version[]>();
+  function owned(name: string, id: string, person: TestOptions["person"]) {
+    const config = manifest.collections?.find(c => c.managed && c.id === name);
+    const e = engagements.get(id);
+    if (!person || !config || !e) throw refuse("Document collection unavailable.", "forbidden");
+    const brand = config.owners[0] === "customer";
+    const permitted = !brand || (!!e.customer && !person.agent);
+    const writable = permitted && e.canWrite && manifest.permissions.includes("write:documents") && (!brand || person.canPlan);
+    const key = JSON.stringify([name, brand ? e.customer : id]);
+    return { config, key, writable: !!writable, rows: permitted ? versions.get(key) ?? [] : [] };
+  }
   const methods = (person: TestOptions["person"], imported: ReadonlyMap<string, string>, held: RunBytes): Record<string, (...args: any[]) => unknown> => ({
     sleep: (ms: number) => void (seen.slept += ms),
     "http.fetch": (target, o) => http(held, target, o),
@@ -359,6 +371,21 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     },
     "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, reason: _reason, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => (!o.finding || r.finding === o.finding) && (!o.report || sameIssue(r, o.report)) && (!person || person.canTriage || !!r.finding)), o),
     "templates.add": (list) => (seen.templates.push(...list), { created: list.length, skipped: 0 }),
+    "documents.read": (name: string, id: string, revision?: number) => {
+      const { writable, rows } = owned(name, id, person);
+      const item = revision ? rows.find(r => r.revision === revision) : rows[0];
+      if (revision && !item) throw refuse("This version is no longer available.", "not_found");
+      return { item: item ?? null, writable };
+    },
+    "documents.history": (name: string, id: string) => owned(name, id, person).rows.map(({ content: _, ...meta }) => meta),
+    "documents.save": (name: string, id: string, update: Version) => {
+      const { config, key, writable, rows } = owned(name, id, person);
+      if (!person || !writable) throw refuse("Document is read-only.", "forbidden");
+      if ((rows[0]?.revision ?? 0) !== update.revision) return null;
+      const meta = { title: update.title, revision: update.revision + 1, updatedAt: new Date().toISOString(), author: person.name };
+      versions.set(key, [{ ...meta, content: update.content }, ...(config.history ? rows.slice(0, 30) : [])]);
+      return meta;
+    },
     "documents.list": (collection: string, at: { finding?: string; engagement?: string }) => (options.documents ?? [])
       .filter(d => d.collection === collection && (at.finding ? d.finding === at.finding : !!at.engagement && d.engagement === at.engagement))
       .map(({ id, title, revision }) => ({ id, title, revision })),

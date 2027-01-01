@@ -980,6 +980,42 @@ await flawtrail.documents("notes", "update", {
   still apply. No content, thumbnails or customer-wide search is exposed here.
 - Disabling preserves records. Uninstalling removes the plugin's data.
 
+### Managed documents
+
+Set `managed: true` on a collection when your backend needs one shared record
+per engagement or customer. Use exactly one owner type, declare the top-level
+fields and omit `snapshot`. For example, a plugin can declare this collection.
+
+```json
+{ "id": "briefs", "managed": true, "owners": ["engagement"],
+  "fields": { "summary": "string" }, "history": true }
+```
+
+Only plugin calls and tools can access these records. The iframe document
+routes cannot open them. Pass the engagement ID even for a customer collection.
+Flawtrail resolves the owner and checks full access to the unlocked engagement.
+Declare `read:engagements` and `read:documents`. A customer collection also
+requires `read:customers` and a signed-in person with access to the linked
+customer. Agents cannot open customer defaults.
+
+```ts
+const { item, writable } = await flawtrail.documents.read<{ summary: string }>("briefs", engagement);
+if (writable) {
+  const saved = await flawtrail.documents.save("briefs", engagement, {
+    revision: item?.revision ?? 0, title: "Brief", content: { summary }
+  });
+  if (!saved) throw new Error("The brief changed. Reload and review the latest version.");
+}
+```
+
+Saving requires `write:documents` and permission to edit the engagement.
+Customer writes also require customer management rights and an active customer.
+Content is limited to 256 KiB. Use revision 0 to create a record. A stale
+revision returns `null` without overwriting another edit. With `history: true`,
+`flawtrail.documents.history("briefs", engagement)` lists the current version
+and up to 30 earlier versions. Pass a revision as the third argument to
+`read` to inspect it. Save its content against the current revision to restore it.
+
 ### A screen in Settings
 
 For what an administrator sets up and that the [settings](#settings) in `plugin.json` have no field for,

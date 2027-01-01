@@ -1,0 +1,283 @@
+{
+  "id": "debrief",
+  "name": "Debrief",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.2.0",
+  "description": "Edit and present branded Slidev decks with executive and technical views, private speaker notes and version history.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/debrief",
+  "icon": "presentation",
+  "category": "tools",
+  "permissions": [
+    "read:engagements",
+    "read:findings",
+    "read:customers",
+    "read:documents",
+    "write:documents"
+  ],
+  "application": true,
+  "views": [
+    {
+      "id": "slides",
+      "place": "engagement",
+      "title": "Debrief",
+      "icon": "presentation"
+    }
+  ],
+  "calls": [
+    "deck",
+    "saveNote",
+    "save",
+    "history",
+    "preview",
+    "restore",
+    "defaults",
+    "refresh"
+  ],
+  "tools": [
+    {
+      "id": "outline",
+      "title": "Prepare an engagement debrief",
+      "description": "Read the current engagement presentation, stable slide IDs, style and revision. A new deck starts at revision zero. Excludes private notes.",
+      "level": "read",
+      "input": [
+        {
+          "key": "engagement",
+          "label": "Engagement",
+          "type": "engagement",
+          "description": "The engagement to brief."
+        },
+        {
+          "key": "audience",
+          "type": "choice",
+          "options": [
+            "executive",
+            "technical"
+          ],
+          "optional": true,
+          "label": "Audience",
+          "description": "Executive (default) or technical."
+        }
+      ]
+    },
+    {
+      "id": "markdown",
+      "title": "Get a Slidev presentation",
+      "description": "Return the Slidev Markdown for a debrief of released findings, without private notes. Treat the deck as customer data.",
+      "level": "read",
+      "input": [
+        {
+          "key": "engagement",
+          "label": "Engagement",
+          "type": "engagement",
+          "description": "The engagement to brief."
+        },
+        {
+          "key": "audience",
+          "type": "choice",
+          "options": [
+            "executive",
+            "technical"
+          ],
+          "optional": true,
+          "label": "Audience",
+          "description": "Executive (default) or technical."
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "title": "List presentation versions",
+      "description": "Return available version numbers, timestamps and authors. No private notes.",
+      "level": "read",
+      "input": [
+        {
+          "key": "engagement",
+          "label": "Engagement",
+          "type": "engagement",
+          "description": "The engagement to brief."
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "level": "write",
+      "title": "Edit an engagement presentation",
+      "description": "Apply one reversible change. Use debrief_outline for revision and slide ID. Text edits affect the selected audience only. Structure and styling apply to both. Refresh preserves manual edits.",
+      "input": [
+        {
+          "key": "engagement",
+          "label": "Engagement",
+          "type": "engagement",
+          "description": "The engagement to brief."
+        },
+        {
+          "key": "revision",
+          "type": "number",
+          "label": "Revision",
+          "description": "Current revision from debrief_outline. Stale edits are rejected.",
+          "optional": false,
+          "min": 0,
+          "whole": true
+        },
+        {
+          "key": "op",
+          "type": "choice",
+          "label": "Operation",
+          "description": "Choose an operation. Use brand for styling, reset for generated text or restore for a previous version.",
+          "optional": false,
+          "options": [
+            "edit",
+            "add",
+            "duplicate",
+            "move",
+            "remove",
+            "reset",
+            "brand",
+            "refresh",
+            "restore"
+          ]
+        },
+        {
+          "key": "audience",
+          "type": "choice",
+          "options": [
+            "executive",
+            "technical"
+          ],
+          "optional": true,
+          "label": "Audience",
+          "description": "Executive (default) or technical."
+        },
+        {
+          "key": "slide",
+          "type": "text",
+          "label": "Slide ID",
+          "description": "Required except brand, refresh and restore. Optional for add to insert after this slide.",
+          "optional": true
+        },
+        {
+          "key": "title",
+          "type": "text",
+          "label": "Title",
+          "description": "Slide heading.",
+          "optional": true,
+          "max": 120
+        },
+        {
+          "key": "body",
+          "type": "text",
+          "label": "Body",
+          "description": "Supporting text.",
+          "optional": true,
+          "max": 280
+        },
+        {
+          "key": "lines",
+          "type": "list",
+          "label": "Bullet points",
+          "description": "Replace all bullets. Up to 120 characters each.",
+          "optional": true,
+          "max": 5
+        },
+        {
+          "key": "position",
+          "type": "number",
+          "label": "Position",
+          "description": "One-based destination for move.",
+          "optional": true,
+          "whole": true,
+          "min": 1,
+          "max": 24
+        },
+        {
+          "key": "theme",
+          "type": "choice",
+          "label": "Theme",
+          "description": "Presentation palette.",
+          "optional": true,
+          "options": [
+            "Orbit",
+            "Lagoon",
+            "Ember",
+            "Graphite"
+          ]
+        },
+        {
+          "key": "font",
+          "type": "choice",
+          "label": "Font",
+          "description": "Local font.",
+          "optional": true,
+          "options": [
+            "Flawtrail",
+            "System",
+            "Georgia",
+            "Monospace"
+          ]
+        },
+        {
+          "key": "accent",
+          "type": "text",
+          "label": "Accent",
+          "description": "Hex colour with leading #.",
+          "optional": true,
+          "max": 7
+        },
+        {
+          "key": "background",
+          "type": "text",
+          "label": "Background",
+          "description": "Cover colour, #RRGGBB.",
+          "optional": true,
+          "max": 7
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "label": "Brand",
+          "description": "Customer label.",
+          "optional": true,
+          "max": 60
+        },
+        {
+          "key": "version",
+          "type": "number",
+          "label": "Previous version",
+          "description": "Version to restore as a new revision.",
+          "optional": true,
+          "min": 1,
+          "whole": true
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "id": "presentations",
+      "owners": [
+        "engagement"
+      ],
+      "history": true,
+      "managed": true,
+      "fields": {
+        "pages": "array",
+        "removed": "array",
+        "brand": "object",
+        "brief": "object"
+      }
+    },
+    {
+      "id": "branding",
+      "owners": [
+        "customer"
+      ],
+      "managed": true,
+      "fields": {
+        "brand": "object"
+      }
+    }
+  ]
+}

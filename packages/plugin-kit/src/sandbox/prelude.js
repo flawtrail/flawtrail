@@ -64,7 +64,7 @@
     triage: group("triage", ["add", "accept"]),
     inbox: group("inbox", ["add", "list", "attach", "dismiss"]),
     templates: group("templates", ["add"]),
-    documents: group("documents", ["list"]),
+    documents: group("documents", ["list", "read", "history", "save"]),
     storage: group("storage", ["get", "set", "add", "delete", "list"]),
     secrets: group("secrets", ["has", "matches", "sign", "verify"]),
     keys: Object.freeze({

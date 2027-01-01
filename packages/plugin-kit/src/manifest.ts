@@ -74,6 +74,7 @@ export const manifestSchema = z
     collections: z.array(z.strictObject({
       id, owners: z.array(z.enum(["customer", "engagement", "finding"])).min(1).max(3),
       history: z.boolean().default(false),
+      managed: z.literal(true).optional(),
       fields: z.record(id, z.enum(["string", "number", "boolean", "array", "object"])).refine(fields => Object.keys(fields).length <= 64),
       snapshot: z.strictObject({ view: id, label: line(80) }).optional(),
     })).min(1).max(12).optional(),
@@ -183,6 +184,7 @@ export const manifestSchema = z
     const collections = new Set<string>();
     m.collections?.forEach((c, i) => {
       const problem = (s: string) => say(["collections", i], s);
+      if (c.managed && (c.owners.length !== 1 || c.owners[0] === "finding" || c.snapshot)) problem("A managed collection needs a single engagement or customer owner type and no snapshot view.");
       if (collections.has(c.id)) problem("Duplicate collection.");
       collections.add(c.id);
       for (const permission of ["read:documents", ...c.owners.map(o => "read:" + o + "s")] as const) {
