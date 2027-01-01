@@ -63,7 +63,7 @@
     notes: group("notes", ["add"]),
     triage: group("triage", ["add", "accept"]),
     inbox: group("inbox", ["add", "list", "attach", "dismiss"]),
-    inventory: group("inventory", ["source", "targets", "report"]),
+    inventory: group("inventory", ["source", "targets", "report", "serviceStates"]),
     templates: group("templates", ["add"]),
     documents: group("documents", ["list"]),
     storage: group("storage", ["get", "set", "add", "delete", "list"]),

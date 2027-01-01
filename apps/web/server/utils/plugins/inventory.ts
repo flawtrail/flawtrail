@@ -1,7 +1,7 @@
-import { ANY_INVENTORY, INVENTORY_FORMAT, OWN_INVENTORY, mappingSchema, reaches } from "@flawtrail/core/inventory";
+import { ANY_INVENTORY, hiddenTypes, typePolicy, INVENTORY_FORMAT, OWN_INVENTORY, mappingSchema, reaches } from "@flawtrail/core/inventory";
 import { isRegistered } from "@flawtrail/core/inventory/domains";
 import { and, count, everything, isPublicAddress, json, nothing, only, or, sql, type Row, type Where } from "@flawtrail/db";
-import { InventoryError, deliver, reachesCustomer, sourceFor, withRules, type Source } from "@flawtrail/db/inventory";
+import { InventoryError, deliver, inventoryPolicy, reachesCustomer, sourceFor, withRules, type Source } from "@flawtrail/db/inventory";
 import { INVENTORY_LOOKUPS, type InventoryLookup, type InventoryReported, type InventorySource, type InventoryTarget, type PluginManifest } from "@flawtrail/plugin-kit";
 import { inInventory, inventoryCustomers, inventoryScope } from "../access";
 import type { SessionUser } from "../auth";
@@ -96,6 +96,33 @@ export class InventoryRefusal extends Error {
   ) {
     super(message);
   }
+}
+
+/** A registry can compare its own linked records to observations without
+ * obtaining asset IDs, addresses, banners, notes, evidence or customer lists. */
+export async function inventoryServiceStates(p: Asking, o: { customer: string; externalIds: string[] }) {
+  const source = await sourceOf(p.id, p.name);
+  const customerId = o.customer === OWN_INVENTORY ? null : o.customer;
+  if (p.person || source.state !== "active" || !reachesCustomer(source, customerId) ||
+      (customerId && !(await db.Customer.where({ id: customerId, archived: false }).select("id").first()))) {
+    throw new InventoryRefusal("forbidden", "This source cannot compare services here.");
+  }
+  const policy = await inventoryPolicy(db, customerId);
+  if (!typePolicy(policy, "service").shown) return [];
+  const ids = [...new Set(o.externalIds)];
+  const rows = await db.rows(sql`
+    SELECT e."externalId", s.transport, s.port, s.state
+    FROM "InventoryExternal" e
+    JOIN "InventoryAsset" a ON a.id = e."assetId"
+    JOIN "InventoryService" s ON s."assetId" = a.id
+    WHERE e."sourceId" = ${source.id} AND e.scope = ${o.customer} AND e."externalId" = ANY(${ids}::text[])
+      AND a."customerId" IS NOT DISTINCT FROM ${customerId}::text AND a."mergedIntoId" IS NULL AND a.state = 'active'
+      AND a.type <> ALL(${hiddenTypes(policy)}::text[])
+      ${source.may.types.length ? sql`AND a.type = ANY(${source.may.types}::text[])` : sql``}
+      AND s."sourceId" IS DISTINCT FROM ${source.id}
+    LIMIT 2001`, { externalId: "text", transport: "text", port: "int", state: "text" });
+  if (rows.length > 2000) throw new InventoryRefusal("conflict", "Too many services to compare in one batch. Request fewer records.");
+  return rows;
 }
 
 /** Takes in what a plugin found. `told`: for the audit log, unless nothing is new. */

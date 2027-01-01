@@ -404,6 +404,8 @@ export interface Flawtrail {
   readonly inventory: {
     /** What an administrator decided about it. The customers are those that whoever started this can see too. */
     source(): Promise<InventorySource>;
+    /** Schedules only. Observations by other sources for up to 100 of this source’s own external IDs. */
+    serviceStates(o: { customer: string; externalIds: string[] }): Promise<{ externalId: string; transport: string; port: number; state: string }[]>;
     /**
      * What it may look up elsewhere: public addresses and domain names of its customers, up to 1,000 at a time. What is
      * private never comes along, and neither does anything else that Flawtrail knows about it. `asset`: only this one.

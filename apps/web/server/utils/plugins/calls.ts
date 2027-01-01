@@ -15,7 +15,7 @@ import { ownerList, ownersSelect } from "../parties";
 import { webLink } from "../validate";
 import type { ActivePlugin } from "./active";
 import { attachFromPlugin, dismissFromPlugin, issueOf, markOf, reportFromPlugin } from "./inbox";
-import { InventoryRefusal, inventorySource, inventoryTargets, reportToInventory } from "./inventory";
+import { InventoryRefusal, inventoryServiceStates, inventorySource, inventoryTargets, reportToInventory } from "./inventory";
 import { ringOf } from "./keys";
 import type { ScanFiles } from "./scan-files";
 
@@ -697,6 +697,7 @@ const CALLS: Record<PluginMethod, { input: z.ZodType; work: (s: CallScope, args:
   }),
   "inventory.source": call(z.tuple([]), (s) => inventorySource(asking(s))),
   "inventory.targets": call(z.tuple([options({ customer: id.optional(), asset: id.optional(), types: z.array(z.enum(INVENTORY_LOOKUPS)).min(1).optional(), after: id.nullish(), limit: z.number().int().min(1).max(MAX_INVENTORY).default(50) })]), (s, [o]) => inventoryTargets(asking(s), o)),
+  "inventory.serviceStates": call(z.tuple([z.object({ customer: id, externalIds: z.array(z.string().min(1).max(300)).min(1).max(100) })]), (s, [o]) => inventoryServiceStates(asking(s), o)),
   "inventory.report": call(z.tuple([z.object({ customer: id, run: z.string().trim().min(1).max(200), assets: z.array(z.record(z.string(), z.unknown())).min(1).max(MAX_INVENTORY) })]), async (s, [r]) => {
     const { told, ...done } = await reportToInventory(asking(s), r);
     if (told) await record(s, { action: "imported_assets", entityType: "inventory", entityId: told.runId, metadata: { name: s.plugin.package.manifest.name, ...told.metadata } });

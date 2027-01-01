@@ -396,6 +396,17 @@ record was left out.
 
 Changing any of this takes the permission *Set up*.
 
+### NetBox
+
+In **Settings → Plugins → NetBox**, use a read-only token. Under **Asset inventory → Sources**, grant access to
+the intended customers. Open the plugin’s **Sync** page, map each tenant and choose **Sync now**. Unmapped
+tenants and unassigned records stay out unless selected. See the [connection guide](../plugins/netbox/README.md)
+for private instances, token formats and source fields.
+
+Open a host’s **Dependencies** tab to find its hypervisor, addresses and services. In the plugin’s **Drift** tab,
+compare NetBox with ports observed by other sources, or choose **Source changes** to see what changed between
+completed reads. A missing record remains in the inventory until you review it.
+
 ## Two that are one, or one that is two
 
 Both are in the menu of an asset's page, for people who may review.

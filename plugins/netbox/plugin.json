@@ -1,0 +1,79 @@
+{
+  "id": "netbox",
+  "name": "NetBox",
+  "version": "1.0.0",
+  "api": 1,
+  "minFlawtrail": "0.2.0",
+  "description": "Map NetBox tenants to customers, sync infrastructure and dependencies, and compare declared services with inventory observations.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/netbox",
+  "icon": "network",
+  "category": "tools",
+  "permissions": [
+    "write:inventory",
+    "read:inventory-services"
+  ],
+  "hosts": [
+    "{site}"
+  ],
+  "settings": [
+    {
+      "key": "site",
+      "type": "url",
+      "label": "NetBox address",
+      "required": true,
+      "placeholder": "https://netbox.example.org",
+      "help": "Include any reverse proxy path. For private hosts, add the exact host and port to PLUGIN_ALLOWED_HOSTS."
+    },
+    {
+      "key": "auth",
+      "type": "select",
+      "label": "Token format",
+      "options": [
+        {
+          "value": "bearer",
+          "label": "Bearer · v2"
+        },
+        {
+          "value": "legacy",
+          "label": "Token · v1"
+        }
+      ],
+      "default": "bearer"
+    },
+    {
+      "key": "token",
+      "type": "secret",
+      "label": "Read-only API token",
+      "required": true,
+      "hosts": [
+        "{site}"
+      ],
+      "help": "Grant view access to tenants, devices, virtual machines, prefixes, IP addresses and services. Disable write access."
+    }
+  ],
+  "schedules": [
+    {
+      "id": "sync",
+      "label": "Sync inventory",
+      "every": "15m"
+    }
+  ],
+  "views": [
+    {
+      "id": "sync",
+      "title": "Sync",
+      "icon": "network",
+      "place": "settings",
+      "about": "Map tenants and review inventory drift."
+    }
+  ],
+  "settingsCalls": [
+    "overview",
+    "tenants",
+    "configure",
+    "start",
+    "stop"
+  ]
+}

@@ -10,6 +10,7 @@ const ASKS: Record<PluginPermission, { reads: string } | { changes: string }> = 
   "read:people": { reads: "names and roles" },
   "read:away": { reads: "who is away" },
   "read:systems": { reads: "systems" },
+  "read:inventory-services": { reads: "observed ports on assets linked to this source" },
   "read:inventory": { reads: "public addresses and domains" },
   "read:findings": { reads: "findings" },
   "read:drafts": { reads: "drafts" },

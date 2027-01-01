@@ -782,6 +782,14 @@ be before the first one, keep a limit for each day, and remember what you looked
 and [Shodan](../plugins/shodan). [ServiceNow CMDB](../plugins/servicenow-cmdb)
 looks nothing up and brings a whole register along.
 
+**Comparing service states.** A schedule with both `write:inventory` and
+`read:inventory-services` can call `flawtrail.inventory.serviceStates({ customer, externalIds })`.
+Pass 1–100 external IDs that this source has already linked in that customer. The reply gives
+`externalId`, `transport`, `port` and `state` for each visible observation from another source.
+The grant can include internal assets. The call never returns an address, banner or note.
+An empty result means no comparable evidence. The host refuses more than 2,000 observations
+in one response, so split large requests. See [NetBox](../plugins/netbox) for an example.
+
 **Asset dependencies.** With `write:inventory`, a plugin can report a directed
 link it knows about. For example, the customer portal uses the payment API.
 

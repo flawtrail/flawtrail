@@ -36,6 +36,7 @@ export interface FakeResponse {
 }
 
 export interface TestOptions {
+  serviceStates?: { customer: string; externalId: string; transport: string; port: number; state: string }[];
   documents?: { collection: string; engagement?: string; finding?: string; id: string; title: string; revision: number }[];
   settings?: Record<string, unknown>;
   secrets?: Record<string, string>;
@@ -371,6 +372,12 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       return { dismissed: true };
     },
     "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, reason: _reason, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => (!o.finding || r.finding === o.finding) && (!o.report || sameIssue(r, o.report)) && (!person || person.canTriage || !!r.finding)), o),
+    "inventory.serviceStates": ({ customer, externalIds }: { customer: string; externalIds: string[] }) => {
+      if (inventory.state !== "active" || !inventory.customers.some(c => c.id === customer)) throw refuse("This source cannot compare services here.");
+      const observations = (options.serviceStates ?? []).filter(s => s.customer === customer && externalIds.includes(s.externalId));
+      if (observations.length > 2000) throw refuse("Too many services to compare in one batch.", "conflict");
+      return observations.map(({ externalId, transport, port, state }) => ({ externalId, transport, port, state }));
+    },
     "inventory.source": () => {
       const { targets: _, ...source } = inventory;
       return source;

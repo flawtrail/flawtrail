@@ -169,6 +169,30 @@ describe.skipIf(!hasDb)("a plugin and the asset inventory", () => {
   });
   afterAll(() => closeDb());
 
+  it("only compares services on this source's own external IDs in an authorized schedule", async () => {
+    await rules({ customers: [aster], sees: "auto", creates: "auto" });
+    const elevated = scope({ package: { manifest: { ...manifest, permissions: ["write:inventory", "read:inventory-services"] } } });
+    const input = { customer: aster, externalIds: ["vm/1", "unmapped"] };
+    const compare = (s: object, customer = aster) => ask(s, "inventory.serviceStates", { ...input, customer });
+    const assetId = (await asset("8.8.4.4")).id;
+    const observed = { assetId, firstSeenAt: new Date(), lastSeenAt: new Date(), transport: "tcp", state: "open", name: "internal" };
+    await db.InventoryService.create({ ...observed, port: 8888 });
+    await db.InventoryService.create({ ...observed, port: 9999, sourceId: (await source()).id });
+    expect((await compare(elevated)).value).toEqual([]);
+    const given = await report({ assets: [{ type: "ip", value: "8.8.4.4", externalId: "vm/1", seen: false }] });
+    expect(given.error).toBeUndefined();
+    expect((await compare(elevated)).value).toEqual([{ externalId: "vm/1", port: 8888, transport: "tcp", state: "open" }]);
+    expect((await compare(scope())).error).toBeDefined();
+    expect((await compare({ ...elevated, kind: "call" })).error).toBeDefined();
+    expect((await compare(elevated, orbit)).error).toBeDefined();
+    await rules({ customers: [aster, orbit] });
+    expect((await compare(elevated, orbit)).value).toEqual([]);
+    await rules({ types: ["domain"] });
+    expect((await compare(elevated)).value).toEqual([]);
+    await rules({ types: [] }, { state: "paused" });
+    expect((await compare(elevated)).error).toBeDefined();
+  });
+
   it("lets plugins add directed dependencies within their grant and protects maintained links", async () => {
     const web = { type: "domain", value: "portal.aster-shipping.com" } as const;
     const host = { type: "host", value: "portal-01" } as const;

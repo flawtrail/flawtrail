@@ -125,4 +125,7 @@ export function refusedAt(level: ToolLevel | undefined, method: PluginMethod, ar
 const OPENING: ReadonlySet<PluginRunKind> = new Set(["panel", "widget", "check", "review"]);
 const DECISIONS: ReadonlySet<PluginMethod> = new Set(["triage.accept", "inbox.dismiss", "inventory.report"]);
 /** Why a run of this kind may not make this call: what somebody decides, or has to pay for, takes more than opening a page that the plugin has something on. */
-export const refusedInKind = (kind: PluginRunKind, method: PluginMethod): string | null => (OPENING.has(kind) && DECISIONS.has(method) ? "That is somebody's decision, so it can't happen while a page opens. Do it when they press a button." : null);
+export function refusedInKind(kind: PluginRunKind, method: PluginMethod): string | null {
+  if (method === "inventory.serviceStates" && kind !== "schedule") return "Service comparisons are available during a scheduled sync only.";
+  return OPENING.has(kind) && DECISIONS.has(method) ? "That is somebody's decision, so it can't happen while a page opens. Do it when they press a button." : null;
+}
