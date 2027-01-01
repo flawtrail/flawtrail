@@ -1,0 +1,19 @@
+{
+  "name": "@flawtrail/whiteboards",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@flawtrail/plugin-kit": "workspace:*",
+    "@excalidraw/excalidraw": "^0.18.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0"
+  },
+  "scripts": {
+    "pack:plugin": "node scripts/pack.ts"
+  }
+}

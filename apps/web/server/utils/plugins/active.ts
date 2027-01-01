@@ -39,7 +39,8 @@ export function openVersion(v: { sha256: string; file: string }): OpenPlugin | n
   }
   if (read.hash !== v.sha256) return null;
   if (parsed.size >= KEEP) parsed.delete(parsed.keys().next().value!);
-  const plugin = { ...read.package, images: Object.keys(read.package.images) };
+  // Load the UI bundle only when serving a frame. Never send it to the backend or keep it in the cache.
+  const plugin = { ...read.package, application: undefined, images: Object.keys(read.package.images) };
   parsed.set(v.sha256, plugin);
   return plugin;
 }

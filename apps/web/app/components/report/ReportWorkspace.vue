@@ -246,26 +246,59 @@ const editors = shallowRef<Record<string, Editor>>({});
 const activeId = ref<string | null>(null);
 const activeEditor = computed<Editor | null>(() => (activeId.value ? (editors.value[activeId.value] ?? null) : null));
 const { views: pluginViews } = usePlugins();
-const boardsEnabled = computed(() => !engagement.value.pluginsExcluded && pluginViews("engagement").some(v => v.plugin.whiteboards));
-const pickingBoard = ref(false);
+const providers = computed(() => engagement.value.pluginsExcluded ? [] : pluginViews("sidebar").flatMap(({ plugin, view }) =>
+  plugin.snapshots.filter(s => s.view === view.id).map(s => ({ plugin, view, label: s.label, collection: s.collection, prefix: [plugin.id, view.id, s.collection].join("/") + "/" }))));
+type Provider = (typeof providers.value)[number];
+const source = computed(() => {
+  const key = inspecting.value?.attrs.pluginSource;
+  if (!editable.value || typeof key !== "string") return;
+  const provider = providers.value.find(p => key.startsWith(p.prefix));
+  const document = provider && key.slice(provider.prefix.length);
+  if (provider && document && /^[\w-]{1,64}$/.test(document)) return { provider, document, href: "/plugins/" + provider.plugin.id + "/" + provider.view.id + "?at=" + document };
+});
+const picker = shallowRef<{ provider: Provider; document?: string }>();
+const preview = shallowRef<{ document: string; url: string; title: string; file: File }>();
+const choosing = computed({ get: () => !!picker.value, set: v => { if (!v) picker.value = undefined; } });
+watch(picker, () => { preview.value = undefined; });
 const inserting = ref(false);
-async function snapshot(boardId: string, replace = false) {
-  const editor = activeEditor.value;
-  if (!editor || !editable.value || inserting.value) return;
+// A plugin may propose a raster image. Only the host can approve and persist a report asset.
+async function propose(document: string, png: Blob) {
+  const selected = picker.value;
+  if (!selected || preview.value || (selected.document && selected.document !== document)) throw new Error("Invalid selection.");
+  const { plugin, collection } = selected.provider;
+  const record = await $fetch<{ engagementId: string; title: string }>("/api/plugins/" + plugin.id + "/documents/" + collection + "/" + document);
+  if (record.engagementId !== id.value) throw new Error("Choose a document from this engagement.");
+  const header = new DataView(await png.slice(0, 24).arrayBuffer());
+  if (header.byteLength < 24 || header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a || header.getUint32(16) > 4096 || header.getUint32(20) > 4096) throw new Error("Invalid PNG.");
+  const bitmap = await createImageBitmap(png);
+  const canvas = window.document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const image = await new Promise<Blob | null>(done => canvas.toBlob(done, "image/png"));
+  if (image && picker.value === selected) preview.value = { document, title: record.title, url: canvas.toDataURL(), file: new File([image], record.title + ".png", { type: "image/png" }) };
+}
+async function snapshot() {
+  const editor = activeEditor.value, selected = picker.value, proposal = preview.value;
+  if (!editor || !editable.value || inserting.value || !selected || !proposal) return;
   inserting.value = true;
   const engagementId = id.value;
+  const { title, document, file } = proposal;
+  const pluginSource = selected.provider.prefix + document;
+  const replace = !!selected.document;
   try {
-    const { boardFigure } = await import("../whiteboard/figure");
-    const figure = await boardFigure(boardId, engagementId);
-    if (editor !== activeEditor.value || !editable.value || (replace && inspecting.value?.attrs.boardId !== boardId)) {
-      toast.error($t('plugins.boards.selection'));
+    const { id: assetId } = await uploadAsset(file, "image", engagementId);
+    const figure = { assetId, alt: title, caption: title, pluginSource };
+    if (selected !== picker.value || id.value !== engagementId || editor !== activeEditor.value || !editable.value || (replace && inspecting.value?.attrs.pluginSource !== pluginSource)) {
+      toast.error($t('plugins.documents.selection'));
       return;
     }
     const chain = editor.chain().focus();
     if (replace) chain.updateFigure({ assetId: figure.assetId }).run();
     else chain.insertFigure(figure).run();
-    pickingBoard.value = false;
-    toast.success(replace ? $t('plugins.boards.refreshed') : $t('plugins.boards.inserted'));
+    picker.value = undefined;
+    toast.success(replace ? $t('plugins.documents.refreshed') : $t('plugins.documents.inserted'));
   } catch (e) { toast.error(errorMessage(e)); }
   finally { inserting.value = false; }
 }
@@ -616,10 +649,10 @@ function openPrint(opts: { version?: number; drafts?: boolean } = {}) {
   window.open(`/print/${id.value}${qs ? `?${qs}` : ""}`, "_blank");
 }
 const menu = computed<MenuEntry[]>(() => [
-  ...(boardsEnabled.value && editable.value ? [{ label: $t('plugins.boards.insertAction'), icon: "shapes", onSelect: () => {
-    if (activeEditor.value) pickingBoard.value = true;
+  ...(editable.value ? providers.value.map(p => ({ label: p.label, icon: p.view.icon, onSelect: () => {
+    if (activeEditor.value) picker.value = { provider: p };
     else toast.error("Click in a report section first.");
-  } }] : []),
+  } })) : []),
   { label: "Open print view", icon: "printer", onSelect: () => openPrint({ drafts: layout.value.drafts }) },
   { label: "Download PDF", icon: "file-down", shortcut: "Mod+Shift+E", onSelect: () => downloadLive("pdf") },
   ...(can("reports.word") ? [{ label: "Download as Word", icon: "pencil-line", onSelect: () => downloadLive("docx") }] : []),
@@ -794,6 +827,11 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
       </div>
     </div>
 
+    <div v-if="source && !wide" class="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-panel px-3 py-2">
+      <a class="text-sm text-accent" target="_blank" rel="noopener" :href="source.href">{{ $t("plugins.documents.edit") }}</a>
+      <Button icon="refresh-cw" size="xs" :loading="inserting" @click="picker = source">{{ $t("plugins.documents.refresh") }}</Button>
+    </div>
+
     <!-- State of the report -->
     <div v-if="liveFailed && canWrite" class="flex shrink-0 items-center gap-2 border-b border-line bg-[var(--sk-attention-soft)] px-4 py-1.5 text-xs text-warning">
       <Icon name="cloud-off" :size="14" />
@@ -878,7 +916,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         <PaneDivider v-model="previewWidth" label="Resize page preview" v-bind="previewLimits" :room="columns.room" :controls="previewId" @reset="layout.previewShare = null" />
         <div class="flex min-w-0 flex-1 flex-col">
           <section v-if="aboveThePages && activeEditor" class="sk-scroll max-h-1/2 shrink-0 overflow-y-auto border-b border-line bg-panel" aria-label="Block">
-            <ReportBlock :editor="activeEditor" :node="inspecting!" :section="titleOf(activeId)" :field-defs="data!.fields" :boards="boardsEnabled && editable" :busy="inserting" @refresh="snapshot($event, true)" />
+            <ReportBlock :editor="activeEditor" :node="inspecting!" :section="titleOf(activeId)" :field-defs="data!.fields" :source="source" :busy="inserting" @refresh="source && (picker = source)" />
           </section>
           <section :id="previewId" ref="previewHost" class="sk-preview sk-scroll min-h-0 flex-1 overflow-y-auto" aria-label="Page preview">
             <div class="sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-panel/95 pl-4 pr-1.5 text-xs font-semibold text-muted backdrop-blur">
@@ -932,7 +970,7 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
         </div>
         <div class="sk-scroll min-h-0 flex-1 overflow-y-auto">
           <template v-if="layout.panel === 'inspect'">
-            <ReportBlock v-if="inspecting && activeEditor" :editor="activeEditor" :node="inspecting" :section="titleOf(activeId)" :field-defs="data!.fields" :boards="boardsEnabled && editable" :busy="inserting" @refresh="snapshot($event, true)" />
+            <ReportBlock v-if="inspecting && activeEditor" :editor="activeEditor" :node="inspecting" :section="titleOf(activeId)" :field-defs="data!.fields" :source="source" :busy="inserting" @refresh="source && (picker = source)" />
             <EmptyState v-else compact icon="component" title="Nothing selected" description="Select a component or an image in a section to change its settings. Type {{ in the text to insert a component." />
           </template>
           <ReportComments
@@ -1051,9 +1089,12 @@ const outlineSections = computed(() => sectionInputs.value.map((s) => ({ id: s.i
 
     <LazyReportLinkDialog v-if="engagement.access.canShare" v-model:version="sharing" :engagement="engagement" />
 
-    <Dialog v-model:open="pickingBoard" :title="$t('plugins.boards.insert')" size="xl" :description="$t('plugins.boards.chooseDiagram')">
-      <div v-if="inserting" class="p-6 text-sm">{{ $t('plugins.boards.preparing') }}</div>
-      <LazyWhiteboardGallery v-else-if="pickingBoard" :engagement-id="id" compact picker @pick="snapshot" />
+    <Dialog v-model:open="choosing" :title="picker?.provider.label || ''" size="xl" :description="$t('plugins.documents.choose')">
+      <div v-if="preview" class="space-y-3 p-4">
+        <img :src="preview.url" :alt="preview.title" class="max-h-[50vh] w-full object-contain" />
+        <Button variant="primary" :loading="inserting" @click="snapshot">{{ picker?.document ? $t('plugins.documents.refresh') : picker?.provider.label }}</Button>
+      </div>
+      <div v-else-if="picker" class="h-[60vh]"><PluginView :plugin="picker.provider.plugin" :view="picker.provider.view" :place="{ engagementId: id }" :snapshot="{ collection: picker.provider.collection, document: picker.document }" :on-snapshot="propose" /></div>
     </Dialog>
     <Dialog :open="!!removing" title="Delete this section?" size="sm" @update:open="(o) => !o && (removing = null)">
       <p class="text-sm text-ink-2">

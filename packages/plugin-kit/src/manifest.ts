@@ -9,6 +9,7 @@ import { TOOL_NAME_MAX, toolName, toolSchema } from "./tools.ts";
 
 /** The version of the plugin API. Goes up when something existing changes or goes away. */
 export const PLUGIN_API = 1;
+export const MAX_PACKAGE_BYTES = 36 * 1024 * 1024;
 
 export const PLUGIN_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 /** Words Flawtrail uses in its own addresses under /api/plugins. */
@@ -68,13 +69,14 @@ export const manifestSchema = z
     category: z.enum(["tickets", "messages", "scanners", "bounty", "export", "intelligence", "tools", "other"]).default("other"),
 
     permissions: z.array(z.enum(ALL_PLUGIN_PERMISSIONS)).max(20).default([]),
-    /** Native surface. Only the host can open the documents or render the editor. */
-    whiteboards: z.strictObject({
-      libraries: z.array(z.strictObject({
-        name: line(40),
-        items: z.array(z.strictObject({ name: line(48), icon, color: z.string().regex(/^#[a-fA-F0-9]{6}$/) })).min(1).max(32),
-      })).max(12),
-    }).optional(),
+    /** All views share one browser bundle. Omitted for classic screens. */
+    application: z.literal(true).optional(),
+    collections: z.array(z.strictObject({
+      id, owners: z.array(z.enum(["customer", "engagement", "finding"])).min(1).max(3),
+      history: z.boolean().default(false),
+      fields: z.record(id, z.enum(["string", "number", "boolean", "array", "object"])).refine(fields => Object.keys(fields).length <= 64),
+      snapshot: z.strictObject({ view: id, label: line(80) }).optional(),
+    })).min(1).max(12).optional(),
     hosts: z.array(host).max(20).default([]),
     settings: z.array(settingSchema).max(40).default([]),
 
@@ -144,7 +146,7 @@ export const manifestSchema = z
           title: line(60),
           icon: icon.default("blocks"),
           /** settings: a page behind the plugin's own page in Settings, for whoever manages plugins. */
-          place: z.enum(["sidebar", "engagement", "finding", "settings"]),
+          place: z.enum(["customer", "sidebar", "engagement", "finding", "settings"]),
           /** What it shows, in one sentence, under its title. For a screen in the menu. */
           about: line(160).optional(),
           audience,
@@ -177,10 +179,18 @@ export const manifestSchema = z
     const settings = new Map(m.settings.map((s) => [s.key, s]));
     if (settings.size !== m.settings.length) say(["settings"], "Two settings have the same key.");
 
-    if (m.whiteboards && (m.id !== "whiteboards" || m.views.some((v) => v.place === "settings" || v.audience !== "team") ||
-      !m.views.some((v) => v.place === "sidebar" && v.id === "boards"))) {
-      say(["whiteboards"], "Whiteboards require the whiteboards plugin, a boards sidebar and team screens.");
-    }
+    if (m.application && !m.views.length) say(["application"], "An application needs a screen.");
+    const collections = new Set<string>();
+    m.collections?.forEach((c, i) => {
+      const problem = (s: string) => say(["collections", i], s);
+      if (collections.has(c.id)) problem("Duplicate collection.");
+      collections.add(c.id);
+      for (const permission of ["read:documents", ...c.owners.map(o => "read:" + o + "s")] as const) {
+        if (!m.permissions.some(p => p === permission)) problem("Missing permission " + permission);
+      }
+      if (c.snapshot && !m.views.some(v => v.id === c.snapshot!.view && v.place === "sidebar" && v.audience === "team")) problem("A snapshot needs a team sidebar screen.");
+    });
+    if (m.views.some(v => v.place === "customer") && !m.permissions.includes("read:customers")) say(["views"], "Customer screens require read:customers.");
     m.views.forEach((v, i) => {
       if (v.count && v.place !== "sidebar") say(["views", i, "count"], "Only a screen in the menu shows a number.");
       else if (v.count && !m.calls.includes(v.count)) say(["views", i, "count"], `"${v.count}" isn't in calls.`);

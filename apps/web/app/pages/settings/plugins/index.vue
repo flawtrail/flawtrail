@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { MAX_PACKAGE_BYTES } from "@flawtrail/plugin-kit";
 import { Button, Dialog, EmptyState, Icon, Notice, Segmented, Select, StatusMark, Switch, Tabs, TextField, toast } from "@flawtrail/ui";
 
 // Plugins: what is installed, what can be, and the organisation's rules for
@@ -70,7 +71,7 @@ async function pickFile(e: Event) {
   const file = input.files?.[0];
   input.value = "";
   if (!file) return;
-  if (file.size > 10 * 1024 * 1024) return void toast.error("That file is too large for a plugin");
+  if (file.size > MAX_PACKAGE_BYTES) return void toast.error("That file is too large for a plugin");
   notes.value = "";
   choice.value = { source: "file", file: await file.text() };
 }

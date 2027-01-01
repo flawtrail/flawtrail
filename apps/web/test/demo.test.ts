@@ -22,9 +22,6 @@ const CANT = [
   /^auth\/(login|new-password|passkey|second-step)/,
   /^assets\//,
   /^uploads\//,
-  // Drawings can contain uploaded images and keep previous versions.
-  /^whiteboards\/index\.post$/,
-  /^whiteboards\/\[id\]\/index\.(put|delete)$/,
   /^shared\//,
   /^engagements\/\[id\]\/(links|lock|pdf-password)\//,
   /^engagements\/\[id\]\/keep\.post$/,

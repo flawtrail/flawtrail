@@ -9,6 +9,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
   let port;
   let next = 1;
   let measure = () => {};
+  let save = null;
   let went = () => {};
   const waiting = new Map();
   const ask = async (type, data) => {
@@ -61,6 +62,10 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
       removeEventListener("message", first);
       port = e.ports[0];
       port.onmessage = ({ data }) => {
+        if (data.type === "save") {
+          const done = (ok) => data.reply.postMessage(ok === true);
+          return Promise.resolve().then(() => save ? save() : true).then(done, () => done(false));
+        }
         if (data.type === "theme") return theme(data.theme);
         if (data.type === "page") return page(data.page);
         if (data.type === "at") return went(data.at);
@@ -68,7 +73,7 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
         const w = waiting.get(data.id);
         if (!w) return;
         waiting.delete(data.id);
-        if (data.error) w.reject(new Error(data.error));
+        if (data.error) w.reject(Object.assign(new Error(data.error), { status: data.status }));
         else w.resolve(data.value);
       };
       theme(e.data.theme);
@@ -81,10 +86,17 @@ export const VIEW_RUNTIME = /* js */ String.raw`(() => {
   Object.defineProperty(globalThis, "flawtrail", {
     value: Object.freeze({
       ready,
+      documents: (collection, operation, options = {}) => ask("documents", { collection, operation, options }),
+      snapshot: (document, png) => ask("snapshot", { document, png }),
+      exportFile: (name, data) => ask("exportFile", { name, data }),
       call: (name, input) => ask("call", { name, input: input === undefined ? null : JSON.parse(JSON.stringify(input)) }),
       toast: (message, tone = "success") => void ask("toast", { message: String(message), tone }).catch(() => undefined),
       open: (href) => void ask("open", { href: String(href) }).catch(() => undefined),
       go: (at, { replace = false } = {}) => void ask("go", { at: String(at), replace: !!replace }).catch(() => undefined),
+      unsaved: (callback) => {
+        save = callback;
+        void ready.then(() => port.postMessage({ type: "dirty", value: !!callback }));
+      },
       onGo: (draw) => void (went = draw),
       assign: ({ engagement = "", person = "" } = {}) => ask("assign", { engagement: String(engagement), person: String(person) }),
       timeAway: () => ask("timeAway", {}),

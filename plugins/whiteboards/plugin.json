@@ -9,7 +9,15 @@
   "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/whiteboards",
   "icon": "shapes",
   "category": "tools",
-  "permissions": [],
+  "permissions": [
+    "read:documents",
+    "write:documents",
+    "read:engagements",
+    "read:findings",
+    "read:drafts",
+    "read:document-links",
+    "read:customers"
+  ],
   "views": [
     {
       "id": "boards",
@@ -29,63 +37,63 @@
       "place": "finding",
       "title": "Whiteboards",
       "icon": "shapes"
+    },
+    {
+      "id": "customer",
+      "title": "Whiteboards",
+      "icon": "shapes",
+      "place": "customer"
     }
   ],
-  "whiteboards": {
-    "libraries": [
-      {
-        "name": "Networking",
-        "items": [
-          { "name": "Internet", "icon": "globe", "color": "#2563eb" },
-          { "name": "Load balancer", "icon": "workflow", "color": "#2563eb" },
-          { "name": "Firewall", "icon": "shield", "color": "#2563eb" },
-          { "name": "Server", "icon": "server", "color": "#2563eb" },
-          { "name": "Router", "icon": "network", "color": "#2563eb" },
-          { "name": "VPN", "icon": "lock", "color": "#2563eb" },
-          { "name": "Workstation", "icon": "monitor", "color": "#2563eb" },
-          { "name": "Phone", "icon": "smartphone", "color": "#2563eb" },
-          { "name": "Users", "icon": "users", "color": "#2563eb" }
-        ]
+  "application": true,
+  "collections": [
+    {
+      "id": "default",
+      "owners": [
+        "customer",
+        "engagement",
+        "finding"
+      ],
+      "history": true,
+      "fields": {
+        "elements": "array",
+        "files": "object",
+        "background": "string"
       },
-      {
-        "name": "AWS",
-        "items": [
-          { "name": "VPC", "icon": "cloud", "color": "#bc6307" },
-          { "name": "EC2", "icon": "cpu", "color": "#bc6307" },
-          { "name": "S3", "icon": "box", "color": "#bc6307" },
-          { "name": "RDS", "icon": "database", "color": "#bc6307" },
-          { "name": "Lambda", "icon": "workflow", "color": "#bc6307" },
-          { "name": "IAM", "icon": "key-round", "color": "#bc6307" },
-          { "name": "API Gateway", "icon": "webhook", "color": "#bc6307" },
-          { "name": "CloudFront", "icon": "globe", "color": "#bc6307" }
-        ]
-      },
-      {
-        "name": "Azure",
-        "items": [
-          { "name": "Virtual network", "icon": "network", "color": "#0078d4" },
-          { "name": "Virtual machine", "icon": "server", "color": "#0078d4" },
-          { "name": "Storage", "icon": "box", "color": "#0078d4" },
-          { "name": "Azure SQL", "icon": "database", "color": "#0078d4" },
-          { "name": "Functions", "icon": "workflow", "color": "#0078d4" },
-          { "name": "Entra ID", "icon": "users", "color": "#0078d4" },
-          { "name": "Key Vault", "icon": "key-round", "color": "#0078d4" },
-          { "name": "App Service", "icon": "app-window", "color": "#0078d4" }
-        ]
-      },
-      {
-        "name": "Kubernetes",
-        "items": [
-          { "name": "Cluster", "icon": "cloud", "color": "#7c3aed" },
-          { "name": "Node", "icon": "server", "color": "#7c3aed" },
-          { "name": "Namespace", "icon": "layers", "color": "#7c3aed" },
-          { "name": "Pod", "icon": "box", "color": "#7c3aed" },
-          { "name": "Ingress", "icon": "globe", "color": "#7c3aed" },
-          { "name": "Service", "icon": "workflow", "color": "#7c3aed" },
-          { "name": "Secret", "icon": "lock", "color": "#7c3aed" },
-          { "name": "Volume", "icon": "database", "color": "#7c3aed" }
-        ]
+      "snapshot": {
+        "view": "boards",
+        "label": "Insert whiteboard"
       }
-    ]
-  }
+    }
+  ],
+  "tools": [
+    {
+      "id": "list_boards",
+      "title": "List engagement whiteboards",
+      "description": "List the diagrams saved directly on an engagement with titles, revisions and links to open them. Does not return images or canvas data.",
+      "level": "read",
+      "input": [
+        {
+          "key": "engagement",
+          "type": "engagement",
+          "label": "Engagement",
+          "description": "The engagement whose diagrams to list."
+        }
+      ]
+    },
+    {
+      "id": "finding_boards",
+      "title": "List finding whiteboards",
+      "description": "Find whiteboards saved on a specific finding. Returns titles, revisions and links to open them. Does not return images or canvas data.",
+      "level": "read",
+      "input": [
+        {
+          "key": "finding",
+          "type": "finding",
+          "label": "Finding",
+          "description": "The finding whose diagrams to list."
+        }
+      ]
+    }
+  ]
 }

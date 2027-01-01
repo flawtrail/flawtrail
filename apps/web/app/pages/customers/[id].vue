@@ -96,8 +96,8 @@ const when = (e: Engagement) => {
             <div v-if="c.theme" class="flex items-center gap-1.5"><dt class="text-muted">Report theme</dt><dd>{{ c.theme.name }}</dd></div>
           </dl>
         </div>
-        <div class="flex items-center gap-2">
-          <LinkButton v-if="views('sidebar').some(v => v.plugin.whiteboards)" :to="'/plugins/whiteboards/boards?customer=' + c.id" icon="shapes" size="sm" variant="secondary">{{ $t('plugins.boards.title') }}</LinkButton>
+        <div class="flex flex-wrap items-center gap-2">
+          <LinkButton v-for="{ plugin, view } in views('customer')" :key="plugin.id + view.id" :to="'/plugins/' + plugin.id + '/' + view.id + '?customer=' + c.id" :icon="view.icon" size="sm" variant="secondary">{{ view.title }}</LinkButton>
           <Button v-if="c.access.canManage" size="sm" variant="secondary" icon="pencil-line" @click="editing = true">Edit</Button>
           <Button v-if="c.access.canPlan && !c.archived" size="sm" variant="primary" icon="plus" @click="planning = true">New engagement</Button>
           <Menu v-if="menu.length" :items="menu" placement="bottom-end" width="w-72"><Button size="sm" variant="ghost" square icon="ellipsis" aria-label="More actions" /></Menu>

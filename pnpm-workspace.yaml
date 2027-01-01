@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - plugins
+  - plugins/*
 
 # Dependencies whose install scripts may run (pnpm blocks the rest).
 # puppeteer downloads the Chrome the PDF worker drives.

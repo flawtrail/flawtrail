@@ -42,7 +42,7 @@
     // The report themes are built with the plugins. CI refuses one that isn't on record.
     "@flawtrail/plugins#build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/themes/**", "$TURBO_ROOT$/plugins/*/app/**", "$TURBO_ROOT$/plugins/*/plugin.json", "$TURBO_ROOT$/plugins/*/src/**", "$TURBO_ROOT$/plugins/*/scripts/**", "$TURBO_ROOT$/plugins/*/package.json", "$TURBO_ROOT$/plugins/*/README.md", "$TURBO_ROOT$/plugins/*/CHANGELOG.md", "$TURBO_ROOT$/plugins/*/icon.svg", "$TURBO_ROOT$/plugins/*/screenshots/**"],
       "env": ["CI"],
       "outputs": ["dist/**"]
     },

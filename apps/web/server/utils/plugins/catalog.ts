@@ -80,7 +80,11 @@ export async function bundledPlugins(): Promise<Bundled[]> {
     index.map(async ({ id, sha256, notes = "" }) => {
       const text = await shippedFile(`${id}.json`);
       if (!text || hashOf(text) !== sha256) return null;
-      return { package: readPackage(text).package, sha256, text, notes };
+      const pkg = readPackage(text).package;
+      // Keep the listing small. Reload a large application only when selected.
+      const stored = pkg.application ? "" : text;
+      delete pkg.application;
+      return { package: pkg, sha256, text: stored, notes };
     }),
   );
   shipped = { index: text, plugins: read.filter((p) => p !== null) };
@@ -327,7 +331,11 @@ export async function openChoice(choice: PluginChoice): Promise<PluginFile> {
 }
 
 async function fetchOffered(from: Offer, v: OfferedVersion): Promise<string> {
-  if (v.source === "bundled") return (await bundledPlugins()).find((p) => p.sha256 === v.sha256)!.text;
+  if (v.source === "bundled") {
+    const item = (await bundledPlugins()).find(p => p.sha256 === v.sha256);
+    if (!item) throw notFound("That version");
+    return item.text || (await shippedFile(item.package.manifest.id + ".json")) || "";
+  }
   if (v.source === "folder") return (await folderPlugins()).plugins.find((p) => p.sha256 === v.sha256)?.text ?? "";
   try {
     if (v.source === "repository") {

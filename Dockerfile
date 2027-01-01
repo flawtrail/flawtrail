@@ -48,14 +48,14 @@ COPY packages/theme-kit/package.json packages/theme-kit/
 COPY packages/vscode/package.json packages/vscode/
 COPY packages/plugin-kit/package.json packages/plugin-kit/
 COPY packages/telemetry/package.json packages/telemetry/
-COPY plugins/package.json plugins/
+COPY plugins/ plugins/
 # A flat node_modules: the server bundle must find every package by its bare
 # name (pnpm's isolated layout makes the bundler fall back to store paths that
 # don't exist in .output). The lockfile is the same either way.
 RUN echo "nodeLinker: hoisted" >> pnpm-workspace.yaml
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts \
-      --filter "@flawtrail/web..." --filter "@flawtrail/worker..." --filter "@flawtrail/db..." --filter "@flawtrail/plugins..." --filter flawtrail
+      --filter "@flawtrail/web..." --filter "@flawtrail/worker..." --filter "@flawtrail/db..." --filter "@flawtrail/plugins..." --filter "./plugins/*..." --filter flawtrail
 
 # ── Build: what Prisma makes of the schema, and the Nuxt server bundle ──
 FROM deps AS build

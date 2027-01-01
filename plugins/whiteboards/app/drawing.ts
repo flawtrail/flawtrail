@@ -6,22 +6,18 @@ export type Shape = { name: string; color: string; icon: string };
 export type Board = {
   unchanged: false;
   id: string; title: string; revision: number; content: Drawing; author: string; label: string;
-  writable: boolean; libraries: { name: string; items: Shape[] }[];
+  writable: boolean; engagementId: string | null;
 };
-export const endpoint = "/api/whiteboards";
+import { t } from "./adapter";
 export function templates() { return [
-  { name: $t('plugins.boards.blank'), icon: "plus" },
-  { name: $t('plugins.boards.service'), icon: "workflow" },
-  { name: $t('plugins.boards.network'), icon: "network" },
-  { name: $t('plugins.boards.login'), icon: "lock" },
+  { name: t('blank'), icon: "plus" },
+  { name: t('service'), icon: "workflow" },
+  { name: t('network'), icon: "network" },
+  { name: t('login'), icon: "lock" },
 ]; }
 
 export async function engine() {
-  // This server-only diagnostic stays English for developers. The editor runs only in the browser.
-  if (import.meta.server) throw new Error("Excalidraw requires a browser");
-  (window as Window & { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = location.origin + "/_whiteboard/";
-  const [sdk] = await Promise.all([import("@excalidraw/excalidraw"), import("@excalidraw/excalidraw/index.css")]);
-  return sdk;
+  return import("@excalidraw/excalidraw");
 }
 
 export type Engine = Awaited<ReturnType<typeof engine>>;
@@ -80,7 +76,7 @@ export async function exportDrawing(scene: Drawing, format: "png" | "svg" | "exc
   if (format === "excalidraw") {
     return new Blob([sdk.serializeAsJSON(opts.elements, opts.appState, opts.files, "local")], { type: "application/json" });
   }
-  if (!opts.elements.length) throw new Error($t('plugins.boards.addFirst'));
+  if (!opts.elements.length) throw new Error(t('addFirst'));
   if (format === "svg") {
     // Snapshots are illustrations, never links to private workspace records.
     const svg = await sdk.exportToSvg({ ...opts, elements: opts.elements.map(e => ({ ...e, link: null })) });
@@ -90,11 +86,11 @@ export async function exportDrawing(scene: Drawing, format: "png" | "svg" | "exc
 }
 
 export async function importDrawing(file: File): Promise<Drawing> {
-  if (file.size > 16 * 1024 * 1024) throw new Error($t('plugins.boards.smaller'));
+  if (file.size > 16 * 1024 * 1024) throw new Error(t('smaller'));
   const data = await file.text().then(JSON.parse).catch(() => null);
   if (data?.type !== "excalidraw" || !Array.isArray(data.elements) || data.elements.length > 10000 ||
     Object.values(data.files ?? {}).some(f => !/^data:image\/(png|jpeg|webp|gif);base64,/.test((f as BinaryFileData)?.dataURL))) {
-    throw new Error($t('plugins.boards.drawing'));
+    throw new Error(t('drawing'));
   }
   const sdk = await engine();
   return {
@@ -115,9 +111,9 @@ export function node(name: string, x: number, y: number, color: string) {
 export async function starter(index: number): Promise<Drawing> {
   const sdk = await engine();
   const sets = [
-    [$t("plugins.boards.app"), $t("plugins.boards.gateway"), $t("plugins.boards.services"), $t("plugins.boards.db"), $t("plugins.boards.queue"), $t("plugins.boards.worker")],
-    [$t("plugins.boards.internet"), $t("plugins.boards.firewall"), $t("plugins.boards.balance"), $t("plugins.boards.subnet"), "VPN", $t("plugins.boards.admin")],
-    [$t("plugins.boards.browser"), $t("plugins.boards.signIn"), $t("plugins.boards.provider"), $t("plugins.boards.verify"), $t("plugins.boards.session"), $t("plugins.boards.dashboard")],
+    [t("app"), t("gateway"), t("services"), t("db"), t("queue"), t("worker")],
+    [t("internet"), t("firewall"), t("balance"), t("subnet"), "VPN", t("admin")],
+    [t("browser"), t("signIn"), t("provider"), t("verify"), t("session"), t("dashboard")],
   ];
   const positions = index === 3 ? [[0, 0], [260, 0], [520, 0], [520, 170], [260, 170], [0, 170]]
     : index === 2 ? [[0, 100], [260, 100], [520, 100], [780, 100], [260, 270], [520, 270]]
@@ -138,4 +134,12 @@ export async function starter(index: number): Promise<Drawing> {
     };
   });
   return { elements: sdk.convertToExcalidrawElements([...boxes, ...edges]), files: {}, background: "#ffffff" };
+}
+
+// Stored scenes and imported files are untrusted, including old revisions.
+export function validate(scene: Drawing): Drawing {
+  if (!Array.isArray(scene?.elements) || scene.elements.length > 10000 || !/^#[a-f0-9]{6}$/i.test(scene.background) ||
+    scene.elements.some(e => !e || !["rectangle","diamond","ellipse","text","line","arrow","freedraw","image","frame"].includes(e.type) || ![e.x, e.y, e.width, e.height].every(Number.isFinite)) ||
+    !scene.files || Object.values(scene.files).some(file => !/^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/]+=*$/i.test(file?.dataURL))) throw new Error(t("drawing"));
+  return { ...scene, elements: scene.elements.map(e => e.link && !/^\/(systems|findings|api\/assets)\/[\w-]+$/.test(e.link) ? { ...e, link: null } : e) };
 }

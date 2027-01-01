@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { iconProblem } from "./icon.ts";
-import { explainIssue, manifestSchema, needsWords, versionSchema, worksIn, type PluginManifest } from "./manifest.ts";
+import { MAX_PACKAGE_BYTES, explainIssue, manifestSchema, needsWords, versionSchema, worksIn, type PluginManifest } from "./manifest.ts";
 
 // A plugin travels as one JSON file: the manifest, the backend code, its
 // screens, its icon and its README with pictures, readable by anyone who opens
@@ -9,7 +9,10 @@ import { explainIssue, manifestSchema, needsWords, versionSchema, worksIn, type 
 // files, never names or versions.
 
 export const PACKAGE_FORMAT = "flawtrail-plugin/1";
-export const MAX_PACKAGE_BYTES = 4 * 1024 * 1024;
+const MB = 1024 * 1024;
+const CLASSIC_BYTES = 4 * MB;
+const APP_FORMAT = "flawtrail-plugin/2";
+export { MAX_PACKAGE_BYTES };
 export const PACKAGE_ENDING = ".flawtrail-plugin.json";
 export const MAX_IMAGE_BYTES = 1024 * 1024;
 /** Where a picture is inside the plugin's folder: screenshots/panel.png. Never outside it. */
@@ -17,7 +20,8 @@ export const IMAGE_PATH = /^[\w-][\w.-]*(?:\/[\w-][\w.-]*)*\.(?:png|jpe?g|webp|g
 
 const view = z.strictObject({ html: z.string().max(512 * 1024), css: z.string().max(512 * 1024), script: z.string().max(2 * 1024 * 1024) });
 const packageSchema = z.strictObject({
-  format: z.literal(PACKAGE_FORMAT, { error: "This isn't a Flawtrail plugin." }),
+  application: z.strictObject({ script: z.string().min(1), css: z.string() }).optional(),
+  format: z.literal([PACKAGE_FORMAT, APP_FORMAT], { error: "This isn't a Flawtrail plugin." }),
   manifest: manifestSchema,
   server: z.string().max(3 * 1024 * 1024),
   views: z.record(z.string(), view),
@@ -55,21 +59,26 @@ const minimum = (json: unknown) => versionSchema.safeParse((json as { manifest?:
 
 /** Reads a plugin file. With `flawtrail`, the version that is going to run it, one made for a newer Flawtrail is refused. */
 export function readPackage(text: string, flawtrail?: string): { package: PluginPackage; hash: string } {
-  if (Buffer.byteLength(text, "utf8") > MAX_PACKAGE_BYTES) throw new PackageError(`A plugin can be at most ${MAX_PACKAGE_BYTES / 1024 / 1024} MB.`);
+  const bytes = Buffer.byteLength(text, "utf8");
+  if (bytes > MAX_PACKAGE_BYTES) throw new PackageError("A plugin can be at most " + MAX_PACKAGE_BYTES / MB + " MB.");
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
     throw new PackageError("This isn't a plugin file: it isn't JSON.");
   }
+  if (bytes > CLASSIC_BYTES && (json as { format?: unknown } | null)?.format !== APP_FORMAT) throw new PackageError("A classic plugin can be at most 4 MB.");
   const min = minimum(json);
   if (flawtrail && min && !worksIn(flawtrail, min)) throw new PackageError(needsWords(min));
   const r = packageSchema.safeParse(json);
   if (!r.success) throw new PackageError(explainIssue(r.error, "The plugin").replace(/^The plugin manifest\.?/, "The manifest ").replace(/ +/g, " ").slice(0, 300));
   const p = r.data;
   const views = p.manifest.views.map((v) => v.id).sort();
-  if (p.manifest.whiteboards && (p.server.trim() || Object.values(p.views).some(v => v.html || v.css || v.script))) {
-    throw new PackageError("Whiteboard screens are rendered by Flawtrail and cannot include code.");
+  if (!!p.application !== !!p.manifest.application || !!p.application !== (p.format === APP_FORMAT)) throw new PackageError("Missing or unexpected browser application.");
+  if (p.application) {
+    const { application, ...rest } = p;
+    if (Object.values(p.views).some(v => v.html || v.css || v.script)) throw new PackageError("Application screens use only the shared bundle.");
+    if (Buffer.byteLength(JSON.stringify(rest)) > CLASSIC_BYTES || Buffer.byteLength(application.script) > 16 * MB || Buffer.byteLength(application.css) > 16 * MB) throw new PackageError("Plugin code or assets exceed their size limit.");
   }
   const given = Object.keys(p.views).sort();
   if (views.join() !== given.join()) throw new PackageError(`The screens in the manifest (${views.join(", ") || "none"}) and in the file (${given.join(", ") || "none"}) aren't the same.`);
@@ -85,8 +94,8 @@ export function readPackage(text: string, flawtrail?: string): { package: Plugin
 }
 
 /** The file for a plugin. The same content always gives the same bytes, so anyone can rebuild it and compare. */
-export function writePackage(p: { manifest: unknown; server: string; views: Record<string, PluginView>; readme?: string; iconSvg?: string; images?: Record<string, string> }): string {
+export function writePackage(p: { application?: PluginPackage["application"]; manifest: unknown; server: string; views: Record<string, PluginView>; readme?: string; iconSvg?: string; images?: Record<string, string> }): string {
   const views = Object.fromEntries(Object.keys(p.views).sort().map((k) => [k, { html: p.views[k]!.html, css: p.views[k]!.css, script: p.views[k]!.script }]));
   const images = Object.entries(p.images ?? {}).sort(([a], [b]) => (a < b ? -1 : 1));
-  return `${JSON.stringify({ format: PACKAGE_FORMAT, manifest: p.manifest, server: p.server, views, readme: p.readme ?? "", ...(p.iconSvg && { iconSvg: p.iconSvg }), ...(images.length && { images: Object.fromEntries(images) }) }, null, 1)}\n`;
+  return `${JSON.stringify({ format: p.application ? APP_FORMAT : PACKAGE_FORMAT, application: p.application, manifest: p.manifest, server: p.server, views, readme: p.readme ?? "", ...(p.iconSvg && { iconSvg: p.iconSvg }), ...(images.length && { images: Object.fromEntries(images) }) }, null, 1)}\n`;
 }
