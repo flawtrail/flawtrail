@@ -103,7 +103,7 @@ export function checkDocument(ctx: CollectionAccess, data: unknown) {
     Object.entries(fields).some(([k, type]) => {
       const v = value.data[k];
       return !Object.hasOwn(value.data, k) || v === null || (Array.isArray(v) ? "array" : typeof v) !== type;
-    })) throw createError({ statusCode: 400, statusMessage: "Invalid collection record." });
-  if (Buffer.byteLength(JSON.stringify(value.data)) > 20 * 1024 * 1024) throw createError({ statusCode: 413, statusMessage: "Document too large." });
+    })) throw sayError(400, "documents.invalid");
+  if (Buffer.byteLength(JSON.stringify(value.data)) > 20 * 1024 * 1024) throw sayError(413, "documents.tooLarge");
   return value.data;
 }

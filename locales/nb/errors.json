@@ -170,6 +170,8 @@
   },
   "onlyToDownload": "Dette er en fil til nedlasting. Den kan ikke vises på en side.",
   "documents": {
+    "invalid": "Innholdet i dokumentet stemmer ikke med feltene i samlingen.",
+    "tooLarge": "Dokumentet er for stort. Reduser størrelsen til 20 MiB eller mindre.",
     "missing": "Dokumentet er ikke tilgjengelig.",
     "readOnly": "Her kan du bare lese dokumenter.",
     "conflict": "En nyere versjon av dokumentet er tilgjengelig.",
