@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { buildPlugin } from "../src/build.ts";
 import { manifestSchema } from "../src/manifest.ts";
 import { closeSandboxes, testPlugin, type TestOptions } from "../src/testing.ts";
 
@@ -56,6 +57,35 @@ describe("the example in the docs", () => {
       expect(p.seen.requests).toEqual([]);
     }
   });
+});
+
+it("leaves inventoryLink out of existing plugin bundles that do not use it", async () => {
+  const { text } = await buildPlugin(folder(`
+    import { definePlugin } from "@flawtrail/plugin-kit";
+    export default definePlugin({ schedules: { async look(_, f) { await f.inventory.source(); } } });
+  `));
+  expect(text).not.toMatch(/inventoryLink|INVENTORY_RELATIONS|authenticates_with/);
+});
+
+it("bundles and runs inventoryLink inside a sandboxed plugin", async () => {
+  const p = await testPlugin(folder(`
+    import { definePlugin, inventoryLink, INVENTORY_RELATIONS } from "@flawtrail/plugin-kit";
+    export default definePlugin({
+      schedules: {
+        async look(_, f) {
+          if (!INVENTORY_RELATIONS.includes("uses")) throw Error("missing link kind");
+          await f.inventory.report({ customer: "aster", run: "release-1", assets: [
+            inventoryLink({ type: "application", value: "Portal" }, "uses", { type: "application", value: "Payments" })
+          ] });
+        }
+      }
+    });
+  `), { inventory });
+  await p.schedule("look");
+  expect(p.seen.inventory).toMatchObject([{ customer: "aster", assets: [{
+    type: "application", value: "Portal", seen: false,
+    relations: [{ kind: "uses", to: { type: "application", value: "Payments" } }],
+  }] }]);
 });
 
 describe("the harness", () => {

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { PluginEventName } from "./events.ts";
-import type { InventoryAsset, InventoryLookup, InventoryReported, InventorySource, InventoryTarget } from "./inventory.ts";
+import type { InventoryAsset, InventoryLookup, InventoryReference, InventoryReported, InventorySource, InventoryTarget } from "./inventory.ts";
 import type { actionResult, checkResult, exportResult, hookResult, importResult, panelResult, PluginEvidence, PluginIssue, PluginReport, reviewResult, widgetResult } from "./results.ts";
 import type { Target } from "./scope.ts";
 import type { SettingValue } from "./settings.ts";
@@ -10,7 +10,23 @@ import type { RequestState, ToolInput } from "./tools.ts";
 // types; the second argument is always `flawtrail`, the way back into Flawtrail.
 
 export type * from "./inventory.ts";
-export { inventoryLink, INVENTORY_RELATIONS } from "./inventory.ts";
+
+// api.ts is the complete runtime module bundled into plugins. Keep imports type-only.
+export const INVENTORY_RELATIONS = ["resolves_to", "runs_on", "published_by", "part_of", "uses", "authenticates_with", "stores_in", "communicates_with"] as const;
+export type InventoryRelationKind = (typeof INVENTORY_RELATIONS)[number];
+
+/**
+ * One directed dependency for inventory.report. A relationship on its own
+ * doesn't establish when the application was last running. For several links
+ * from one asset you can put them together in its relations array.
+ */
+export function inventoryLink(from: InventoryReference & { network?: string }, kind: InventoryRelationKind, to: InventoryReference, observedAt?: string): InventoryAsset {
+  return {
+    type: from.type, value: from.value, ...(from.network && { network: from.network }), seen: false,
+    relations: [{ kind, to: { type: to.type, value: to.value }, ...(observedAt && { observedAt }) }],
+  };
+}
+
 type Severity = "critical" | "high" | "medium" | "low" | "info";
 export type RemediationStatus = "open" | "in_progress" | "ready_for_retest" | "resolved" | "risk_accepted" | "false_positive";
 
