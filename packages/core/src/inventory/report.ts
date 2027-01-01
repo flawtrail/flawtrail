@@ -39,7 +39,6 @@ export const softwareSchema = z.object({
     .max(50)
     .optional(),
 });
-export type SoftwareReport = z.infer<typeof softwareSchema>;
 
 export const certificateSchema = z.object({
   sha256: z.string().transform((s) => s.replaceAll(":", "").toLowerCase()).pipe(z.string().regex(/^[0-9a-f]{64}$/, "A SHA-256 fingerprint has 64 hex digits")),

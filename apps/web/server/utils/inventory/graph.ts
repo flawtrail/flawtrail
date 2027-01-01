@@ -75,13 +75,22 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
   }
   addAsset({ ...asset, seen: asset.lastSeenAt?.toISOString() });
   const activeLink = at ? sql`r."firstSeenAt" <= ${at} AND (r."endedAt" IS NULL OR r."endedAt" > ${at})` : sql`r."endedAt" IS NULL`;
-  const activeService = at ? sql`s."firstSeenAt" <= ${at} AND (s."goneAt" IS NULL OR s."goneAt" > ${at})` : sql`s.state = 'open'`;
+  // The first retained change after the cutoff describes the state at the
+  // cutoff. A later reopen clears goneAt, so the current row alone is insufficient.
+  // Read the asset's changes once, not once per port.
+  const serviceHistory = at ? sql`
+    LEFT JOIN (
+      SELECT DISTINCT ON (what) what, before->>'state' AS state
+      FROM "InventoryChange" WHERE "assetId" = ${id} AND kind = 'service' AND "observedAt" > ${at}
+      ORDER BY what, "observedAt", at, id
+    ) past ON past.what = s.port::text || '/' || s.transport` : sql``;
+  const activeService = at ? sql`s."firstSeenAt" <= ${at} AND COALESCE(past.state, s.state) = 'open'` : sql`s.state = 'open'`;
   const columns = sql`"InventoryAsset".id, "InventoryAsset".type, "InventoryAsset".key, "InventoryAsset".name, "InventoryAsset".exposure, "InventoryAsset".state`;
   const fields = { id: "text", type: "text", key: "text", name: "text", exposure: "text", state: "text" } as const;
   const linked = (parents: string[], deeper: boolean) => db.rows(sql`
-    SELECT p.id AS parent, x.* FROM unnest(${parents}::text[]) p(id)
+    SELECT p.id AS parent, x.id, x.type, x.key, x.name, x.exposure, x.state, x.link, x.kind, x.origin FROM unnest(${parents}::text[]) p(id)
     CROSS JOIN LATERAL (
-      SELECT other.*, links.link, links.kind, links."fromId" AS origin
+      SELECT other.*, links.link, links.kind, links."fromId" AS origin, links."toId", links.held, links."lastSeenAt"
       FROM (
         SELECT r.id AS link, r.held, r."lastSeenAt", r."fromId", r."toId", r.kind, CASE WHEN r."fromId" = p.id THEN r."toId" ELSE r."fromId" END AS peer
         FROM "InventoryRelation" r
@@ -98,7 +107,9 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
       ) other
       ORDER BY links.held DESC, CASE WHEN links.held THEN links."lastSeenAt" END DESC, links."fromId", links."toId", links.kind
       ${deeper ? sql`LIMIT 2` : page}
-    ) x ORDER BY p.id, x.id, x.kind, x.origin`, { ...fields, link: "text", kind: "text", parent: "text", origin: "text" });
+    ) x
+    -- Keep the lookahead row last until take() has removed it.
+    ORDER BY p.id, x.held DESC, CASE WHEN x.held THEN x."lastSeenAt" END DESC, x.origin, x."toId", x.kind`, { ...fields, link: "text", kind: "text", parent: "text", origin: "text" });
   function link(r: Awaited<ReturnType<typeof linked>>[number]) {
     addAsset(r);
     connect(idOf(r.origin), idOf(r.origin === r.parent ? r.id : r.parent), r.kind as RelationKind, r.link);
@@ -142,7 +153,7 @@ export async function assetGraph(user: SessionUser, asset: Asset, q: Query) {
     if (!services || (!all && q.view !== "services" && q.view !== "routes")) return;
     const routes = q.view === "routes";
     if (routes && (!endpoints || !q.serviceId || at)) throw sayError(404, "inventory.routeMissing");
-    const rows = await db.rows(sql`SELECT s.id, s.name, s.port, s.transport FROM "InventoryService" s
+    const rows = await db.rows(sql`SELECT s.id, s.name, s.port, s.transport FROM "InventoryService" s ${serviceHistory}
       WHERE s."assetId" = ${id} AND ${activeService} ${routes ? sql`AND s.id = ${q.serviceId}` : sql``}
       ORDER BY s.transport, s.port ${routes ? sql`LIMIT 1` : page}`, { id: "text", port: "int", transport: "text", name: "text" });
     const ports = take("services", rows);

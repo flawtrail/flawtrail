@@ -1,62 +1,54 @@
 <script setup lang="ts">
-import { TextField } from "@flawtrail/ui";
+import { LoadingText, SearchField } from "@flawtrail/ui";
 import type { AssetType } from "@flawtrail/core/inventory";
 
-// Find an asset of a customer by typing a part of its address or name, and choose it.
-const props = defineProps<{ customer: string; /** Only these kinds. */ types?: readonly AssetType[]; except?: string[] }>();
+const props = defineProps<{ customer: string; types?: readonly AssetType[]; except?: string[] }>();
 const emit = defineEmits<{ pick: [asset: AssetRow] }>();
 const query = ref("");
-const results = ref<AssetRow[]>([]);
-const active = ref(0);
+const text = computed(() => query.value.trim());
+const rows = shallowRef<AssetRow[]>([]);
 const searching = ref(false);
 const failed = ref(false);
-const listId = useId();
-let timer: ReturnType<typeof setTimeout> | undefined;
-let asked = 0;
 const SHOWN = 8;
-watch(query, (q) => {
-  clearTimeout(timer);
-  const mine = ++asked;
-  if (q.trim().length < 2) {
-    results.value = [];
-    searching.value = false;
-    return;
-  }
-  searching.value = true;
-  timer = setTimeout(async () => {
-    const found = await api<{ items: AssetRow[] }>("/api/inventory/assets", { quiet: true, query: { customer: props.customer, q: q.trim(), state: "any", type: props.types?.join(",") || undefined, sort: "address", per: SHOWN + 4 } }).catch(() => null);
-    if (mine !== asked) return;
-    failed.value = !found;
-    results.value = (found?.items ?? []).filter((a) => !props.except?.includes(a.id)).slice(0, SHOWN);
-    active.value = 0;
-    searching.value = false;
+const items = computed(() => rows.value.filter(a => !props.except?.includes(a.id)).slice(0, SHOWN)
+  .map(asset => ({ asset, id: asset.id, label: asset.name || asset.key })));
+
+// Clear choices synchronously. The previous search must never be selectable
+// while a new request is waiting for the debounce or a network response.
+watch([text, () => props.customer, () => props.types?.join(",")], ([q, customer, type], _, cleanup) => {
+  rows.value = [];
+  failed.value = false;
+  searching.value = q.length >= 2;
+  if (!searching.value) return;
+  const request = new AbortController();
+  const timer = setTimeout(async () => {
+    try {
+      const result = await api<{ items: AssetRow[] }>("/api/inventory/assets", {
+        quiet: true, signal: request.signal, query: { customer, q, state: "any", type: type || undefined, sort: "address", per: SHOWN + 4 },
+      });
+      if (!request.signal.aborted) rows.value = result.items;
+    } catch {
+      if (!request.signal.aborted) failed.value = true;
+    } finally {
+      if (!request.signal.aborted) searching.value = false;
+    }
   }, 180);
-});
-onBeforeUnmount(() => clearTimeout(timer));
-function pick(a: AssetRow) {
-  emit("pick", a);
+  cleanup(() => { clearTimeout(timer); request.abort(); });
+}, { flush: "sync" });
+function pick(id: string) {
+  const item = items.value.find(i => i.id === id);
+  if (!item || searching.value) return;
+  emit("pick", item.asset);
   query.value = "";
-}
-function onKey(e: KeyboardEvent) {
-  if (!results.value.length) return;
-  const n = results.value.length;
-  if (e.key === "ArrowDown") active.value = (active.value + 1) % n;
-  else if (e.key === "ArrowUp") active.value = (active.value + n - 1) % n;
-  else if (e.key === "Enter") pick(results.value[active.value]!);
-  else if (e.key === "Escape") query.value = "";
-  else return;
-  e.preventDefault();
-  e.stopPropagation();
 }
 </script>
 
 <template>
-  <!-- What it finds pushes down what comes after: it is used in dialogs, which would cut off a list on top. -->
-  <div @keydown="onKey">
-    <TextField v-model="query" icon="search" :placeholder="$t('inventory.picker.placeholder')" :aria-label="$t('inventory.picker.label')" :choices="results.length ? { list: listId, active: `${listId}-${active}` } : {}" autocomplete="off" autofocus />
-    <ul v-if="results.length" :id="listId" class="mt-1 rounded-md border border-line bg-panel p-1" role="listbox" :aria-label="$t('inventory.picker.label')">
-      <li v-for="(a, i) in results" :id="`${listId}-${i}`" :key="a.id" role="option" :aria-selected="i === active" class="sk-item" @mouseenter="active = i" @click="pick(a)"><AssetName :asset="a" /></li>
-    </ul>
-    <p v-else-if="query.trim().length >= 2 && !searching" role="status" class="mt-1 text-xs text-muted">{{ failed ? $t("inventory.picker.failed") : $t("inventory.picker.none", { q: query.trim() }) }}</p>
+  <div>
+    <SearchField v-model="query" inline autofocus :items="items" :placeholder="$t('inventory.picker.placeholder')" :label="$t('inventory.picker.label')" @take="pick($event.id)">
+      <template #item="{ item }"><AssetName :asset="item.asset" /></template>
+    </SearchField>
+    <LoadingText v-if="searching" class="mt-1">{{ $t("app.filter.loading") }}</LoadingText>
+    <p v-else-if="text.length >= 2 && !items.length" role="status" class="mt-1 text-xs text-muted">{{ failed ? $t("inventory.picker.failed") : $t("inventory.picker.none", { q: text }) }}</p>
   </div>
 </template>

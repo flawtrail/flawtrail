@@ -1,7 +1,7 @@
 import type { AssetReport, SourceRules } from "@flawtrail/core/inventory";
 import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db } from "../client";
-import { addImage, approve, assetFields, byHand, deliver, liveOf, setRedacted, sourceFor, takeIn, targetOf, USUALLY_TAKEN, type NewImage, type Source } from "../inventory";
+import { addImage, approve, assetFields, byHand, deliver, liveOf, setRedacted, sourceFor, takeIn, targetOf, USUALLY_TAKEN, type Source } from "../inventory";
 import { addInventoryDefaults } from "../inventory/policy";
 import { addAll, startsWith, there } from "../query";
 import { sql } from "../sql";

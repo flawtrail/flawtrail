@@ -1,4 +1,4 @@
-import { appliesTo, canonical, sameValue, type AssetType } from "@flawtrail/core/inventory";
+import { appliesTo, canonical, type AssetType } from "@flawtrail/core/inventory";
 import { and } from "@prisma/orm-postgres/orm-client";
 import type { Db, ModelName, Row } from "../client";
 import { newId } from "../ids";
@@ -17,8 +17,6 @@ import { grouped } from "./settle";
 // stays on the one that was kept.
 
 type Asset = Row<"InventoryAsset">;
-/** Every source adds to these; the others are one answer. */
-const LISTS = ["tags", "tagsOff", "names"];
 /** A row as PostgreSQL writes it in Json. Dates have one length less when they are whole seconds, and still sort as text. */
 type Raw = Record<string, unknown> & { id: string };
 

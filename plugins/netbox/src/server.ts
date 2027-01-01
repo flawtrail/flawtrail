@@ -91,12 +91,13 @@ async function apply(f: Flawtrail, state: State, m: Mapping, source: InventorySo
   const plan = prepare(entries, site, prefix, source.fields);
   const before = state.previous.find(p => p.id === m.id && p.customer === m.customer);
   const delta = changes(before && await restore<Baseline>(f, before.snapshot), plan.snapshot);
-  let review = 0, rejected = 0, problems = 0;
+  let review = 0, rejected = 0, problems = 0, links = 0;
   // Targets precede dependents, so crossing delivery boundaries is safe.
   for (let start = 0; start < plan.assets.length; start += 200) {
     if (!(await current(f, state))) throw Error("The sync was stopped.");
     const assets = plan.assets.slice(start, start + 200);
     const r = await f.inventory.report({ customer: m.customer, run: `${state.job}/${m.id}/${start}`, assets });
+    links += r.linked ?? 0;
     review += r.review;
     rejected += r.rejected;
     problems += r.problems.length;
@@ -125,7 +126,7 @@ async function apply(f: Flawtrail, state: State, m: Mapping, source: InventorySo
     }));
     await f.storage.set(samples.key + "." + samples.parts++, rows, { ttl: 90 * 86400 });
   }
-  return { ...m, counts: plan.counts, assets: plan.assets.length, links: plan.links, drift: drift.length, changes: delta.length,
+  return { ...m, counts: plan.counts, assets: plan.assets.length, links, drift: drift.length, changes: delta.length,
     review, rejected, problems, snapshot, samples };
 }
 

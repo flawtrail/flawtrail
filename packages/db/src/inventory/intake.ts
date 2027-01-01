@@ -49,7 +49,7 @@ export interface Delivery {
   onProgress?: (done: number, counts: IntakeCounts) => Promise<void> | void;
 }
 export interface Taken {
-  counts: IntakeCounts;
+  counts: IntakeCounts & { linked?: number };
   results: IntakeResult[];
   would: Would[];
 }
@@ -141,6 +141,9 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
   nth.clear();
   counts.rejected = results.length;
   const made = new Set<string>();
+  // Only a plugin asks how many explicit dependencies were accepted. Keep
+  // delivery totals separate from counts of created or updated assets.
+  const linked = d.source.kind === "plugin" && !d.preview ? new Set<string>() : undefined;
   const would: Would[] = [];
   const known = await context(db, d);
   for (const { domains, others } of rounds) {
@@ -153,7 +156,7 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
             async (tx) => {
               // One at a time for each customer: two sources that see the same new address at once would both make it.
               await tx.run(sql`SELECT pg_advisory_xact_lock(hashtext(${`inventory:${d.customerId ?? "own"}`}))`);
-              const chunk = new Chunk(tx, d, known, part, made);
+              const chunk = new Chunk(tx, d, known, part, made, would, linked);
               const planned = await chunk.plan();
               await chunk.write();
               return planned;
@@ -175,7 +178,7 @@ export async function takeIn(db: Db, d: Delivery): Promise<Taken> {
     }
     results.sort((a, b) => a.at - b.at);
   }
-  return { counts, results, would };
+  return { counts: linked?.size ? { ...counts, linked: linked.size } : counts, results, would };
 }
 
 function readOne(raw: unknown, at: number, d: Delivery, now: Date): Wanted | IntakeResult {
@@ -305,6 +308,7 @@ class Chunk {
     /** What this delivery made by now, or would have made, and what it asked about all of it. */
     private readonly made: Set<string>,
     private readonly would: Would[] = [],
+    private readonly linked?: Set<string>,
   ) {}
 
   private get source() {
@@ -1006,11 +1010,11 @@ class Chunk {
     for (const p of this.pointsAt) {
       const spaces = p.network === undefined ? [...this.spaces.values()].filter((s) => s.kind === "internal") : [this.space(p.network)];
       const ids = spaces.flatMap((s) => this.ids.get(`${s.id} ${p.type} ${p.key}`) ?? []);
-      if (ids.length === 1) this.relation(p.draft, ids[0]!, p.kind, p.at);
+      if (ids.length === 1) this.relation(p.draft, ids[0]!, p.kind, p.at, !!p.w);
       else if (!p.quiet) p.w!.why.push(ids.length ? `${p.key} is in more than one network` : `${p.key} isn't in the inventory, so it can't be tied to it`);
     }
   }
-  private relation(from: Draft, toId: string, kind: RelationKind, at: Date) {
+  private relation(from: Draft, toId: string, kind: RelationKind, at: Date, explicit = false) {
     if (from.row.id === toId) return;
     const key = `${from.row.id} ${toId} ${kind}`;
     const old = this.relations.get(key);
@@ -1019,6 +1023,7 @@ class Chunk {
     const planned = this.out.relations.get(key);
     // It was over after that.
     const endedAt = old?.endedAt && at <= old.endedAt ? old.endedAt : null;
+    if (explicit && !endedAt) this.linked?.add(key);
     if ((!old || old.endedAt) && !planned && !endedAt) this.changed(from, "relation", kind, null, this.drafts.get(toId)?.row.key ?? toId, at);
     if (old && (!old.endedAt || endedAt) && at <= old.lastSeenAt && at >= old.firstSeenAt) return;
     const previous = (old?.data ?? {}) as { inactive?: { start: string; end: string }[] };

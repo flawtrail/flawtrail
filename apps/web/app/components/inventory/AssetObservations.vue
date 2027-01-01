@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Select, toast } from "@flawtrail/ui";
+import { Badge, Button, EmptyState, LoadingText, Select, toast } from "@flawtrail/ui";
 import type { observations } from "../../../server/utils/inventory/observations";
 
 type Page = Awaited<ReturnType<typeof observations>>;
@@ -83,17 +83,14 @@ onBeforeUnmount(() => controller?.abort());
       <h2 class="text-base font-semibold">{{ $t("inventory.observations.title") }}</h2>
       <Select v-model="filter" class="min-w-44 max-sm:w-full" :options="filters" :aria-label="$t('inventory.observations.filter')" />
     </div>
-    <div v-if="failed" role="alert" class="flex flex-wrap items-center gap-3 text-sm">
-      {{ $t("inventory.observations.failed") }}
-      <Button icon="refresh-cw" @click="load(selected)">{{ $t("inventory.graph.retry") }}</Button>
-    </div>
-    <p v-if="loading && !selected" role="status" class="text-sm text-muted">{{ $t("inventory.observations.load") }}</p>
-    <p v-else-if="!failed && !result?.items.length" class="rounded-xl border border-line p-8 text-center text-muted">{{ $t("inventory.observations.none") }}</p>
+    <LoadFailed v-if="failed" compact :title="$t('inventory.observations.failed')" :again="() => load(selected)" />
+    <LoadingText v-else-if="loading && !selected">{{ $t("inventory.observations.load") }}</LoadingText>
+    <EmptyState v-else-if="!result?.items.length" compact :title="$t('inventory.observations.none')" />
     <article v-for="item in result?.items" :key="item.id" class="min-w-0 rounded-xl border border-line bg-panel [overflow-wrap:anywhere]">
       <header class="flex flex-wrap items-center gap-2 px-4 pt-4">
         <span v-if="item.port" class="rounded-md bg-sunken px-2 py-1 font-mono text-xs font-semibold">{{ item.port }}/{{ item.transport }}</span>
         <h3 class="min-w-0 flex-1 text-sm font-semibold">{{ item.title }}</h3>
-        <span class="ml-auto rounded-full px-2.5 py-1 text-xs font-medium" :class="item.status === 'open' ? 'bg-warning-soft text-warning' : item.status === 'resolved' ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent-text'">{{ item.status === "open" ? $t("inventory.observations.needsReview") : status(item.status) }}</span>
+        <Badge class="ml-auto" :tone="item.status === 'open' ? 'warning' : item.status === 'resolved' ? 'success' : 'accent'">{{ item.status === "open" ? $t("inventory.observations.needsReview") : status(item.status) }}</Badge>
       </header>
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 pt-2 text-xs text-muted">
         <span class="font-medium text-ink-2">{{ item.source }}</span>
@@ -125,7 +122,7 @@ onBeforeUnmount(() => controller?.abort());
             <p class="mt-1 text-ink-2">{{ entry.details.expected }} → {{ entry.details.observed }}</p>
           </li>
         </ol>
-        <p v-if="loading" role="status" class="text-muted">{{ $t("inventory.observations.load") }}</p>
+        <LoadingText v-if="loading">{{ $t("inventory.observations.load") }}</LoadingText>
         <Button v-if="detail?.nextHistoryPage" :disabled="loading" @click="load(item.id, detail.nextHistoryPage)">{{ $t("inventory.observations.more") }}</Button>
       </div>
     </article>

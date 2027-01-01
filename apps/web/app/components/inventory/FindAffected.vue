@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ADVISORY_MAX, type ReadAdvisory } from "@flawtrail/core";
 import { readPorts, readRanges, writeSoftware, type Bounds } from "@flawtrail/core/inventory";
-import { Button, Checkbox, Dialog, ErrorText, Icon, Select, TextArea, TextField, toast } from "@flawtrail/ui";
+import { Button, TextButton, Checkbox, Dialog, ErrorText, Icon, Select, TextArea, TextField, toast } from "@flawtrail/ui";
 import type { InternalApi } from "nitropack/types";
 
 // A new vulnerability is announced: which of our hosts have it? The assistant can read the products and versions out of the
@@ -256,7 +256,7 @@ onBeforeUnmount(() => abort?.abort());
                 </div>
               </li>
             </ul>
-            <button v-if="rows(g).length < g.hosts.items.length" type="button" class="mt-2 text-sm text-accent-text hover:underline" @click="whole.push(g.key)">{{ $t("inventory.ask.showMore", { count: g.hosts.items.length - rows(g).length }) }}</button>
+            <TextButton v-if="rows(g).length < g.hosts.items.length" class="mt-2 text-sm text-accent-text hover:underline" @click="whole.push(g.key)">{{ $t("inventory.ask.showMore", { count: g.hosts.items.length - rows(g).length }) }}</TextButton>
             <p v-else-if="g.hosts.total > g.hosts.items.length" class="mt-2 text-xs text-muted">{{ $t("inventory.ask.first", { count: g.hosts.items.length }) }}</p>
           </template>
         </section>

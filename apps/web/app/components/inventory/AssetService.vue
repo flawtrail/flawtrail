@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TextButton } from "@flawtrail/ui";
 // What is known about one service, under its row.
 const props = defineProps<{ asset: AssetDetail; service: AssetService }>();
 const s = computed(() => props.service);
@@ -34,7 +35,7 @@ const day = (d: string) => formatDate(d, { day: "numeric", month: "short", year:
       <dd class="flex flex-col gap-1"><span v-for="p in pages" :key="p.id" class="flex flex-wrap items-baseline gap-x-3"><span class="font-mono text-[0.78125rem] text-ink [overflow-wrap:anywhere]">{{ p.where }}</span><span v-if="p.status" class="text-muted tabular-nums">{{ p.status }}</span><span v-if="p.title" class="text-ink-2">{{ p.title }}</span><span v-if="p.technologies.length" class="text-muted">{{ p.technologies.join(", ") }}</span></span></dd>
     </template>
     <template v-if="evidence.length"><dt>{{ $t("inventory.ports.evidence", { count: evidence.length }) }}</dt><dd class="flex flex-col gap-1"><span v-for="(e, i) in evidence" :key="i" class="[overflow-wrap:anywhere]"><span class="text-ink-2">{{ e.product }}</span><span class="ml-3 text-muted">{{ e.text }}</span></span></dd></template>
-    <template v-if="s.banner"><dt>{{ $t("inventory.ports.banner") }}</dt><dd><pre class="rounded-sm bg-sunken px-3 py-2 font-mono text-[0.75rem] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">{{ banner }}</pre><button v-if="long" type="button" class="mt-1 min-h-6 text-muted hover:text-ink hover:underline" :aria-expanded="whole" @click="whole = !whole">{{ $t(whole ? "inventory.ports.bannerLess" : "inventory.ports.bannerAll") }}</button></dd></template>
+    <template v-if="s.banner"><dt>{{ $t("inventory.ports.banner") }}</dt><dd><pre class="rounded-sm bg-sunken px-3 py-2 font-mono text-[0.75rem] whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">{{ banner }}</pre><TextButton v-if="long" class="mt-1 min-h-6 text-muted hover:text-ink hover:underline" :aria-expanded="whole" @click="whole = !whole">{{ $t(whole ? "inventory.ports.bannerLess" : "inventory.ports.bannerAll") }}</TextButton></dd></template>
     <template v-if="s.fingerprints?.length"><dt>{{ $t("inventory.ports.fingerprints") }}</dt><dd class="flex flex-col gap-1"><span v-for="f in s.fingerprints" :key="f.kind + f.value" class="flex flex-wrap gap-x-3"><span class="uppercase text-muted">{{ f.kind }}</span><span class="font-mono text-[0.75rem] text-ink-2 [overflow-wrap:anywhere]">{{ f.value }}</span></span></dd></template>
     <template v-if="findings.length">
       <dt>{{ $t("inventory.ports.findings") }}</dt>

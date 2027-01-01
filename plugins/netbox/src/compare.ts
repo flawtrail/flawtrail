@@ -51,14 +51,12 @@ export function prepare(rows: Entry[], site: string, prefix: string, fields: str
   }
   const assets: InventoryAsset[] = [];
   const snapshot: Baseline[] = [];
-  let links = 0;
   for (const e of byKey.values()) {
     const a = asset(e, site, prefix, fields);
     const parent = e.parent && byKey.get(e.parent);
     if (parent) {
       const to = asset(parent, site, prefix, fields);
       a.relations = [{ kind: e.kind === "addresses" ? "part_of" : "runs_on", to: { type: to.type, value: to.value } }];
-      links++;
     }
     assets.push(a);
     const details: Record<string, string> = {};
@@ -68,7 +66,7 @@ export function prepare(rows: Entry[], site: string, prefix: string, fields: str
     for (const [k, v] of Object.entries(values)) if (v) details[k] = v;
     snapshot.push({ key: e.key, value: e.value, id: e.id, kind: e.kind, details });
   }
-  return { byKey, expected, assets, snapshot, links, counts };
+  return { byKey, expected, assets, snapshot, counts };
 }
 
 export function changes(before: Baseline[] | undefined, next: Baseline[]) {
@@ -85,8 +83,13 @@ export function changes(before: Baseline[] | undefined, next: Baseline[]) {
       const renamed = previous.value !== row.value;
       const fields = [...new Set([...Object.keys(previous.details), ...Object.keys(row.details)])]
         .filter(k => previous.details[k] !== row.details[k]);
-      if (renamed || fields.length) out.push({ ...base, issue: "Changed",
-        before: renamed ? previous.value : detail(previous, fields), after: renamed ? row.value : detail(row, fields) });
+      if (renamed || fields.length) {
+        const describe = (record: Baseline) => [
+          ...(renamed ? [record.value] : []),
+          ...(fields.length ? [detail(record, fields)] : []),
+        ].join("  /  ");
+        out.push({ ...base, issue: "Changed", before: describe(previous), after: describe(row) });
+      }
     }
     old.delete(row.key);
   }

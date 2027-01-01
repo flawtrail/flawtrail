@@ -7,7 +7,7 @@ import { loadedLanguages } from "@flawtrail/i18n";
 import { and, anyOf, contains, everything, hasSome, holds, isEmpty, joined, lacks, matches, not, nothing, only, or, saysMatch, sql, startsWith, type On, type Where } from "@flawtrail/db";
 import type { ServiceData } from "@flawtrail/db/inventory";
 import type { SessionUser } from "../auth";
-import { LIST_KINDS, OWNERS, isChange, isHosted, listRules, ownersSeen, within, type Filters, type ListRules } from "../inventory";
+import { LIST_KINDS, isChange, isHosted, listRules, ownersSeen, within, type Filters, type ListRules } from "../inventory";
 import { imagesFor } from "./images";
 import { softwareCalled, systemsCalled } from "./software";
 

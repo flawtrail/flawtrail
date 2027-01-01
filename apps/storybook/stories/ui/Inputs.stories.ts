@@ -70,12 +70,15 @@ export const SearchField = show(
     <SearchField v-model="text" v-model:open="open" :items="found" label="Search IP or hostname" help="Write a part of a name or an address, or a filter:" shortcut="/" @take="(i) => ((text = i.id), (open = false))">
       <template #item="{ item }"><span class="min-w-0 flex-1 truncate">{{ item.label }}</span><span class="shrink-0 font-mono text-xs text-muted">{{ item.id }}</span></template>
     </SearchField>
+    <SearchField v-model="choice" :items="choices" inline label="Choose a filter" placeholder="Type to filter" @take="(i) => choice = i.label" />
     <SearchField model-value="nothing like it" :items="[]" label="Search IP or hostname" />
   </div>`,
   () => {
     const text = ref("");
     const items = [{ id: "port:443", label: "Open port" }, { id: "service:SSH", label: "Service" }, { id: "software:nginx", label: "Software" }, { id: "tag:PCI", label: "Tag" }];
-    return { text, open: ref(false), found: computed(() => items.filter((i) => `${i.label} ${i.id}`.toLowerCase().includes(text.value.toLowerCase()))) };
+    const choice = ref("");
+    const matches = (query: string) => items.filter((i) => `${i.label} ${i.id}`.toLowerCase().includes(query.toLowerCase()));
+    return { text, choice, open: ref(false), found: computed(() => matches(text.value)), choices: computed(() => matches(choice.value)) };
   },
 );
 

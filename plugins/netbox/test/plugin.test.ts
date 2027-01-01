@@ -42,6 +42,21 @@ const sync = async (p: Plugin) => {
 };
 
 describe("NetBox", () => {
+  it("counts confirmed dependencies instead of proposed links on partial acceptance", async () => {
+    const p = await create({ inventoryReceipt: { linked: 1, review: 1, rejected: 1 } });
+    await map(p);
+    expect((await sync(p)).results[0]).toMatchObject({ links: 1, review: 1, rejected: 1 });
+    expect(p.seen.inventory[0]!.assets.flatMap(asset => asset.relations ?? [])).toHaveLength(3);
+  });
+
+  it("shows a rename and a change of ports together", async () => {
+    const { changes } = await import("../src/compare.ts");
+    const service = { kind: "services" as const, id: 4, key: "services/4", value: "Payments", details: { ports: "tcp/80" } };
+    const [diff] = changes([service], [{ ...service, value: "Checkout", details: { ports: "tcp/443" } }]);
+    expect(diff?.before).toMatch(/Payments.*tcp\/80/);
+    expect(diff?.after).toMatch(/Checkout.*tcp\/443/);
+  });
+
   it("uses authenticated GETs under the configured path, isolates tenants and reports dependencies without claiming a port is open", async () => {
     const p = await create();
     await map(p);

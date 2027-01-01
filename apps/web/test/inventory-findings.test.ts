@@ -124,6 +124,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("a finding in the inventory", ()
       "inventory/assets/[id]/schemas.get": [{ id: portal, query: { part: "list" } }],
       "inventory/assets/[id]/graph.get": one,
       "inventory/assets/[id]/relationships.get": one,
+      "inventory/assets/[id]/observations.get": one,
       "inventory/assets/[id]/images.get": one,
       "inventory/assets/[id]/index.get": one,
       "inventory/assets/[id]/json.get": one,

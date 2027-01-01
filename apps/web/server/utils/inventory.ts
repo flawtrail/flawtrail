@@ -1,5 +1,5 @@
-import { ASSET_STATES, ENVIRONMENT_FIELD, EXPOSURES, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, domainKey, hiddenTypes, isAssetType, isWho, parseIp, parseNetwork, type AssetField, type AssetType } from "@flawtrail/core/inventory";
-import { and, contains, everything, hasAll, holds, inRanges, isEmpty, not, nothing, or, startsWith, type On, type Row, type Where } from "@flawtrail/db";
+import { ASSET_STATES, OWNER_FIELD, OWN_INVENTORY, TEAM_FIELD, hiddenTypes, type AssetField, type AssetType } from "@flawtrail/core/inventory";
+import { and, everything, holds, inRanges, not, nothing, or, type Row, type Where } from "@flawtrail/db";
 import { assetFields, byHand, inventoryPolicy, keptOf, type By } from "@flawtrail/db/inventory";
 import type { H3Event } from "h3";
 import { z } from "zod";
@@ -163,6 +163,3 @@ export const isChange: Where<"InventoryChange"> = (c) => and(c.kind.notIn(["crea
 export const within = (n: { first: string; last: string }): Where<"InventoryAsset"> => (a) => and(a.ipKey.gte(n.first), a.ipLast.lte(n.last));
 /** The views that are always there. Their names are in locales. */
 export const USUAL_VIEWS: Record<string, Record<string, string>> = { exposed: { kind: "hosts", exposure: "exposed" }, unassigned: { kind: "hosts", owner: "none" }, changed: { kind: "hosts", changed: "7" } };
-
-/** What the lists and forms call the built-in ones: environment has a column of its own on the asset. */
-export const COLUMN_OF: Record<string, "environment"> = { [ENVIRONMENT_FIELD]: "environment" };

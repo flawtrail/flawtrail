@@ -12,6 +12,10 @@ const props = defineProps<{
   label: string;
   /** Above the items. */
   help?: string;
+  /** Show results in the flow of a dialog so they remain inside its focus trap. */
+  inline?: boolean;
+  placeholder?: string;
+  autofocus?: boolean;
   /** The key that leads here. */
   shortcut?: string;
   maxlength?: number;
@@ -49,7 +53,12 @@ function take(id: string | undefined) {
   emit("take", item);
 }
 function enter(e: KeyboardEvent) {
-  if (e.isComposing || (open.value && marked.value)) return;
+  if (e.isComposing || (open.value && marked.value && props.items.some(i => i.id === marked.value))) return;
+  if (props.inline) {
+    e.preventDefault();
+    if (open.value) take(props.items[0]?.id);
+    return;
+  }
   wanted.value = false;
   emit("enter");
 }
@@ -81,17 +90,18 @@ function empty() {
   >
     <Combobox.Control class="sk-input flex items-center gap-2">
       <Icon name="search" :size="15" class="-ml-0.5 shrink-0 text-faint" />
-      <Combobox.Input autocomplete="off" spellcheck="false" :placeholder="label" :aria-label="label" :maxlength="maxlength" class="h-full min-w-0 flex-1 bg-transparent text-ellipsis outline-none" @keydown.enter="enter" />
+      <Combobox.Input autocomplete="off" spellcheck="false" :autofocus="autofocus" :placeholder="placeholder ?? label" :aria-label="label" :maxlength="maxlength" class="h-full min-w-0 flex-1 bg-transparent text-ellipsis outline-none" @keydown.enter="enter" />
       <button v-if="model" type="button" class="-mr-1 grid size-5 shrink-0 place-items-center rounded text-muted hover:bg-hover hover:text-ink max-sm:size-8" :aria-label="$t('ui.search.empty')" @click="empty"><Icon name="x" :size="12" /></button>
       <span v-else-if="shortcut" class="max-lg:hidden" aria-hidden="true"><kbd class="sk-kbd">{{ shortcut }}</kbd></span>
     </Combobox.Control>
-    <Teleport to="body">
-      <Combobox.Positioner>
-        <Combobox.Content class="sk-float sk-pop z-[75] max-h-[min(24rem,60dvh)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto p-1 outline-none">
+    <Teleport to="body" :disabled="inline">
+      <component :is="inline ? 'div' : Combobox.Positioner">
+        <Combobox.Content class="max-h-[min(24rem,60dvh)] overflow-y-auto p-1 outline-none"
+          :class="inline ? 'mt-1 rounded-md border border-line bg-panel' : 'sk-float sk-pop z-[75] w-[min(26rem,calc(100vw-2rem))]'">
           <p v-if="help" class="px-2 pt-1.5 pb-1 text-xs text-muted">{{ help }}</p>
           <Combobox.Item v-for="i in items" :key="i.id" :item="i" class="sk-item"><slot name="item" :item="i">{{ i.label }}</slot></Combobox.Item>
         </Combobox.Content>
-      </Combobox.Positioner>
+      </component>
     </Teleport>
   </Combobox.Root>
 </template>

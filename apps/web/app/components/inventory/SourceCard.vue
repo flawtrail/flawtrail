@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Icon, Menu, Notice, Tag, type MenuEntry } from "@flawtrail/ui";
+import { Button, TextButton, Icon, Menu, Notice, Tag, type MenuEntry } from "@flawtrail/ui";
 
 // One source as this inventory knows it: what it may do, how it goes, and what it sent last.
 const props = defineProps<{ source: SourceOnPage; customer: string; manage: boolean; busy: boolean }>();
@@ -85,7 +85,7 @@ const menu = computed<MenuEntry[]>(() => [
     <div class="border-t border-line px-4 py-3 sm:px-5">
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="text-sm font-medium text-ink">{{ $t("inventory.sources.runs") }}</h3>
-        <button v-if="s.runs.length > 2" type="button" class="min-h-6 text-sm text-accent-text hover:underline" :aria-label="$t('inventory.sources.allRunsOf', { name: s.name })" @click="emit('all')">{{ $t("inventory.sources.allRuns") }}</button>
+        <TextButton v-if="s.runs.length > 2" class="min-h-6 text-sm text-accent-text hover:underline" :aria-label="$t('inventory.sources.allRunsOf', { name: s.name })" @click="emit('all')">{{ $t("inventory.sources.allRuns") }}</TextButton>
       </div>
       <SourceRuns v-if="s.runs.length" :runs="s.runs" />
       <p v-else class="mt-1 text-sm text-muted">{{ $t("inventory.sources.noRuns") }}</p>

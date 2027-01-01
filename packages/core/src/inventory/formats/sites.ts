@@ -3,7 +3,7 @@ import { domainKey } from "../names";
 import { HTTP_METHODS, INVENTORY_LIMITS, type AssetReport, type CertificateReport } from "../report";
 import { isRow, listOf, placeOf, port, texts, time, transport, whole, words, Together, type Building, type Endpoint, type Row, type Service } from "./build";
 import { either, jsonReader } from "./ports";
-import type { Found, ReadOptions, Reader } from "./types";
+import type { Found, Reader } from "./types";
 import { XmlReader, child, children, textIn, type XmlNode } from "./xml";
 
 // Tools that look at websites, and the reports of vulnerability scanners: which hosts and services they were about.

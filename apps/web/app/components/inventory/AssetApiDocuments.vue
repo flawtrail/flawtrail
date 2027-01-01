@@ -93,9 +93,7 @@ async function save() {
 
 <template>
   <section v-if="failed || docs.length || asset.may.edit || !asset.services.some(s => s.endpoints.some(e => e.method))" :aria-label="$t('inventory.apiFiles.title')" class="mb-4 rounded-xl border border-line bg-panel px-4 py-3">
-    <div v-if="failed" class="flex flex-wrap items-center gap-2 text-sm text-danger" role="alert">
-      {{ $t("inventory.apiFiles.loadError") }} <Button size="sm" variant="ghost" @click="load()">{{ $t("inventory.routes.again") }}</Button>
-    </div>
+    <LoadFailed v-if="failed" compact :title="$t('inventory.apiFiles.loadError')" :again="() => load(apiId)" />
     <LoadingText v-else-if="loading && !selected">{{ $t("app.filter.loading") }}</LoadingText>
     <div v-else class="flex flex-wrap items-center gap-3">
       <div class="flex min-w-0 flex-1 basis-48 items-center gap-3">

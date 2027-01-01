@@ -97,6 +97,35 @@ async function fixture() {
   return { agent, asset, service, graph: "/api/inventory/assets/" + asset.id + "/graph" };
 }
 
+test("asset picker ignores stale choices while the next result is pending", async ({ page }) => {
+  const { asset } = await fixture();
+  await page.goto("/inventory/graph?customer=" + aster.id + "&asset=" + asset.id);
+  await hydrated(page);
+  await page.getByRole("button", { name: "Find an asset", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const box = dialog.getByRole("combobox", { name: "Find an asset" });
+  await box.fill("pay.aster");
+  const previous = dialog.getByRole("option", { name: /pay\.aster/ }).first();
+  await expect(previous).toBeVisible();
+
+  const pending = Promise.withResolvers<void>();
+  await page.route("**/api/inventory/assets?*", async route => {
+    if (new URL(route.request().url()).searchParams.get("q") === "api.aster") await pending.promise;
+    await route.continue();
+  });
+  try {
+    await box.fill("api.aster");
+    await box.press("Enter");
+    await expect(dialog).toBeVisible();
+    await expect(previous).toHaveCount(0);
+  } finally {
+    pending.resolve();
+  }
+  await expect(dialog.getByRole("option", { name: /api\.aster/ }).first()).toBeVisible();
+  await box.press("Enter");
+  await expect(page.locator("button.root")).toContainText("api.aster.example");
+});
+
 test("explore a host, expand its API and pivot through search on desktop and touch", async ({ page }, info) => {
   const { asset, graph } = await fixture();
   const mobile = info.project.name === "mobile";

@@ -140,6 +140,8 @@ export interface InventoryAsset {
   record?: { format: string; data: unknown };
 }
 export interface InventoryReported {
+  /** Distinct active dependencies accepted in this delivery. Omitted when none were accepted. */
+  linked?: number;
   /** This delivery came in before, so nothing was done. */
   again: boolean;
   created: number;

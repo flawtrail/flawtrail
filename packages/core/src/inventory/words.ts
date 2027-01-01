@@ -29,7 +29,6 @@ export const SERVICE_STATES = ["open", "filtered", "closed", "missing"] as const
 export type ServiceState = (typeof SERVICE_STATES)[number];
 
 export const ASSET_STATES = ["active", "retired", "archived"] as const;
-export type AssetState = (typeof ASSET_STATES)[number];
 
 /** filled: there was nothing before. That isn't a change for somebody who asks what changed. */
 export const CHANGES = ["created", "filled", "changed", "service", "name", "relation", "certificate", "exposure", "tag", "image", "note", "finding", "merged", "separated", "state"] as const;
@@ -44,7 +43,6 @@ export const PROPOSALS = ["new", "value", "service", "relation", "exposure", "me
 export type ProposalKind = (typeof PROPOSALS)[number];
 export const PROPOSAL_REASONS = ["not_trusted", "conflict", "ambiguous", "person_unknown", "incomplete", "retired", "unsupported"] as const;
 export type ProposalReason = (typeof PROPOSAL_REASONS)[number];
-export const PROPOSAL_STATES = ["open", "accepted", "kept", "corrected", "dismissed", "outdated"] as const;
 
 /** Whose inventory it is when it isn't a customer's. */
 export const OWN_INVENTORY = "own";

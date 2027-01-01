@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Checkbox, ErrorText, Field, NumberField, Segmented, Select, Sheet, Switch, TextArea, TextField, toast } from "@flawtrail/ui";
+import { Button, Checkbox, ErrorText, Field, Segmented, Select, Sheet, Switch, TextArea, TextField, toast } from "@flawtrail/ui";
 import { ASSET_FIELD_TYPES, CAN_BE_MANY, SOURCE_KINDS, THING_TYPES, canBecome, isWho, type AssetFieldType, type SourceKind, type ThingType } from "@flawtrail/core/inventory";
 import type { InputField } from "../InventoryFieldInput.vue";
 

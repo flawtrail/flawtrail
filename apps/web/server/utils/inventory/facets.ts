@@ -2,7 +2,7 @@ import { ENVIRONMENT_FIELD, EXPOSURES, countriesCalled, isWho, providerName, ser
 import { and, asIs, contains, only, sql, type Sql, type Where } from "@flawtrail/db";
 import { loadedLanguages } from "@flawtrail/i18n";
 import type { SessionUser } from "../auth";
-import { OWNERS, listRules, ownersSeen, type Filters, type ListRules } from "../inventory";
+import { listRules, ownersSeen, type Filters, type ListRules } from "../inventory";
 import { assetsFor, servicesFor } from "./where";
 
 // What there is to filter by, one filter at a time: its values with how many assets have each, within everything else that

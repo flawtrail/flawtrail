@@ -227,6 +227,52 @@ describe.skipIf(!hasDb)("a plugin and the asset inventory", () => {
     expect((await compare(elevated)).error).toBeDefined();
   });
 
+  it("counts only accepted plugin dependencies and returns the same receipt on replay", async () => {
+    const from = { type: "domain", value: "portal.aster-shipping.com" } as const;
+    const accepted = inventoryLink(from, "runs_on", { type: "host", value: "portal-01" });
+    const absent = inventoryLink(from, "uses", { type: "host", value: "missing-host" });
+    const assets = [accepted, absent, accepted];
+    await rules({ customers: [aster], sees: "review" });
+    expect((await report({ assets, run: "pending" })).value?.linked ?? 0).toBe(0);
+    await rules({ sees: "auto" });
+    expect((await report({ assets })).value).toMatchObject({ linked: 1, again: false });
+    expect((await report({ assets })).value).toMatchObject({ linked: 1, again: true });
+    await db.InventoryRelation.where({ fromId: (await asset(from.value)).id }).updateAndCount({ held: true, endedAt: new Date() });
+    expect((await report({ assets, run: "held" })).value?.linked ?? 0).toBe(0);
+  });
+
+  it("pages plugin dependencies without dropping a recent link when IDs sort differently", async () => {
+    const { assetGraph } = await import("../server/utils/inventory/graph");
+    const root = await asset("portal-01");
+    const viewer = await person("rita");
+    const ids = (await db.InventoryAsset.where({ customerId: aster }).select("id").all())
+      .map(a => a.id).filter(id => id !== root.id).sort().slice(0, 5);
+    for (const [i, toId] of ids.entries()) {
+      const at = new Date(Date.UTC(2025, 0, i + 1));
+      await db.InventoryRelation.create({ fromId: root.id, toId, kind: "uses", firstSeenAt: at, lastSeenAt: at, held: true });
+    }
+    const page = async (page: number) => (await assetGraph(viewer, root, { view: "all", hops: 1, direction: "both", page }))
+      .edges.filter(e => e.kind === "uses").map(e => e.to);
+    expect(await page(1)).toEqual(ids.slice(1).map(id => "asset:" + id));
+    expect(await page(2)).toEqual(["asset:" + ids[0]]);
+  });
+
+  it("reconstructs plugin service history across explicit closure, missing scans and reopening", async () => {
+    const { assetGraph } = await import("../server/utils/inventory/graph");
+    const root = await asset("8.8.4.4"), viewer = await person("rita");
+    const source = await sourceFor(db, "import", "import:nmap", "Nmap");
+    const day = (n: number) => "2025-01-0" + n;
+    for (const [i, state] of (["open", "closed", "open", "missing", "open"] as const).entries()) {
+      await takeIn(db, { source, customerId: aster, observedAt: new Date(day(i + 1)),
+        assets: [{ type: "ip", value: root.key, services: state === "missing" ? [] : [{ port: 443, state }],
+          ...(state === "missing" && { scanned: { tcp: "443" } }) }] });
+    }
+    for (const n of [1, 2, 3, 4, 5]) {
+      const graph = await assetGraph(viewer, root, { view: "services", hops: 1, direction: "both", page: 1, at: day(n) });
+      expect(graph.nodes.some(node => node.kind === "service"), day(n)).toBe(n % 2 === 1);
+    }
+  });
+
   it("lets plugins add directed dependencies within their grant and protects maintained links", async () => {
     const web = { type: "domain", value: "portal.aster-shipping.com" } as const;
     const host = { type: "host", value: "portal-01" } as const;

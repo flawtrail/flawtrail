@@ -36,6 +36,8 @@ export interface FakeResponse {
 }
 
 export interface TestOptions {
+  /** Override an inventory receipt to simulate review or partial acceptance. */
+  inventoryReceipt?: Partial<InventoryReported>;
   serviceStates?: { customer: string; externalId: string; transport: string; port: number; state: string }[];
   documents?: { collection: string; engagement?: string; finding?: string; id: string; title: string; revision: number }[];
   settings?: Record<string, unknown>;
@@ -397,7 +399,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       const again = seen.inventory.some((r) => r.run === run && r.customer === customer);
       if (!again) seen.inventory.push({ customer, run, assets });
       inventory.problem = "";
-      return { again, created: 0, enriched: again ? 0 : assets.length, unchanged: 0, review: 0, rejected: 0, problems: [] };
+      const linked = assets.reduce((n, a) => n + (a.relations?.length ?? 0), 0);
+      return { again, created: 0, enriched: again ? 0 : assets.length, unchanged: 0, review: 0, rejected: 0, problems: [],
+        ...(linked ? { linked } : {}), ...options.inventoryReceipt };
     },
     "templates.add": (list) => (seen.templates.push(...list), { created: list.length, skipped: 0 }),
     "documents.list": (collection: string, at: { finding?: string; engagement?: string }) => (options.documents ?? [])

@@ -101,7 +101,6 @@ export const policySchema = z.object({
   scans: z.object({ offer: z.boolean().default(true), ticked: z.boolean().default(false) }).prefault({}),
 });
 export type Policy = z.output<typeof policySchema>;
-export type PolicyInput = z.input<typeof policySchema>;
 export type TypePolicy = z.output<typeof typeSchema>;
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -224,6 +223,3 @@ export const mappingSchema = z.object({
   people: z.array(z.object({ name: z.string().min(1).max(200), userId: z.string().max(64).optional(), groupId: z.string().max(64).optional() })).max(5000).default([]),
 });
 export type SourceMapping = z.output<typeof mappingSchema>;
-
-/** What an administrator can allow by name, before any field of their own. */
-export const NAMED_FIELDS = ["hostname", "system", ENVIRONMENT_FIELD, OWNER_FIELD, TEAM_FIELD, "provider", "region", "asn", "asnName", "country", "os"] as const;

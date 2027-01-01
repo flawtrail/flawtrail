@@ -94,7 +94,6 @@ export async function imagesOf(user: SessionUser, assetId: string) {
     };
   });
 }
-export type ImageOnPage = Awaited<ReturnType<typeof imagesOf>>[number];
 
 // ── Coming in ──
 
