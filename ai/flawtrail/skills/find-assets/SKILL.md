@@ -93,4 +93,5 @@ Only what the user asks for:
   rests on versions, unless you have seen more. Outside an engagement: `report_to_inbox`.
 - **Something to look at in a test**: `add_lead`.
 - **You did test a host in scope?** Then that is in the activity log, with `log_activity`.
+- **A developer says a route was removed.** Use `get_route_history` with the asset, HTTP method and exact path. Compare the source and dates with the deployment. State whether the source reported removal or the route was simply missing from a complete list. An unknown route gives no evidence either way.
 - **You saw a version yourself** that the inventory doesn't have: `report_assets`. Never a guess.
