@@ -132,7 +132,8 @@ the newest one that does work. Without the line, they would install it and see i
 ### An icon of its own
 
 Put a drawing called `icon.svg` beside `plugin.json`. People see it in the list
-of plugins, on the plugin's page, before they install it and above its panels.
+of plugins, on the plugin's page, before they install it, above its panels and
+beside its buttons in a menu.
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
@@ -141,7 +142,7 @@ of plugins, on the plugin's page, before they install it and above its panels.
 </svg>
 ```
 
-- Flawtrail shows it just as it is, 20 to 48 pixels wide, on light and on dark
+- Flawtrail shows it just as it is, 18 to 48 pixels wide, on light and on dark
   pages. So give it a background with rounded corners, like the one above.
 - It is square, says so with a `viewBox`, and is at most 8 kB.
 - It can have shapes, groups, gradients, masks and a `<style>` with colours.
@@ -198,6 +199,8 @@ things people want to know.
 | `write:inbox` | Reports in the shared inbox, for people to sort, and following, adding to or dismissing the plugin's own ones |
 | `write:templates` | New finding templates |
 | `write:away` | Bringing that from another system, for people it knows by email address |
+| `read:inventory` | Which public addresses and domains in the asset inventory it may look up, for the customers an administrator chose. Never notes, people, screenshots or private addresses. |
+| `write:inventory` | Telling the asset inventory of those customers what it found, as far as its rules there allow |
 
 There is no permission to change a finding's text or severity, to release or
 deliver, to change who is on a team, or to read e-mail addresses. A screen can
@@ -222,12 +225,13 @@ optionally `help` and `placeholder`.
 
 | Type | Extra | In `flawtrail.settings` |
 |---|---|---|
-| `text`, `textarea` | `required`, `default` | text |
+| `text` | `required`, `default`, `env` | text |
+| `textarea` | `required`, `default` | text |
 | `url` | `required`, `default` | the address without a slash at the end |
 | `number` | `required`, `default`, `min`, `max` | a number or `null` |
 | `boolean` | `default` | `true` or `false` |
 | `select` | `options: [{ value, label }]`, `default` | the value |
-| `secret` | `required`, `hosts` | not there |
+| `secret` | `required`, `hosts`, `env` | not there |
 | `secretUrl` | `required`, `hosts` | not there |
 | `keys` | | not there: see [Keys](#keys) |
 
@@ -241,12 +245,17 @@ await flawtrail.fetch(`${site}/api/me`, { auth: { bearer: "token" } });
 await flawtrail.fetch(`${site}/api/me`, { auth: { basic: [String(email), "token"] } });   // the name is plain text, the secret by its key
 await flawtrail.fetch(`${site}/api/me`, { auth: { header: ["X-Api-Key", "token"] } });
 await flawtrail.fetch(`${site}/api/me`, { auth: { header: ["Authorization", "token", "Token flawtrail:"] } });   // with text in front of the secret
+await flawtrail.fetch(`${site}/api/me?full=1`, { auth: { query: ["key", "token"] } });    // …/api/me?full=1&key=s3cret
 await flawtrail.fetch({ secret: "webhook" }, { method: "POST", body });                   // secretUrl: the address is the secret
 ```
 
 When someone changes the address a secret belongs to, Flawtrail forgets the
 secret, so a changed address can't collect it. Give one that only checks
 signatures `"hosts": []`: it is never sent.
+
+Use `query` only for a system that takes its key nowhere else: an address ends up in more
+logs on their side than a header does. Flawtrail doesn't write it down, takes the key out
+of the answer if it is repeated there, and doesn't follow redirects.
 
 ## The backend
 
@@ -270,11 +279,11 @@ Every id in the code also has to be in `plugin.json`, and the other way round.
 |---|---|---|---|
 | `events: ["released_finding"]` | `events.released_finding` | what happened (below) | nothing |
 | `schedules: [{ id, label, every }]` | `schedules.<id>` | `{ last }`, when it last ran | nothing |
-| `actions: [{ id, label, places, who, confirm }]` | `actions.<id>` | `{ findingId, engagementId }` | `{ message, href }` |
+| `actions: [{ id, label, places, assets, who, confirm }]` | `actions.<id>` | `{ findingId, engagementId, assetId }` | `{ message, href }` |
 | `panels: [{ id, title, place, audience }]` | `panels.<id>` | `{ findingId, engagementId }` | `{ blocks, actions }`, or `null` to stay away |
 | `widgets: [{ id, title, about, icon, column, audience, standard }]` | `widgets.<id>` | `{}` | `{ blocks, actions, href }`, or `null` when there is nothing now |
 | `checks: [{ id, label, at }]` | `checks.<id>` | `{ engagementId, findingId }` | `[{ message, tone, href }]` |
-| `importers: [{ id, label, accepts, extensions, detect, archive, formats }]` | `importers.<id>` | `{ fileName, text, files, includeInformational, format }` | `{ issues, attackPaths, skipped, warnings }` |
+| `importers: [{ id, label, accepts, extensions, detect, archive, formats, gives }]` | `importers.<id>` | `{ fileName, text, files, includeInformational, format }` | `{ issues, attackPaths, skipped, warnings }`, or `{ issues: [], assets }` |
 | `exporters: [{ id, label, description }]` | `exporters.<id>` | `{ engagementId }` | `{ fileName, files }` |
 | `hooks: [{ id, label, help, methods }]` | `hooks.<id>` | `{ method, query, headers, body }` | `{ status, type, body }` |
 | `tools: [{ id, title, description, level, input }]` | `tools.<id>` | the fields it takes | any JSON |
@@ -303,8 +312,12 @@ at the least.
 
 ### Buttons
 
-- `places`: `finding`, `engagement` and `palette` (Ctrl+K). Leave it out for a
+- `places`: `finding`, `engagement`, `palette` (Ctrl+K) and `asset` (below). Leave it out for a
   button that only makes sense under your own panel or widget (below).
+- `asset` is the page of an asset in the inventory. The button is there only while the plugin may
+  look that asset up, so never for a private address or a customer it wasn't given. With
+  `"assets": ["ip"]` it is only there for addresses, with `["domain"]` only for domains. It needs
+  `read:inventory`. Only people who may change assets see it, whatever `who` says.
 - `who`: `view` (everyone who sees the record), `edit` (who may write it) or
   `remediate` (who may track the fix: system owners, assignees and leads. Not every
   tester; Flawtrail would refuse their `findings.update`).
@@ -538,6 +551,11 @@ await flawtrail.storage.set("format:our-tool", { label: "Our tool", columns: ["T
 
 [More scanners](../plugins/scanners) does all of this, with a preview in the screen.
 
+**Files about assets.** With `"gives": "assets"` an importer is offered where files go into the asset
+inventory, and not among the scans. It answers `{ issues: [], assets }`, up to 50,000 of the same
+`InventoryAsset` as above, and Flawtrail shows what will change before anything does. It needs
+`write:inventory`.
+
 **Attack paths.** `attackPaths` proposes how the issues work together:
 `{ title, severity, outcome, steps: [{ title, text, issue: { rule, group } }] }`.
 `issue` points at one of the issues you return. They wait under Attack paths of
@@ -592,6 +610,7 @@ HMAC-SHA256 in hex. Some systems send the secret itself in a header instead:
 | `flawtrail.triage.accept` | Taking findings out of triage (below) |
 | `flawtrail.requests.list` | What agents asked your tools for that a person has to say yes to. Each is `waiting`, `done`, `refused` or `cancelled`, which means that the agent withdrew it |
 | `flawtrail.schedules.start(id)` | Running one of your own schedules now, for a "Fetch now" button. Flawtrail starts it as always, at most once a minute. Called sooner, it runs once more when that minute is over |
+| `flawtrail.inventory.source / targets / report` | The asset inventory (below) |
 | `flawtrail.inbox.add / attach / dismiss / list` | Findings nobody has placed yet, and what became of them (below) |
 | `flawtrail.storage.get / set / add / delete / list` | Remembering things. `add` stores only when nothing is there and says whether it did: use it for what may happen once. `list(prefix, "shared")` has only what belongs to no finding or engagement |
 | `flawtrail.secrets.has / matches / sign / verify` | Using a secret without seeing it |
@@ -697,6 +716,130 @@ export default definePlugin({
   numbers: `added`, `removed` and `changed`.
 - A schedule can do it, and a person who can change the scope themselves, but no
   agent. It throws `conflict` in an engagement that is delivered or closed.
+
+**The asset inventory.** `targets` says what the plugin may look up somewhere else, and `report`
+brings back what it found:
+
+```ts
+import { definePlugin, type InventoryAsset } from "@flawtrail/plugin-kit";
+
+interface Answer { asn: number; holder: string; country: string }
+
+export default definePlugin({
+  schedules: {
+    async look(_, flawtrail) {
+      const { everyMinutes } = await flawtrail.inventory.source();
+      const last = (await flawtrail.storage.get<number>("last")) ?? 0;
+      // 0: nobody wants it to look by itself.
+      if (!everyMinutes || Date.now() < last + everyMinutes * 60_000) return;
+      const { items } = await flawtrail.inventory.targets({ types: ["ip"], limit: 100 });
+      const found = new Map<string, InventoryAsset[]>();
+      for (const { value, customer } of items) {
+        const res = await flawtrail.fetch(`https://registry.example/v1/${value}`, { auth: { query: ["key", "token"] } });
+        if (res.status === 404) continue;
+        if (!res.ok) throw new Error(`The registry answered ${res.status}.`);
+        const { asn, holder, country } = res.json<Answer>();
+        found.set(customer, [...(found.get(customer) ?? []), { type: "ip", value, seen: false, hosting: { asn, asnName: holder, country } }]);
+      }
+      for (const [customer, assets] of found) await flawtrail.inventory.report({ customer, run: `look ${Date.now()}`, assets });
+      await flawtrail.storage.set("last", Date.now());
+    },
+  },
+});
+```
+
+- Installing a plugin with `write:inventory` makes it a source under **Settings → Asset
+  inventory → Sources**. An administrator chooses there, or on the plugin's own page, whose assets it may look up, how often,
+  and what counts at once and what waits for a yes. **It starts with nobody's.**
+- `source()` is what they decided: `state`, `everyMinutes`, `customers`, and `fields`, the names
+  of your own fields that somebody gave a place. When a person started the run, `customers` has only
+  those they can open, and for somebody who manages plugins `hidden` is how many more there are. While
+  it is `paused`, `targets` is empty and `report` throws `forbidden`.
+- When a schedule throws, its message stands beside the source as `problem`. It goes away with the next
+  report, and when somebody presses **Try again** there. So a plugin that waits a while after trouble
+  looks whether it is still there.
+- `targets({ customer, asset, types, after, limit })` gives `id`, `type` (`ip` or `domain`),
+  `value` and `customer`, up to 1,000 at a time. Only public addresses and names that anybody can
+  register are among them, whoever asks. When somebody started the run, only what they can open.
+- `report({ customer, run, assets })` takes up to 1,000 assets. The shape is the one of
+  every source, and its type is `InventoryAsset`. Leave out what you don't know: a port that isn't in
+  the report is never taken for closed. Say with `observedAt` when it was seen there, which is mostly
+  earlier than when you asked.
+- `seen: false` is for a register that says whom something belongs to, and not that it is in use.
+  Such an asset keeps the day on which it was last seen.
+- `fields: { support_group: "Network" }` has your own names in it. An administrator says which field
+  each belongs in. A name that nobody gave a place is left out.
+- `run` is what you call the delivery. The same one a second time does nothing and says `again: true`.
+- `record: { format: "registry/1", data }` keeps what the other system said as it said it. What looks
+  like a password or a key is taken out.
+- It can't be used while a page opens, so not in a panel, a widget, a check or a review. A person needs
+  the right to change assets.
+- When a schedule of yours throws, the message is shown beside the source too. Say what to do.
+
+A lookup often costs money and always tells somebody else what your customer has. Show how many it will
+be before the first one, keep a limit for each day, and remember what you looked up and when.
+`plugins/shared/src/lookups.ts` does all of that for [Censys](../plugins/censys)
+and [Shodan](../plugins/shodan). [ServiceNow CMDB](../plugins/servicenow-cmdb)
+looks nothing up and brings a whole register along.
+
+**Comparing service states.** A schedule with both `write:inventory` and
+`read:inventory-services` can call `flawtrail.inventory.serviceStates({ customer, externalIds })`.
+Pass 1–100 external IDs that this source has already linked in that customer. The reply gives
+`externalId`, `transport`, `port` and `state` for each visible observation from another source.
+The grant can include internal assets. The call never returns an address, banner or note.
+An empty result means no comparable evidence. The host refuses more than 2,000 observations
+in one response, so split large requests. See [NetBox](../plugins/netbox) for an example.
+
+**Publishing observations.** A schedule with `write:inventory` can use `inventory.observe`
+for a source's own mapped records. Supply a stable key for each distinct comparison.
+
+```ts
+await flawtrail.inventory.observe({
+  customer,
+  items: [{
+    externalId: "server-7", key: "support_group", kind: "owner_mismatch",
+    title: "Support group differs", expected: "Payments", observed: "Platform", status: "open",
+  }],
+});
+```
+
+Send 1–200 items per request. The host verifies each external ID against this source's active
+customer grant and the asset type policy. Unmapped items, including items awaiting review,
+are skipped. A port comparison carries both `port` and `transport`. Send `resolved` with the
+same key only after confirming agreement. Omitting a comparison leaves it unchanged. Send
+`recorded` for information such as changes between versions. A repeat updates confirmation
+time. A material change reopens an acknowledged discrepancy. Do not send secrets, raw responses
+or private configuration in the labels and values.
+
+**Asset dependencies.** With `write:inventory`, a plugin can report a directed
+link it knows about. For example, the customer portal uses the payment API.
+
+```ts
+import { inventoryLink } from "@flawtrail/plugin-kit";
+
+await flawtrail.inventory.report({
+  customer,
+  run: deliveryId,
+  assets: [inventoryLink(
+    { type: "application", value: "Customer portal" },
+    "uses",
+    { type: "application", value: "Payment API" },
+  )],
+});
+```
+
+The helper produces an `InventoryAsset` with `seen: false`. An optional fourth
+argument gives the time the link was observed. For several dependencies from
+one asset, put them in its [`relations` array](INVENTORY-FORMAT.md). Send targets
+first or in the same batch. Both assets must resolve in the same customer, be
+allowed by the source's asset types, and the source must be allowed to apply
+observations automatically. The usual review rules still apply to new assets.
+Check `problems` for missing or ambiguous targets.
+
+The link appears on both assets and in the graph. Internal users can see the
+plugin's name. Reporting it again refreshes the observation. Omitting it
+doesn't remove it, and a report can't override a link someone maintains or
+reopen one they ended. Reporting links grants no further read access.
 
 **Findings from another system.** When you know the engagement, use
 `triage.add`. When people should decide where something belongs, put it in the
@@ -993,7 +1136,7 @@ people who may manage plugins can open it.
 
 Put what it calls in `settingsCalls` and not in `calls`. Everybody who can open one of your screens
 could use a call from `calls`, and Flawtrail checks for the others that whoever asks may manage plugins.
-In the code both are under `calls`. `engagementId` and `findingId` are always `null` there.
+In the code both are under `calls`. `engagementId`, `findingId` and `assetId` are always `null` there.
 
 ## Report components
 
@@ -1085,7 +1228,8 @@ it("creates a ticket", async () => {
 
 `p.event`, `p.schedule`, `p.panel`, `p.widget`, `p.call`, `p.check`, `p.import`,
 `p.export` and `p.hook` run the other handlers. `p.tool` uses a tool as an agent
-would, within its level; `p.keys` has the keys of its settings, for a test that plays
+would, within its level; `p.inventory` is what an administrator decided about it as a
+source of the asset inventory, and `p.seen.inventory` what it reported; `p.keys` has the keys of its settings, for a test that plays
 the other side; for a tool that asks first, `p.review` and `p.approve` are
 what a person does. `p.seen` has the requests, updates, comments, notes, storage,
 what agents asked for and log lines.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CommandPalette } from "@flawtrail/ui";
 import type { CommandItem } from "@flawtrail/ui";
+import type { AssetType } from "@flawtrail/core/inventory";
 
 // Mod+K: jump to any finding, engagement or system, go anywhere, or run a
 // command. Pages add their own commands while they're open (useCommandSource).
@@ -66,7 +67,8 @@ const commands = computed<CommandItem[]>(() => {
   if (can("retests.perform")) list.push(go("go-retests", "Retests", "repeat", "/retests", ["verify", "fixed"]));
   if (managesCustomers.value) list.push({ id: "new-customer", label: "New customer", icon: "building-2", group: "Create", keywords: ["create", "client", "tenant"], run: () => void navigateTo("/customers?new=1") });
   if (anyCustomer.value) list.push(go("go-customers", "Customers", "building-2", "/customers", ["clients", "tenants"]));
-  list.push(go("go-systems", "Systems", "server", "/systems", ["assets", "applications", "owners"]));
+  list.push(go("go-systems", "Systems", "server", "/systems", ["applications", "owners"]));
+  if (can("inventory.view") || can("inventory.view_all")) list.push(go("go-inventory", $t("app.menu.inventory"), "network", "/inventory", ["assets", "networks", "hosts", "ip", "domains", "ports", "subnets"]));
   list.push(
     go("go-templates", "Finding templates", "file-text", "/library/templates", ["library"]),
     go("go-checklists", "Checklists", "list-checks", "/library/checklists", ["methodology", "owasp", "library"]),
@@ -105,6 +107,7 @@ interface SearchResult {
   findings: { id: string; ref: string | null; title: string; severity: string; state: string | null; status: string | null; engagement: { id: string; code: string; title: string }; system: { key: string } | null }[];
   engagements: { id: string; code: string; title: string; status: string; type: string; locked: boolean }[];
   systems: { id: string; key: string; name: string; criticality: string }[];
+  assets: { id: string; type: AssetType; key: string; name: string; hostname: string; customer: string | null }[];
   templates: { id: string; title: string; category: string; severity: string }[];
 }
 
@@ -145,6 +148,15 @@ function onQuery(q: string) {
           run: () => void navigateTo(`/engagements/${e.id}`),
         })),
         ...r.systems.map((s) => ({ id: `s:${s.id}`, label: `${s.key} ${s.name}`, icon: "server", group: "Systems", run: () => void navigateTo(`/systems/${s.id}`) })),
+        ...r.assets.map((a) => ({
+          id: `a:${a.id}`,
+          label: [a.key, [a.hostname, a.name].find((n) => n && n.toLowerCase() !== a.key.toLowerCase())].filter(Boolean).join(" "),
+          hint: a.customer ?? $t("inventory.side.own"),
+          icon: ASSET_ICONS[a.type],
+          group: $t("app.menu.inventory"),
+          keywords: [a.name, a.hostname],
+          run: () => void navigateTo(`/inventory/${a.id}`),
+        })),
         ...r.templates.map((t) => ({
           id: `t:${t.id}`,
           label: t.title,

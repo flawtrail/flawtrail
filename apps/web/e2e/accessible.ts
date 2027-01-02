@@ -11,7 +11,8 @@ const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-pra
 /** Groups of choices, tabs and tables that nobody hears the name of, and dialogs without a title. */
 const nameless = (page: Page) =>
   page.evaluate(() => {
-    const said = (id: string | null) => (id ?? "").split(" ").map((i) => document.getElementById(i)?.textContent?.trim()).join("");
+    // What names something can have its own name in aria-label, as a button with only an icon has.
+    const said = (id: string | null) => (id ?? "").split(" ").map((i) => document.getElementById(i)).map((e) => e?.getAttribute("aria-label") || e?.textContent?.trim()).join("");
     return [...document.querySelectorAll("[role=radiogroup], [role=tablist], [role=toolbar], [role=dialog], table, fieldset")]
       .filter((e) => e.checkVisibility() && !e.closest("[inert], .sk-doc, .ProseMirror"))
       .filter((e) => !(e.getAttribute("aria-label") || said(e.getAttribute("aria-labelledby")) || e.querySelector(":scope > caption, :scope > legend")))

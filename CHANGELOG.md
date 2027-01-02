@@ -4,6 +4,45 @@ What changes for people who use or run Flawtrail. Versions follow
 [semantic versioning](https://semver.org); until 1.0, a new minor version can
 need something from you, and says so here.
 
+## Unreleased
+
+- **Asset inventory** is new in the menu: the addresses, hosts, domains, applications, devices and networks of each customer
+  and of your own organisation, with their ports, owners, tags and history. Every value says who said it and when. It works without
+  any engagement, and what may be tested is still the scope. [The guide](docs/INVENTORY.md).
+  - **It fills up from what you already have:** files from Nmap, Masscan, Nessus and other scanners, a list or a
+    spreadsheet, agents, the API, and what somebody writes in. You see what a file would change before anything does.
+  - **You find things among hundreds of thousands of addresses** with filters for ports, software, owners, providers, findings
+    and more, chosen from a list or written in the search: `port:443 software:nginx -tag:PCI`.
+  - **You decide what each source may do** by itself. The rest waits under *Review*. What a person has set isn't overwritten.
+  - **The home page has widgets for it:** assets that changed last, new ones, what is exposed to the internet, certificates that
+    expire, and suggestions to review.
+  - **Findings are linked to the assets they are about**, and **Enrich from inventory** in an engagement's scope brings what is known about its
+    targets. The engagement keeps what it took until somebody accepts something newer.
+  - **Sort the list by any of its columns**, also by open ports, operating system or country, or with those that have a screenshot first.
+  - **Take it with you** as CSV, JSON or a list of targets for Nmap and other tools: one asset, those you ticked, or everything a
+    filter finds.
+  - **Ask which assets a new vulnerability affects.** Paste the advisory or write the software and its versions, and you see which
+    assets have it. With AI switched on, it reads the advisory for you, and you can search in plain words.
+  - **Fields of your own, screenshots with parts blacked out, and as much history as you want to keep**, all of it under Settings → Asset inventory.
+- **Observations** on assets show discrepancies, their sources, review status and history. Plugins can report
+  comparisons. Agents can list them for one customer or asset through MCP.
+- **NetBox** maps tenants to customers and imports assets and dependencies from hosted or self-hosted instances.
+  It shows changes between syncs and compares declared services with observed ports. It only reads from NetBox.
+- *ServiceNow CMDB* brings assets and who owns them from your register, and *Censys* and *Shodan*
+  say what they know about public addresses. They ask only about addresses of the customers an administrator chose.
+- **What takes up space** stands first under Settings → Status: evidence, the inventory, backups, reports and the rest in one bar, how
+  full the disk is, and which settings give some of it back. Backups are counted from the next one on.
+- The audit log says who downloaded a piece of evidence, a screenshot of an asset or a file that a plugin made, and which agent or
+  API key fetched evidence or a report.
+- The filters above lists can be searched when they have many choices.
+- A plugin's button in a menu has the plugin's own icon.
+- When you make a report theme and a change removes what you had selected with **Inspect**, the preview keeps saying so after more
+  changes, and selects it again when you take the change back.
+
+**After the update:** administrators, security leads and pentesters see the inventory, and so does a role of your own that opens every
+engagement and writes findings. Consultants, system owners and people at customers don't until you
+[give it to their role](docs/INVENTORY.md#who-sees-it), and neither do the API keys you have.
+
 ## 0.1.3
 
 - On a phone or a tablet, **Take a picture** opens the camera where you add evidence: for a door that was open, a label on a

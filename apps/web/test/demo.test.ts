@@ -16,7 +16,7 @@ const routes = readdirSync(API, { recursive: true, encoding: "utf8" })
 /** Accounts, settings, what runs code, what takes files or reaches other places, and what can't be made again. */
 const CANT = [
   /^(account|agents|ai|away|components|customers|fields|groups|home|oauth|roles|settings|synonyms|themes|users|v1|vendors|webhooks)\//,
-  /^plugins\/(?!\[id\]\/run\.post$)/,
+  /^plugins\/(?!\[id\]\/(run|views\/\[view\]\/file)\.post$)/,
   /^(checklist-templates|finding-templates|snippets|systems)\//,
   /^mcp\.post$/,
   /^auth\/(login|new-password|passkey|second-step)/,
@@ -28,6 +28,8 @@ const CANT = [
   /^evidence\/\[id\]\/picture\.post$/,
   /^engagements\/\[id\]\/(findings\/(draft|import)|imports\/index)\.post$/,
   /^engagements\/\[id\]\/log\/imports\//,
+  /^inventory\/(bulk|images|import|settings|sources)\//,
+  /^inventory\/assets\/\[id\]\/(images\.post|schemas\.post|index\.delete)$/,
   /^(engagements|findings)\/\[id\]\/index\.delete$/,
   /^checklists\/\[id\]\.delete$/,
 ];
@@ -110,6 +112,16 @@ describe("the gate", async () => {
   afterEach(async () => {
     vi.unstubAllEnvs();
     for (const k of ["demo:test", "demo-file:test", "demo-file"]) await resetThrottle(k);
+  });
+
+  it("allows small relationship edits in the demo but keeps uploads and deletion disabled", async () => {
+    const asset = "/api/inventory/assets/cm1";
+    const links = asset + "/relationships";
+    expect((await ask("POST", links, { "content-type": "application/json" })).status).toBe(200);
+    expect((await ask("POST", links, { "content-length": String(256 * 1024 + 1) })).status).toBe(413);
+    expect((await ask("POST", links, { "content-type": "multipart/form-data" })).status).toBe(403);
+    expect((await ask("DELETE", asset)).status).toBe(403);
+    expect((await ask("POST", asset + "/schemas")).status).toBe(403);
   });
 
   it("isn't there without DEMO", async () => {

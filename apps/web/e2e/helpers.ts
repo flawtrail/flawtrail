@@ -18,17 +18,21 @@ export async function engagementIds(api: APIRequestContext): Promise<Record<stri
 }
 
 /** Every page in app/pages as its address, with [id] for what is one of many. A new one is in it by itself. */
-export const pagesBut = (leftOut: RegExp): string[] =>
-  readdirSync(fileURLToPath(new URL("../app/pages", import.meta.url)), { recursive: true, encoding: "utf8" })
-    .map((file) => file.replaceAll("\\", "/"))
-    .filter((file) => file.endsWith(".vue") && !leftOut.test(file))
-    .map((file) => `/${file}`.replace(/(\/index)?\.vue$/, "") || "/");
+export const pagesBut = (leftOut: RegExp): string[] => {
+  const files = readdirSync(fileURLToPath(new URL("../app/pages", import.meta.url)), { recursive: true, encoding: "utf8" }).map((file) => file.replaceAll("\\", "/"));
+  // inventory.vue is only the frame around inventory/index.vue: one address.
+  return [...new Set(files.filter((file) => file.endsWith(".vue") && !leftOut.test(file)).map((file) => `/${file}`.replace(/(\/index)?\.vue$/, "") || "/"))];
+};
 
 /** Puts something seeded in the place of every [id], and the given engagement for an engagement. */
 export async function seededIn(admin: APIRequestContext, engagement: string): Promise<(path: string) => string> {
   const first = async (path: string) => {
     const found = (await (await admin.get(path)).json()) as { id: string }[] | { [list: string]: { id: string }[] };
     return (Array.isArray(found) ? found : (Object.values(found).find((v) => Array.isArray(v) && v[0]?.id) ?? []))[0]?.id;
+  };
+  const asset = async () => {
+    const { items } = (await (await admin.get("/api/customers")).json()) as { items: { id: string; key: string }[] };
+    return first(`/api/inventory/assets?customer=${items.find((c) => c.key === "ASTER")!.id}&q=10.42.16.24`);
   };
   const one: Record<string, string | undefined> = {
     engagements: engagement,
@@ -42,6 +46,7 @@ export async function seededIn(admin: APIRequestContext, engagement: string): Pr
     components: await first("/api/components"),
     templates: await first("/api/finding-templates"),
     themes: await first("/api/themes"),
+    inventory: await asset(),
   };
   return (path) =>
     path.replace(/([\w-]+)\/\[(\w+)\]/g, (_, of: string, name: string) => {

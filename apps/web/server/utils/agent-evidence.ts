@@ -68,6 +68,7 @@ export async function readEvidence(agent: SessionUser, id: string, { from, limit
     ...(next !== null && { message: `There is more: the longest text has ${longest} characters. Read on with from: ${next}.` }),
     ...(shape === "picture" && (await pictureFor(e.asset!))),
     ...(shape && NOT_READ[shape] && { message: NOT_READ[shape] }),
+    audit: evidenceFetched(e.finding, e) satisfies AgentAudit,
   };
 }
 

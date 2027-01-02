@@ -226,6 +226,10 @@ widget can be half as wide, so that two stand beside each other.
 You are only offered what you may see, and nobody else's page changes. **Reset to default**
 brings back the page you started with.
 
+Under **Asset inventory** are the assets that changed last, new ones, how many are exposed to the internet,
+certificates that expire, and suggestions to review. If you see whole inventories, *Recently changed assets* is there from
+the start. [More about them](INVENTORY.md#on-the-home-page).
+
 [Plugins](PLUGINS.md) can bring widgets of their own. They are at the end of the list, under
 **From plugins**: *Needs planning* comes with the planner, for example.
 

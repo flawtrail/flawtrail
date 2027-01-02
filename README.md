@@ -167,13 +167,13 @@ The administrator is `admin@flawtrail.local`. The others:
 | `lars.eriksen@fjordsecurity.example` | External consultant (Fjord Security) |
 | `maria.haugen@nordlys.example` | System owner: customer portal and mobile app |
 | `erik.dahl@nordlys.example` | System owner: payments API |
-| `kari.vik@fjellnett.example` | Customer contact: works at Fjellnett, one of the two customers |
+| `kari.vik@fjellnett.example` | Customer contact: works at Fjellnett, one of the customers |
 | `ole.strand@nordlys.example` | Viewer (CISO) |
 
 Open a second browser as a system owner to see what they see, or as a second
 tester to write a finding together.
 
-The eight engagements cover the whole life cycle:
+The nine engagements cover the whole life cycle:
 
 | Engagement | Status | Shows |
 |---|---|---|
@@ -184,7 +184,11 @@ The eight engagements cover the whole life cycle:
 | PT-26-003 Intranet | Closed | Everything fixed and retested |
 | FJELL-26-001 Customer pages | Delivered | For a customer, whose own IT manager follows the fixes |
 | KYST-26-001 Outage API | Testing | For another customer, with a consultant who sees nothing else |
+| ASTER-26-001 Portal and data centre | Testing | Targets and findings that are linked to the customer's asset inventory |
 | PT-27-001 Remote access VPN | Planned | Scope and checklists ready, testing not started |
+
+Three customers have an [asset inventory](docs/INVENTORY.md): 700 addresses and domains,
+with what runs on them, who looks after them and what waits for an answer.
 
 `pnpm storybook` opens the design system and the report renderer in
 Storybook.
@@ -337,7 +341,8 @@ evidence. API keys are stored as hashes.
 The optional AI assistant drafts impact and recommendation text, an executive
 summary from the findings, and improves, shortens, explains or translates a
 selection. Every proposal is shown as a diff first and nothing changes until
-you accept it. Administrators decide whether nearby text may be sent and
+you accept it. It can also read an advisory and find the affected hosts in the
+[asset inventory](docs/INVENTORY.md#which-assets-does-a-new-vulnerability-affect), of which nothing is sent. Administrators decide whether nearby text may be sent and
 which classifications never leave the organisation; single engagements can
 be excluded. With Anthropic it uses `claude-opus-5-5` unless you pick another
 model. If the model declines a request, Anthropic's server-side fallback runs

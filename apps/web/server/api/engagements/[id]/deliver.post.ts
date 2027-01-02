@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { json, there, and } from "@flawtrail/db";
+import { givingOf } from "@flawtrail/db/inventory";
 
 // Deliver the report: findings that passed QA are released to their system
 // owners (remediation and the SLA clock start), the report is frozen as a
@@ -65,5 +66,7 @@ export default defineEventHandler(async (event) => {
   for (const f of released) {
     await recordActivity(event, { actor: a.user, action: "released_finding", entityType: "finding", entityId: f.id, engagementId: id, findingId: f.id, systemId: f.systemId, metadata: { number: f.number, title: f.title, severity: f.severity } });
   }
+  await tellInventory(e, released.map((f) => f.id), a.user.id);
+  if ((await givingOf(db, "engagement", e)).mode !== "off") await db.Job.create({ type: "inventory-engagement", payload: json({ engagementId: e.id }), createdById: a.user.id });
   return { version: version.number, released: released.length, jobId: job.id };
 });

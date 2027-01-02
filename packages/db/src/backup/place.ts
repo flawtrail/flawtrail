@@ -16,6 +16,8 @@ export interface BackupPlace extends FilePlace {
   label: string;
   /** The paths of the files in this folder of it, however deep. */
   list(under: string): Promise<string[]>;
+  /** How many bytes they are together. */
+  size(under: string): Promise<number>;
   /** Throws when backups can't go there at all. */
   ready(): Promise<void>;
   /** Only for a folder. In a bucket, Flawtrail's key isn't meant to be able to delete, and the bucket's own rules do it. */
@@ -86,6 +88,11 @@ export function inFolder(root: string, shown = ""): BackupPlace {
     kind: "folder",
     label: shown || root,
     list: async (under) => (await everything(under)).filter((f) => !f.dir && !PART.test(f.path)).map((f) => f.path),
+    async size(under) {
+      let all = 0;
+      for (const f of await everything(under)) if (!f.dir) all += (await stat(join(root, f.path)).catch(() => null))?.size ?? 0;
+      return all;
+    },
     ready: () =>
       answers(root, async () => {
         // Not made here, and its rights aren't changed: when a disk or a share isn't connected, the backups would silently go somewhere else.
@@ -153,6 +160,12 @@ export interface Found {
 
 const NAME = /^\d{4}-\d{2}-\d{2}-\d{6}-[0-9a-f]{4}$/;
 export const newName = (now: Date) => `${now.toISOString().slice(0, 19).replace("T", "-").replaceAll(":", "")}-${randomBytes(2).toString("hex")}`;
+/** What all of it takes up. */
+export async function placeSize(place: BackupPlace): Promise<number> {
+  let all = 0;
+  for (const folder of [...SHELVES, UPLOADS]) all += await place.size(folder);
+  return all;
+}
 export const madeAt = (name: string) => new Date(name.replace(/^(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(\d{2})-.*/, "$1T$2:$3:$4Z"));
 export const pathOf = (b: Pick<Found, "shelf" | "name">) => `${b.shelf}/${b.name}`;
 

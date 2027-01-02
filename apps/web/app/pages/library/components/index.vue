@@ -224,7 +224,7 @@ function menu(c: LibraryEntry): MenuEntry[] {
 
     <!-- Where there is no room beside the list. -->
     <Sheet v-model:open="sheet" :title="entry?.label" width-class="w-[min(100vw,560px)]">
-      <div v-if="entry" class="sk-scroll min-h-0 flex-1 overflow-y-auto p-4">
+      <div v-if="entry" class="sk-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">
         <ComponentPreview v-model:theme="themeId" :entry="entry" :tokens="tokens" :themes="themes" :menu="menu(entry)" :actions="actions(entry)" in-sheet />
       </div>
     </Sheet>

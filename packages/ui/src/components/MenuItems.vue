@@ -19,6 +19,8 @@ const parts = computed(() => {
   });
   return out;
 });
+/** A little larger than an icon, so a logo can be told, and in as much room, so the words stay in line. */
+const PICTURE = "-mx-[1.5px] size-[18px] shrink-0";
 /** One that is on or off says which. */
 const state = (e: { checked?: boolean }) => (e.checked === undefined ? {} : { role: "menuitemcheckbox", "aria-checked": e.checked });
 
@@ -51,7 +53,8 @@ defineExpose({ onSelect });
       <Menu.Separator v-if="isSeparator(e)" class="my-1 h-px border-0 bg-line" />
       <Menu.Root v-else-if="!isGroup(e) && e.children?.length" :positioning="{ placement: 'right-start', gutter: 4, overlap: true }" lazy-mount unmount-on-exit @select="(d) => onChildSelect(e, i, d)">
         <Menu.TriggerItem class="sk-item">
-          <Icon v-if="e.icon" :name="e.icon" :size="15" class="text-muted" />
+          <img v-if="e.image" :src="e.image" alt="" :class="PICTURE" />
+          <Icon v-else-if="e.icon" :name="e.icon" :size="15" class="text-muted" />
           <span class="flex-1 truncate">{{ e.label }}</span>
           <ChevronRight :size="14" class="text-faint" />
         </Menu.TriggerItem>
@@ -62,7 +65,8 @@ defineExpose({ onSelect });
                 <Menu.Separator v-if="isSeparator(c)" class="my-1 h-px border-0 bg-line" />
                 <div v-else-if="isGroup(c)" class="px-2 pt-2 pb-1 text-xs font-medium text-faint">{{ c.group }}</div>
                 <Menu.Item v-else v-bind="state(c)" :value="childValue(c, i, j)" :disabled="c.disabled" class="sk-item" :data-danger="c.danger || undefined">
-                  <Icon v-if="c.icon" :name="c.icon" :size="15" class="text-muted" />
+                  <img v-if="c.image" :src="c.image" alt="" :class="PICTURE" />
+                  <Icon v-else-if="c.icon" :name="c.icon" :size="15" class="text-muted" />
                   <span class="flex-1 truncate">{{ c.label }}</span>
                   <Check v-if="c.checked" :size="14" class="text-accent" />
                   <Kbd v-if="c.shortcut" :shortcut="c.shortcut" class="max-sm:hidden pointer-coarse:hidden" />
@@ -73,7 +77,8 @@ defineExpose({ onSelect });
         </Teleport>
       </Menu.Root>
       <Menu.Item v-else-if="!isGroup(e)" v-bind="state(e)" :value="valueOf(e, i)" :disabled="e.disabled" class="sk-item" :data-danger="e.danger || undefined">
-        <Icon v-if="e.icon" :name="e.icon" :size="15" :class="e.danger ? 'text-danger' : 'text-muted'" />
+        <img v-if="e.image" :src="e.image" alt="" :class="PICTURE" />
+        <Icon v-else-if="e.icon" :name="e.icon" :size="15" :class="e.danger ? 'text-danger' : 'text-muted'" />
         <span class="min-w-0 flex-1">
           <span class="block truncate">{{ e.label }}</span>
           <span v-if="e.description" class="line-clamp-2 text-xs text-muted">{{ e.description }}</span>

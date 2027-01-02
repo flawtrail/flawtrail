@@ -57,7 +57,7 @@ export async function stopPlugin(id: string, reason: string): Promise<void> {
   await recordActivity(null, { actor: null, action: "stopped_plugin", entityType: "plugin", entityId: id, metadata: { name: id, reason } });
 }
 
-const include = db.Plugin.fragment((p) => p.include("version", (pl) => pl.select("sha256", "repository")));
+const include = db.Plugin.fragment((p) => p.include("version", (pl) => pl.select("sha256", "repository", "source", "trust")));
 type Row = CollectionRowOf<ReturnType<typeof include>>;
 
 async function activate(row: Row): Promise<ActivePlugin | null> {

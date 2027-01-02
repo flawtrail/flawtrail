@@ -9,7 +9,7 @@ import { opened, seal, uploadsKeyId } from "../files/seal";
 import { modelNames, type ModelName } from "../client";
 import { cleanUp } from "./clean";
 import { BackupError, backupWords } from "./error";
-import { CONTENTS, UPLOADS, listBackups, newName, pathOf, type BackupPlace, type BackupSettings, type Shelf } from "./place";
+import { CONTENTS, UPLOADS, listBackups, newName, pathOf, placeSize, type BackupPlace, type BackupSettings, type Shelf } from "./place";
 import { countRows, readRows, readUpload, type Contents, type Table } from "./read";
 
 // Makes a backup while everybody goes on working. PostgreSQL gives the rows of
@@ -49,6 +49,9 @@ export interface Made {
   files: number;
   newFiles: number;
   missing: number;
+  /** What all backups together take up now, and how many there are. Null when the place doesn't say. */
+  placeBytes: number | null;
+  kept: number | null;
   /** Why old ones couldn't be removed, or null. The backup itself is fine. */
   error: string | null;
 }
@@ -111,7 +114,9 @@ async function write(db: Client, settings: BackupSettings, o: { now: Date; shelf
       if (!backupWords(e)) console.error("backup clean-up", (e as Error).message);
     });
   }
-  return { path, bytes, files: copied.paths.length, newFiles: copied.newFiles, missing: copied.missing, error };
+  // For the overview of what takes up space. The backup counts without it.
+  const [placeBytes, kept] = await Promise.all([placeSize(place), listBackups(place).then((all) => all.filter((b) => b.finished).length)]).catch(() => [null, null]);
+  return { path, bytes, files: copied.paths.length, newFiles: copied.newFiles, missing: copied.missing, placeBytes, kept, error };
 }
 
 /** Weeks start on Monday, in UTC like the names. */

@@ -91,6 +91,23 @@ flawtrail leads add "/api/export takes any customer id. Not tried with two accou
 `flawtrail scope` compares what is written in the scope. It stops nothing: an address that is on neither
 list is one to ask about.
 
+## The asset inventory
+
+Look up what is known about an address, a network or a name, and send the hosts and services that a scan saw:
+
+```sh
+flawtrail inventory search 10.42.16.0/24
+flawtrail inventory search "port:443 software:nginx<1.25.4 -tag:PCI"
+flawtrail inventory show 10.42.16.24
+nmap -sV -oX - 10.42.16.0/24 | flawtrail inventory import - --customer ASTER --network Office
+```
+
+`--preview` says what an import would do, and changes nothing. New assets wait under *Review* until somebody accepts them,
+unless the tool is trusted. It takes [the same files](IMPORTING.md#files-for-the-asset-inventory) as the page.
+
+This needs the permission [*Read the asset inventory* or *Add to the asset inventory*](AGENTS.md#when-it-works-in-the-asset-inventory),
+and no engagement.
+
 ## Report themes
 
 Work on a [report theme](THEMES.md) with your own editor, and keep it in Git:

@@ -94,7 +94,8 @@
     "show": "Show sidebar",
     "toggleDark": "Toggle light and dark mode",
     "pluginUpdate": "plugin with a newer version",
-    "pluginUpdates": "plugins with a newer version"
+    "pluginUpdates": "plugins with a newer version",
+    "inventory": "Asset inventory"
   },
   "about": {
     "title": "About {{name}}",
@@ -155,7 +156,12 @@
     "larger": "Make the mark larger",
     "wholePicture": "Fit to screen",
     "actualSize": "Actual size",
-    "title": "Keyboard shortcuts"
+    "title": "Keyboard shortcuts",
+    "inventory": "Go to the asset inventory",
+    "searchAssets": "Search the list",
+    "tick": "Tick (in the review)",
+    "acceptChange": "Accept (in the review)",
+    "keepOrDismiss": "Keep or dismiss (in the review)"
   },
   "session": {
     "idle": "Are you still there?",
@@ -254,5 +260,20 @@
       "release": "Released to the owner",
       "restore": "Restored"
     }
+  },
+  "filter": {
+    "is": "is",
+    "clear": "Clear the {{name}} filter",
+    "chosen_one": "{{count}} chosen",
+    "chosen_other": "{{count}} chosen",
+    "search": "Search",
+    "searchMore_one": "{{count}} more. Search to find it.",
+    "searchMore_other": "{{count}} more. Search to find them.",
+    "none": "No options.",
+    "loading": "Loading…",
+    "isNot": "is not",
+    "searchIn": "Search in {{name}}",
+    "searchOthers": "These are the most used. Search to find others.",
+    "write": "Write what to look for."
   }
 }

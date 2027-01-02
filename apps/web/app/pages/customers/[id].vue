@@ -19,6 +19,8 @@ interface Customer {
   theme: { id: string; name: string } | null;
   people: (Person & { isActive: boolean })[];
   staff: Person[];
+  /** How many assets go when it is deleted. Only for whoever can delete it. */
+  assets: number;
   access: { canManage: boolean; canPlan: boolean; canAddSystems: boolean; canManagePeople: boolean; canDelete: boolean };
 }
 interface Engagement { id: string; code: string; title: string; type: string; status: string; startDate: string | null; endDate: string | null; deliveredAt: string | null; locked: boolean; findings: { severity: SeverityCounts; total: number } }
@@ -55,8 +57,28 @@ async function archive(value: boolean) {
   toast.success(value ? `Archived ${c.value.name}` : `Restored ${c.value.name}`, value ? { description: "You can't create new engagements for it. People there can still sign in and see their reports. To stop that, deactivate them under People." } : undefined);
   await Promise.all([again(), refreshMe(), load(true)]);
 }
+/** A great many assets go a part at a time, for as long as the dialog is open. */
+const gone = ref<number | null>(null);
+/** The customer is still here, and the dialog says how many assets are left. */
+async function stay() {
+  await again();
+  gone.value = null;
+}
 async function remove() {
-  await api(`/api/customers/${id.value}`, { method: "DELETE" });
+  if (gone.value !== null) return;
+  const total = c.value.assets;
+  gone.value = 0;
+  try {
+    for (;;) {
+      const { ok, left } = await api<{ ok: boolean; left: number }>(`/api/customers/${id.value}`, { method: "DELETE" });
+      if (ok) break;
+      gone.value = Math.max(0, total - left);
+      if (!deleting.value) return await stay();
+    }
+  } catch {
+    // Said already.
+    return await stay();
+  }
   toast.success(`Deleted ${c.value.name}`);
   await Promise.all([refreshMe(), load(true)]);
   await navigateTo(at);
@@ -214,10 +236,10 @@ const when = (e: Engagement) => {
     <EngNewEngagementDialog v-if="c.access.canPlan" v-model:open="planning" :customer="c.id" />
     <SystemFormDialog v-if="c.access.canAddSystems" v-model:open="adding" :customer="c.id" @saved="refreshSystems()" />
     <Dialog v-model:open="deleting" :title="`Delete ${c.name}?`" size="sm">
-      <p class="text-sm text-ink-2">It has no systems, engagements or people, so nothing else is deleted.</p>
+      <p class="text-sm text-ink-2" aria-live="polite">{{ gone ? $t("inventory.settings.customer.deleting", { done: formatNumber(gone), total: formatNumber(c.assets) }) : c.assets ? $t("inventory.settings.customer.deletes", { count: c.assets }) : "It has no systems, engagements or people, so nothing else is deleted." }}</p>
       <template #footer>
         <Button variant="ghost" @click="deleting = false">Cancel</Button>
-        <Button variant="danger" @click="remove">Delete</Button>
+        <Button variant="danger" :loading="gone !== null" @click="remove">Delete</Button>
       </template>
     </Dialog>
   </AppPage>

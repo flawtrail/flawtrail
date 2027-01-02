@@ -30,7 +30,7 @@ export default defineEventHandler(async (event) => {
       ownerId: owner.id,
       title: "AI agent",
     });
-    return { agent, issued: b.token ? await issueToken(tx, actor, agent.id, b.token, join) : null };
+    return { agent, issued: b.token ? await issueToken(tx, actor, agent, b.token, join) : null };
   });
   await recordActivity(event, { actor, action: "created_agent", entityType: "user", entityId: agent.id, metadata: { name: agent.name } });
   const token = issued && (await tokenIssued(event, actor, agent, issued, join));

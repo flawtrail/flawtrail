@@ -4,6 +4,9 @@ Findings from finished projects and your library of finding templates can come
 along, with their pictures. Your own Markdown files can too:
 [Findings as Markdown files](MARKDOWN-FINDINGS.md) says how to write them.
 
+Scan results and lists of addresses can go to the asset inventory:
+[Files for the asset inventory](#files-for-the-asset-inventory).
+
 | You have | It goes to | Which file |
 |---|---|---|
 | SysReptor project | An engagement | The export of the project, or of only its findings (`.tar.gz`) |
@@ -110,3 +113,54 @@ either; [themes](THEMES.md) are made here.
 
 An archive with a password can't be opened: unpack it and choose the folder.
 Flawtrail doesn't check pictures or files for malware, here or in other uploads.
+
+## Files for the asset inventory
+
+**Asset inventory → Add → Import a file** takes one or more files at a time. It
+takes the permission to edit the inventory.
+
+| You have | Which file |
+|---|---|
+| Nmap or RustScan | XML, from `-oX`. A scan that was stopped halfway is read as far as it goes |
+| Masscan | XML or JSON, from `-oX` or `-oJ` |
+| Naabu, httpx | JSON lines, from `-json` |
+| ZMap | CSV or JSON |
+| Nessus | `.nessus` (v2) |
+| Nuclei | JSON lines or a JSON export |
+| Burp Suite, OWASP ZAP, SARIF | The same files as for findings. Only the sites in them are read |
+| A spreadsheet | CSV, with a heading for each column |
+| A list | Text, with an address, network, range or domain on each line |
+| Something of your own | [Flawtrail's own JSON or CSV](INVENTORY-FORMAT.md) |
+
+Plugins can add more formats. Files can be packed with gzip.
+
+1. Choose the customer, and the network that private addresses are in. The same
+   address can be used in two offices, and those are two assets.
+2. Choose the files. Flawtrail looks at what is in them and says which format it
+   found. You can choose another one.
+3. **Preview** says how many assets would be new, updated, unchanged, waiting or
+   left out, and what would change on each. Nothing is written yet.
+4. **Import** does it. More than 2,000 assets are read in the background, and you
+   can leave the page. You find each import again under **Sources**.
+
+The same file again changes nothing, and the page says when it was imported.
+
+**Ports that are gone.** An Nmap file says which ports the scan looked at, so an
+open port that isn't in it any more is marked as missing. Masscan, Naabu and ZMap
+files only have what was open. Tick **I know which ports were looked at** and
+write them down when you want the same from those.
+
+**Approval.** Burp Suite, ZAP and SARIF files also name sites that a scan only
+came by, so their new assets wait under **Review** unless you say otherwise. You
+can tick **New assets wait for approval** for any file.
+
+**Beside findings.** When you import a scan for an engagement, tick **Also add
+hosts and services to the asset inventory**. The findings go to triage as usual,
+and one of the two can fail without stopping the other. An administrator decides
+under **Settings → Asset inventory** whether this is offered, and whether it is
+ticked from the start. A key for engagements can't do it.
+
+A file can be 512 MB, and 45 MB when it is packed, which the page does by itself.
+It can have 500,000 assets. Flawtrail keeps it encrypted until it is imported,
+and deletes it afterwards, also when something goes wrong. A file that nobody
+imported is deleted after a day.

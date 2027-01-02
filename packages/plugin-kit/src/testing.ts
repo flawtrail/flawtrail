@@ -3,6 +3,7 @@ import type { AwayRecord, EngagementDetail, EvidenceItem, FindingDetail, InboxRe
 import { buildPlugin } from "./build.ts";
 import { BYTES_CALLS, MAX_FETCHED_BYTES, RunBytes, type SharedCalls } from "./bytes.ts";
 import { formatKeys, formatProblem, MAX_FORMATS } from "./formats.ts";
+import { MAX_INVENTORY, type InventoryAsset, type InventoryReported, type InventorySource, type InventoryTarget } from "./inventory.ts";
 import { KEYS_CALLS, makeKeys, type KeyRing, type KeysScope } from "./keys.ts";
 import { REPORT_VALUE_MAX } from "./manifest.ts";
 import { readPackage } from "./package.ts";
@@ -35,6 +36,9 @@ export interface FakeResponse {
 }
 
 export interface TestOptions {
+  /** Override an inventory receipt to simulate review or partial acceptance. */
+  inventoryReceipt?: Partial<InventoryReported>;
+  serviceStates?: { customer: string; externalId: string; transport: string; port: number; state: string }[];
   documents?: { collection: string; engagement?: string; finding?: string; id: string; title: string; revision: number }[];
   settings?: Record<string, unknown>;
   secrets?: Record<string, string>;
@@ -51,6 +55,11 @@ export interface TestOptions {
   systems?: (Partial<SystemRecord> & { id: string })[];
   evidence?: Record<string, (Partial<EvidenceItem> & { id: string })[]>;
   reports?: Record<string, { title: string; subtitle?: string; sections: { title: string; markdown: string }[] }>;
+  /**
+   * The asset inventory. `customers` are those that an administrator chose for the plugin, and `targets` is what
+   * Flawtrail would let it look up for them: public addresses and domain names.
+   */
+  inventory?: Partial<InventorySource> & { targets?: InventoryTarget[] };
   /** Stands in for the internet. Without it every request fails. */
   fetch?: (request: FakeRequest) => FakeResponse | Promise<FakeResponse>;
 }
@@ -105,6 +114,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     notes: [] as { engagementId: string; text: string }[],
     triage: [] as { engagementId: string; issues: Record<string, unknown>[]; source: string }[],
     templates: [] as Record<string, unknown>[],
+    /** What it told the asset inventory. */
+    comparisons: [] as { customer: string; items: import("./api.ts").InventoryComparison[] }[],
+    inventory: [] as { customer: string; run: string; assets: InventoryAsset[] }[],
     /** The plugin's reports in the shared inbox. Change `state` and `finding` to sort one. */
     inbox: [] as (InboxReport & { report: PluginReport; reason?: string })[],
     /** Files that came with those reports, and evidence that was added to them later. */
@@ -138,9 +150,9 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     if (e.status === "closed" || e.status === "cancelled") throw refuse("This engagement is closed.", "conflict");
     return e;
   };
-  const page = <T>(all: T[], o: { limit?: number; after?: string } = {}) => {
+  const page = <T>(all: T[], o: { limit?: number; after?: string } = {}, most = 200) => {
     const from = Number(o.after ?? 0);
-    const to = from + Math.min(o.limit ?? 50, 200);
+    const to = from + Math.min(o.limit ?? 50, most);
     return { items: all.slice(from, to), next: to < all.length ? String(to) : null };
   };
   /** Without what has run out by now. */
@@ -191,14 +203,19 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     return secrets[key];
   };
 
-  async function http(held: RunBytes, target: string | { secret: string }, o: { method?: string; headers?: Record<string, string>; body?: string | { bytes: string } | null; as?: "text" | "bytes"; json?: boolean; auth?: { bearer?: string; basic?: [string, string]; header?: [string, string, string?] } }) {
+  /** An administrator can change it while a test goes on. */
+  const inventory: InventorySource & { targets: InventoryTarget[] } = { state: "active", everyMinutes: 0, customers: [], hidden: 0, fields: [], problem: "", targets: [], ...options.inventory };
+  const reaches = (customer: string) => inventory.state === "active" && inventory.customers.some((c) => c.id === customer);
+
+  async function http(held: RunBytes, target: string | { secret: string }, o: { method?: string; headers?: Record<string, string>; body?: string | { bytes: string } | null; as?: "text" | "bytes"; json?: boolean; auth?: { bearer?: string; basic?: [string, string]; header?: [string, string, string?]; query?: [string, string] } }) {
     const url = new URL(typeof target === "string" ? target : secret(target.secret));
     if (!hostAllowed(manifest.hosts, settings, url)) throw refuse(`The plugin may not contact ${url.host}. Add it to "hosts" in plugin.json.`, "forbidden");
-    const used = [typeof target === "object" ? target.secret : null, o.auth?.bearer, o.auth?.basic?.[1], o.auth?.header?.[1]].filter((k): k is string => !!k);
+    const used = [typeof target === "object" ? target.secret : null, o.auth?.bearer, o.auth?.basic?.[1], o.auth?.header?.[1], o.auth?.query?.[1]].filter((k): k is string => !!k);
     for (const k of used) {
       secret(k);
       if (!hostAllowed(secretHosts(manifest, k), settings, url)) throw refuse(`The secret "${k}" may not be sent to ${url.host}.`, "forbidden");
     }
+    if (o.auth?.query && url.searchParams.has(o.auth.query[0])) throw refuse(`The address has "${o.auth.query[0]}" in it already. Leave it out: Flawtrail adds it.`, "invalid");
     const headers = Object.fromEntries(Object.entries(o.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     if (o.json) headers["content-type"] ??= "application/json";
     const sent = o.body ?? null;
@@ -358,6 +375,34 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       return { dismissed: true };
     },
     "inbox.list": (o = {}) => page(seen.inbox.map(({ report: _report, reason: _reason, ...r }) => ({ ...r, finding: shown(r.finding) })).filter((r) => (!o.finding || r.finding === o.finding) && (!o.report || sameIssue(r, o.report)) && (!person || person.canTriage || !!r.finding)), o),
+    "inventory.observe": (input: { customer: string; items: import("./api.ts").InventoryComparison[] }) => {
+      if (!reaches(input.customer)) throw refuse("This source cannot report observations here.", "forbidden");
+      seen.comparisons.push(input);
+      return { accepted: input.items.length };
+    },
+    "inventory.serviceStates": ({ customer, externalIds }: { customer: string; externalIds: string[] }) => {
+      if (inventory.state !== "active" || !inventory.customers.some(c => c.id === customer)) throw refuse("This source cannot compare services here.", "forbidden");
+      const observations = (options.serviceStates ?? []).filter(s => s.customer === customer && externalIds.includes(s.externalId));
+      if (observations.length > 2000) throw refuse("Too many services to compare in one batch.", "conflict");
+      return observations.map(({ externalId, transport, port, state }) => ({ externalId, transport, port, state }));
+    },
+    "inventory.source": () => {
+      const { targets: _, ...source } = inventory;
+      return source;
+    },
+    "inventory.targets": (o = {}) =>
+      page(inventory.targets.filter((t) => reaches(t.customer) && (!o.customer || t.customer === o.customer) && (!o.asset || t.id === o.asset) && (!o.types || o.types.includes(t.type))), o, MAX_INVENTORY),
+    "inventory.report": ({ customer, run, assets }: { customer: string; run: string; assets: InventoryAsset[] }): InventoryReported => {
+      if (inventory.state !== "active") throw refuse("An administrator paused this source of the asset inventory.", "forbidden");
+      if (!reaches(customer)) throw refuse("An administrator hasn't given the plugin this customer's inventory.", "forbidden");
+      if (!assets.length || assets.length > MAX_INVENTORY) throw refuse(`Report 1 to ${MAX_INVENTORY} assets at a time.`, "invalid");
+      const again = seen.inventory.some((r) => r.run === run && r.customer === customer);
+      if (!again) seen.inventory.push({ customer, run, assets });
+      inventory.problem = "";
+      const linked = assets.reduce((n, a) => n + (a.relations?.length ?? 0), 0);
+      return { again, created: 0, enriched: again ? 0 : assets.length, unchanged: 0, review: 0, rejected: 0, problems: [],
+        ...(linked ? { linked } : {}), ...options.inventoryReceipt };
+    },
     "templates.add": (list) => (seen.templates.push(...list), { created: list.length, skipped: 0 }),
     "documents.list": (collection: string, at: { finding?: string; engagement?: string }) => (options.documents ?? [])
       .filter(d => d.collection === collection && (at.finding ? d.finding === at.finding : !!at.engagement && d.engagement === at.engagement))
@@ -441,7 +486,8 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
       throw e;
     }) as Result<"review">;
   type Result<K extends PluginRunKind> = Promise<ReturnType<(typeof PLUGIN_RESULTS)[K]["parse"]>>;
-  const at = (p: { findingId?: string; engagementId?: string } = {}) => ({ findingId: p.findingId ?? null, engagementId: p.engagementId ?? (p.findingId ? (findings.get(p.findingId)?.engagement.id ?? null) : null) });
+  type At = { findingId?: string; engagementId?: string; assetId?: string };
+  const at = (p: At = {}) => ({ findingId: p.findingId ?? null, engagementId: p.engagementId ?? (p.findingId ? (findings.get(p.findingId)?.engagement.id ?? null) : null), assetId: p.assetId ?? null });
   return {
     manifest,
     /** The keys of its settings, for a test that plays the other side. */
@@ -452,10 +498,18 @@ export async function testPlugin(folder: string, options: TestOptions = {}) {
     /** The targets it keeps in the scope of an engagement, without what people wrote there. */
     scopeOf: (id: string): Target[] => one(engagements, id, "That engagement").scope.filter((t) => brought.has(t) && !letGo.has(t)),
     seen,
-    event: (event: string, e: { findingId?: string; engagementId?: string; systemId?: string; details?: Record<string, string | number> } = {}) =>
-      run("event", event, { id: "a1", event, time: "2026-01-02T09:00:00.000Z", actor: { name: "Ada", kind: "human" }, systemId: e.systemId ?? null, details: e.details ?? {}, ...at(e) }),
-    schedule: (id: string, last: string | null = null) => run("schedule", id, { last }),
-    action: (id: string, p?: { findingId?: string; engagementId?: string }) => run("action", id, at(p)) as Result<"action">,
+    /** What an administrator decided about it as a source. Change it to pause it, or to give it a customer. */
+    inventory,
+    event: (event: string, e: { findingId?: string; engagementId?: string; systemId?: string; details?: Record<string, string | number> } = {}) => {
+      const { assetId: _, ...about } = at(e);
+      return run("event", event, { id: "a1", event, time: "2026-01-02T09:00:00.000Z", actor: { name: "Ada", kind: "human" }, systemId: e.systemId ?? null, details: e.details ?? {}, ...about });
+    },
+    schedule: (id: string, last: string | null = null) =>
+      run("schedule", id, { last }).catch((e: Error) => {
+        inventory.problem = e.message;
+        throw e;
+      }),
+    action: (id: string, p?: At) => run("action", id, at(p)) as Result<"action">,
     panel: (id: string, p?: { findingId?: string; engagementId?: string }) => run("panel", id, at(p)) as Result<"panel">,
     widget: (id: string) => run("widget", id, {}) as Result<"widget">,
     /**

@@ -66,7 +66,17 @@
     "connectionNoThemes": "Tilkoblingen kan ikke opprette eller redigere rapporttemaer. Be brukeren om å koble deg til på nytt og slå på Opprette og redigere rapporttemaer.",
     "giverMayNotDesign": "Den som ga deg tilgang til rapporttemaene, kan ikke administrere dem lenger, så da kan ikke du heller. Spør noen som kan.",
     "youMayNotDesign": "Du kan ikke administrere rapporttemaer selv, så du kan ikke la en app eller en API-nøkkel gjøre det.",
-    "notForConsultancies": "Denne agenten tilhører noen i et konsulentselskap, så den kan ikke redigere rapporttemaer. Velg en annen eier."
+    "notForConsultancies": "Denne agenten tilhører noen i et konsulentselskap, så den kan ikke redigere rapporttemaer. Velg en annen eier.",
+    "noInventory": "API-nøkkelen kan ikke legge til i eiendelsoversikten. Opprett en med tillatelsen Legge til i eiendelsoversikten i Innstillinger.",
+    "noInventoryRead": "API-nøkkelen kan ikke lese eiendelsoversikten. Opprett en med tillatelsen Lese eiendelsoversikten i Innstillinger.",
+    "connectionNoInventory": "Tilkoblingen kan ikke åpne eiendelsoversikten. Be brukeren om å koble deg til på nytt og velge eiendelsoversikten.",
+    "giverMayNotInventory": "Den som ga deg tilgang til eiendelsoversikten, kan ikke gjøre dette der lenger, så da kan ikke du heller. Spør noen som kan.",
+    "youMayNotInventory": "Du kan ikke gjøre dette i eiendelsoversikten selv, så du kan ikke la en app eller en API-nøkkel gjøre det.",
+    "chooseInventory": "Velg hvilken eiendelsoversikt API-nøkkelen åpner.",
+    "inventoriesChanged": "Du kan ikke lenger åpne en av disse eiendelsoversiktene. Last inn siden på nytt og velg igjen.",
+    "noInventoryForConsultancies": "Denne agenten tilhører noen i et konsulentselskap, så den kan ikke åpne eiendelsoversikten. Velg en annen eier.",
+    "trustedElsewhere": "Denne kilden får legge til i eiendelsoversikten uten gjennomgang, for kundene en administrator har valgt. Bare noen som administrerer eiendelsoversikten, kan gi den tilgang til flere.",
+    "chosenElsewhere": "En administrator har valgt hvilke kunder denne kilden får legge til i eiendelsoversikten for. Bare noen som administrerer eiendelsoversikten, kan gi den tilgang til flere."
   },
   "secondStep": {
     "onAlready": "Totrinnsinnlogging er allerede på.",
@@ -121,7 +131,25 @@
     "section": "Seksjonen finnes ikke eller er slettet.",
     "version": "Versjonen finnes ikke eller er slettet.",
     "theme": "Temaet finnes ikke eller er slettet.",
-    "component": "Komponenten finnes ikke eller er slettet."
+    "component": "Komponenten finnes ikke eller er slettet.",
+    "customer": "Kunden finnes ikke eller er slettet.",
+    "source": "Kilden finnes ikke eller er slettet.",
+    "role": "Rollen finnes ikke eller er slettet.",
+    "field": "Feltet finnes ikke eller er slettet.",
+    "asset": "Eiendelen finnes ikke eller er slettet.",
+    "merge": "Sammenslåingen finnes ikke eller er angret.",
+    "run": "Kjøringen finnes ikke eller er slettet.",
+    "record": "Posten finnes ikke eller er slettet.",
+    "value": "Verdien finnes ikke lenger.",
+    "change": "Endringen finnes ikke eller er slettet.",
+    "service": "Tjenesten finnes ikke eller er slettet.",
+    "delivery": "Leveringen finnes ikke eller er slettet.",
+    "view": "Visningen finnes ikke eller er slettet.",
+    "target": "Målet finnes ikke eller er slettet.",
+    "screenshot": "Skjermbildet finnes ikke eller er slettet.",
+    "note": "Notatet finnes ikke eller er slettet.",
+    "inventory": "Eiendelsoversikten finnes ikke eller er slettet.",
+    "job": "Jobben finnes ikke eller er slettet."
   },
   "useSignOut": "Bruk Logg ut for å avslutte denne økten.",
   "away": {
@@ -169,6 +197,118 @@
     "noWord": "Rollen din kan bare laste ned rapporter som PDF."
   },
   "onlyToDownload": "Dette er en fil til nedlasting. Den kan ikke vises på en side.",
+  "inventory": {
+    "badNetwork": "Det er ikke et nettverk. Skriv det som 10.42.0.0/16.",
+    "customerFixed": "Disse eiendelene hører til forskjellige kunder. Velg én kunde om gangen.",
+    "noAssets": "Ingen av disse eiendelene finnes lenger.",
+    "changedMeanwhile": "Noen endret denne eiendelen mens du redigerte. Lukk dette og se på den igjen.",
+    "tooManyViews": "Du har 200 lagrede visninger. Slett en først.",
+    "image": {
+      "format": "Filen kan ikke brukes som skjermbilde her. Bruk {{formats}}.",
+      "size": "Bildet er for stort. Det kan være på høyst {{max}} MB.",
+      "pixels": "Bildet har for mange piksler til å åpnes trygt. Bruk et mindre bilde.",
+      "broken": "Bildet kan ikke leses. Lagre det på nytt og prøv igjen.",
+      "none": "Velg et bilde først.",
+      "about": "Noe i skjemaet stemmer ikke. Sjekk datoen og adressen.",
+      "service": "Tjenesten finnes ikke lenger på denne eiendelen.",
+      "changed": "Noen andre endret nettopp dette skjermbildet. Åpne det på nytt.",
+      "noCopy": "Ingenting er sladdet i dette skjermbildet, så det finnes bare ett eksemplar.",
+      "sharingOff": "Deling av skjermbilder er slått av i innstillingene.",
+      "check": "Sladd det andre ikke skal se, eller bekreft at det ikke er noe å skjule.",
+      "otherCustomer": "Funnet tilhører en annen kunde.",
+      "evidenceNotYours": "Bare testerne i oppdraget kan legge til bevis."
+    },
+    "fieldGone": "Feltet finnes ikke lenger.",
+    "typeStays": "Feltet følger med Flawtrail, så typen kan ikke endres.",
+    "cantBecome_one": "{{count}} eiendel har en verdi som ikke kan gjøres om til den nye typen. Rett den først, eller lag et nytt felt.",
+    "cantBecome_other": "{{count}} eiendeler har verdier som ikke kan gjøres om til den nye typen. Rett dem først, eller lag et nytt felt.",
+    "fieldStays": "Feltet følger med Flawtrail, så det kan ikke arkiveres eller slettes.",
+    "fieldInUse_one": "{{count}} eiendel har en verdi i feltet. Arkiver det i stedet.",
+    "fieldInUse_other": "{{count}} eiendeler har en verdi i feltet. Arkiver det i stedet.",
+    "fieldKeyTaken": "Det finnes allerede et felt med nøkkelen {{key}}.",
+    "tooManyFields": "Det er {{count}} felt allerede. Slett ett først.",
+    "leftEmpty": "Fyll ut {{fields}}.",
+    "adminWhole": "En administrator kan alltid gjøre alt dette.",
+    "byHandStays": "Folk kan alltid endre eiendelsoversikten for hånd, så her er det ingenting å stille inn.",
+    "setInEnrichment": "Hva funn og oppdrag gir, stilles inn under Berikelse.",
+    "noRecord": "Ingenting fra denne kilden er tatt vare på for denne kunden.",
+    "notJson": "Det kan ikke leses. Lim inn ett JSON-objekt.",
+    "nothingToTry": "Det er ingen eiendeler i rapporten.",
+    "whichAsset": "Oppføringen sier ikke hvilken eiendel den gjelder. Velg en type og skriv adressen eller navnet.",
+    "merge": {
+      "kinds": "Disse to er ulike typer eiendeler, så de kan ikke være den samme."
+    },
+    "sources": {
+      "cantRetry": "Denne kilden kan ikke spørres herfra. Den sender av seg selv."
+    },
+    "gives": {
+      "off": "Funn oppdaterer ikke eiendelsoversikten her. En administrator kan slå det på i innstillingene for oversikten.",
+      "customer": "Funn oppdaterer ikke eiendelsoversikten til denne kunden.",
+      "engagement": "Funnene i dette oppdraget oppdaterer ikke eiendelsoversikten.",
+      "locked": "Dette oppdraget er låst, så ingenting sendes til eiendelsoversikten.",
+      "notApproved": "Dette funnet må godkjennes før det kan oppdatere eiendelsoversikten.",
+      "scope": {
+        "off": "Oppdrag oppdaterer ikke eiendelsoversikten her. En administrator kan slå det på i innstillingene for oversikten.",
+        "customer": "Oppdrag oppdaterer ikke eiendelsoversikten til denne kunden.",
+        "engagement": "Dette oppdraget oppdaterer ikke eiendelsoversikten. Det velges i innstillingene for oppdraget.",
+        "locked": "Dette oppdraget er låst, så ingenting sendes til eiendelsoversikten.",
+        "notStarted": "Oppdraget må være startet før det kan oppdatere eiendelsoversikten."
+      }
+    },
+    "scope": {
+      "closed": "Dette oppdraget er lukket. Åpne det igjen for å gjøre endringer.",
+      "changed": "Eiendelsoversikten eller omfanget ble endret mens du så på det. Se over på nytt.",
+      "cantWrite": "Den opplysningen kan ikke endres for ett oppdrag."
+    },
+    "notYourNote": "Noen andre har skrevet dette notatet.",
+    "notYourView": "Noen andre har lagret denne visningen.",
+    "viewForYourself": "Du kan bare lagre en visning for deg selv.",
+    "linkNotYours": "Bare de som kan redigere dette funnet kan si hvilke eiendeler det berører.",
+    "nothingToExport": {
+      "services": "Ingen av disse eiendelene har en åpen port.",
+      "addresses": "Ingen av disse eiendelene er IP-adresser.",
+      "ports": "Ingen av disse eiendelene er IP-adresser med en åpen TCP-port.",
+      "web": "Ingen av disse eiendelene har et kjent nettsted.",
+      "names": "Ingen av disse eiendelene har et vertsnavn."
+    },
+    "ask": {
+      "unusable": "Svaret fra AI-en kunne ikke brukes. Prøv igjen.",
+      "slow": "AI-en brukte for lang tid. Prøv igjen.",
+      "notYours": "Bare testerne i oppdraget kan bruke assistenten her."
+    },
+    "routeMissing": "Rutevedlegget er ikke tilgjengelig.",
+    "apiInvalid": "Velg en gyldig OpenAPI-fil med info og paths i UTF-8 JSON eller YAML, maks 5 MiB. YAML-aliaser støttes ikke.",
+    "apiMissing": "Denne API-versjonen er ikke tilgjengelig.",
+    "apiService": "Legg til tjenesten på enheten først.",
+    "linkSelf": "Velg to ulike ressurser.",
+    "linkMissing": "Finner ikke relasjonen eller ressursen.",
+    "linkStale": "Relasjonen ble endret. Se over den og prøv igjen.",
+    "observations": {
+      "missing": "Observasjonen er ikke tilgjengelig.",
+      "stale": "Observasjonen har endret seg. Se over den nye statusen og prøv igjen."
+    }
+  },
+  "inventoryFile": {
+    "empty": "Filen er tom.",
+    "unknown": "Flawtrail kjenner ikke denne filtypen. Velg formatet selv, eller lagre filen som CSV eller i Flawtrails eget JSON-format.",
+    "otherXml": "Dette er en XML-fil av et slag som ikke kan leses her ({{root}}).",
+    "packed": "Dette er en pakket fil. Pakk den ut først, og velg filen som ligger inni.",
+    "nmapText": "Dette er tekstutdata fra Nmap. Lagre skanningen som XML i stedet, med -oX.",
+    "entities": "Filen har egne definisjoner (en DOCTYPE med entiteter), og de leses ikke fordi de kan misbrukes.",
+    "broken": "Filen er skadet eller har ikke formatet den oppgir. Eksporter den på nytt og prøv igjen.",
+    "tooLarge": "Filen er for stor. Den kan være på høyst {{mb}} MB.",
+    "newer": "Filen er skrevet i en nyere versjon av formatet ({{format}}). Oppdater Flawtrail for å lese den.",
+    "notThis": "Filen har ikke formatet du valgte. Velg et annet.",
+    "noColumns": "Ingen kolonner i filen har en adresse eller et navn. Første rad bør ha overskrifter som ip, hostname eller domain.",
+    "badPorts": "Dette er ikke porter. Skriv dem som 22,80,8000-8100.",
+    "format": "Flawtrail har ikke det formatet. Velg et annet.",
+    "gone": "Filen er ikke her lenger. Velg den på nytt.",
+    "stopped": "Importen stoppet halvveis. Prøv igjen. Stopper den på nytt, kan den som drifter Flawtrail se i loggen til arbeideren.",
+    "already": "Noen andre importerer denne filen akkurat nå.",
+    "noImport": "Den importen er ikke her lenger. Se etter den under Kilder.",
+    "paused": "Import fra {{name}} er satt på pause. Noen som administrerer eiendelsoversikten, kan slå den på igjen under Kilder.",
+    "disconnected": "{{name}} er koblet fra eiendelsoversikten. Noen som administrerer eiendelsoversikten, kan slå den på igjen under Kilder."
+  },
   "documents": {
     "invalid": "Innholdet i dokumentet stemmer ikke med feltene i samlingen.",
     "tooLarge": "Dokumentet er for stort. Reduser størrelsen til 20 MiB eller mindre.",

@@ -21,7 +21,8 @@ what its `plugin.json` asks for and an administrator allowed.
    most like yours: `jira`, `github-issues`, `azure-devops` and `servicenow` for tickets, `slack` and `teams` for messages, `scanners` for a
    scanner format, `bloodhound` for a large import, `hackerone` for something that is fetched
    regularly, `markdown-export` for an export, `attack` for something that reports show,
-   `planner` for a screen of its own, `letterbox` for files, encryption and keys.
+   `planner` for a screen of its own, `letterbox` for files, encryption and keys, `censys` for
+   looking up what is in the asset inventory, `servicenow-cmdb` for bringing assets from a register.
 4. Does it belong in a plugin at all? `docs/CORE-OR-PLUGIN.md` says when it doesn't.
 
 Then say in a few lines what it will do, which permissions and hosts it needs and what

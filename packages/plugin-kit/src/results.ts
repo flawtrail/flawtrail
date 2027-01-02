@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ScopeTarget } from "./api.ts";
+import type { InventoryAsset } from "./inventory.ts";
 import { MAX_SCOPE } from "./scope.ts";
 
 // What plugin code hands back. Flawtrail checks every answer against these
@@ -119,6 +120,8 @@ const attackPath = z.object({
 
 export const importResult = z.object({
   issues: z.array(issue).max(5000),
+  /** For an importer with `gives`, which has no issues. Each one is read again where it goes in, so one that is wrong doesn't stop the others. */
+  assets: z.array(z.custom<InventoryAsset>((v) => !!v && typeof v === "object" && !Array.isArray(v), "An asset is an object.")).max(50_000).optional(),
   /** Attack paths to propose. They stay out of the report until someone puts them in. */
   attackPaths: z.array(attackPath).max(20).optional(),
   /** Items the plugin left out on purpose. */

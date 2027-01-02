@@ -94,6 +94,7 @@ export async function agentReadReport(agent: SessionUser, engagementId: string, 
       const change = unread.get(s.id);
       return { ...rest, text: fits ? text : null, ...(!fits && { note: "Too long to include here. Get this section by its id." }), ...(change && { changedBy: change.via || change.by, waitsToBeRead: true }) };
     }),
+    audit: { action: "fetched_report", entityType: "engagement", entityId: e.id, engagementId: e.id, metadata: { code: e.code, title: e.title } } satisfies AgentAudit,
   };
 }
 

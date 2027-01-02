@@ -112,8 +112,10 @@ docker compose exec postgres psql -U flawtrail -c 'DELETE FROM "Counter"' flawtr
 
 The seeded organisation is *Nordlys Energi*. *Fjord Security* is a hired
 consultancy, and the *Recon agent* and *API fuzzing agent* are its AI agents.
-Nordlys also tests for two smaller companies, its customers *Fjellnett* and
-*Kystkraft* ([Testing for customers](CUSTOMERS.md)).
+Nordlys also tests for other companies, its customers *Fjellnett*,
+*Kystkraft*, *Aster AS*, *Orbit AS* and *Havsund Ferries*
+([Testing for customers](CUSTOMERS.md)). The last three have an
+[asset inventory](INVENTORY.md).
 
 | Engagement | Status | What it shows |
 |---|---|---|
@@ -124,6 +126,7 @@ Nordlys also tests for two smaller companies, its customers *Fjellnett* and
 | PT-26-003 Intranet | Closed | Everything fixed and retested |
 | FJELL-26-001 Customer pages | Delivered | For the customer Fjellnett, whose IT manager follows the fixes |
 | KYST-26-001 Outage API | Testing | For the customer Kystkraft, with a consultant who sees nothing else |
+| ASTER-26-001 Portal and data centre | Testing | For the customer Aster AS: targets and findings that are linked to its asset inventory |
 | PT-27-001 Remote access VPN | Planned | Scope and checklists ready, testing not started |
 
 ## 4. What to test
@@ -170,6 +173,19 @@ reporting.
     [reports by link](FIRST-STEPS.md#a-report-by-link).
   - [A password on the PDF](FIRST-STEPS.md#a-password-on-the-pdf) is turned on in the
     engagement's own *Settings*.
+- **Asset inventory** (choose *Aster AS* above the list):
+  - Open *Data centre Oslo* and then `10.42.16.24`: its ports, names, certificate, who
+    to call and the findings on it. *Back* returns to the same place in the list.
+  - Its **Screenshots** have the sign-in page from the spring and from now, beside each other with *Compare*. So have
+    `status.aster.example` and `files.aster.example`. On `staging.portal.aster.example` a password is blacked out.
+  - *Orbit AS* uses the same address for another machine. The two never mix.
+  - **Review** has what waits for an answer: a new address, a value that two sources
+    disagree on, a person nobody knows.
+  - **Import** takes a file from Nmap and other port scanners, and shows what would
+    change first.
+  - **Engagements → ASTER-26-001 → Scope** says that updates are available: ServiceNow
+    moved one server to another team. Accept it there, or keep what you have.
+  - Settings → Asset inventory: fields, sources, history, and who sees it.
 - **Insights:**
   - The period control changes every figure.
   - A table view is available.
@@ -351,7 +367,8 @@ Don't report those as bugs.
 
 The **AI assistant** is off until someone sets up a provider in **Settings →
 AI assistant**. That also adds *Draft with AI* under **New finding**,
-*Suggest facts with AI* to the details of a finding, and
+*Suggest facts with AI* to the details of a finding, a field for an advisory
+to *Find affected* and *Ask in plain words* to the asset inventory, and
 *Design assistant* to the theme and component designers, where a logo, screenshots and
 PDFs can go with the description. It needs an API key, and real calls are
 billed. Leave it off unless you were asked to test it. The end-to-end suite

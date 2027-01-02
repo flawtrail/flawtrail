@@ -3,7 +3,7 @@ import { createServer, request, type IncomingMessage, type Server, type ServerRe
 import { join } from "node:path";
 import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import * as clientIpModule from "../server/utils/client-ip";
-import { sameSet } from "../server/utils/validate";
+import { REQUEST_MAX, sameSet } from "../server/utils/validate";
 
 type Event = Parameters<typeof clientIpModule.clientIp>[0];
 
@@ -124,6 +124,10 @@ describe("how much a request may send", () => {
     expect((await send("/api/assets", 5_000_000, true)).body).toContain("5000000");
     expect((await send("/api/plugins/hooks/jira/closed/x", 300_000, false)).body).toContain("300000");
     expect((await send("/api/auth/login", 0, false)).status).toBe(200);
+  });
+  it("says how much it can be", async () => {
+    expect(await send("/api/inventory/import/files?name=scan.xml.gz", REQUEST_MAX + 1, true)).toEqual({ status: 413, body: "The request is too large (max 45 MB)." });
+    expect((await send("/api/inventory/import/files?name=scan.xml.gz", REQUEST_MAX, true)).body).toBe(String(REQUEST_MAX));
   });
   it("says what is missing when a large one doesn't say how long it is", async () => {
     // One byte too many: all of it is on its way before the answer.

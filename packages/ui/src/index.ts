@@ -15,6 +15,7 @@ export { default as Field } from "./components/Field.vue";
 export { default as DatePicker } from "./components/DatePicker.vue";
 export { default as TextField } from "./components/TextField.vue";
 export { default as SuggestField } from "./components/SuggestField.vue";
+export { default as SearchField } from "./components/SearchField.vue";
 export { default as TimeField } from "./components/TimeField.vue";
 export { default as TextArea } from "./components/TextArea.vue";
 export { default as Select } from "./components/Select.vue";

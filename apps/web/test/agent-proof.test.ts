@@ -28,6 +28,7 @@ const { agentAddLead, agentChangeLead, agentListLeads, openLeads } = utils as ty
 const { broughtNothing, runImport } = utils as typeof import("../server/utils/imports");
 const { ACCOUNT, accountOf } = utils as typeof import("../server/utils/auth");
 const { mayReadEvidence } = utils as typeof import("../server/utils/evidence");
+const { recordFetch } = utils as typeof import("../server/utils/agent-fetches");
 type Agent = Parameters<typeof addComment>[0];
 
 /** The start of a PNG of 1 × 1. */
@@ -100,6 +101,30 @@ describe.skipIf(!hasDb)("what an agent", () => {
         const e = await evidence(f.id, { kind: "file", body: "", assetId: (await file(name, data)).id });
         expect(await readEvidence(agent, e.id, read())).toMatchObject({ file: { name }, message: expect.stringContaining("can't be read here") });
       }
+    });
+
+    it("is in the audit log: which key, from where and what, and an hour later again", async () => {
+      const f = await finding("ready", { number: 7 });
+      const [e, shot] = [await evidence(f.id), await evidence(f.id, { kind: "image", caption: "", body: "", assetId: (await file("a.png", PNG)).id })];
+      let from: string | null = "10.0.0.8";
+      vi.stubGlobal("keptIp", () => from);
+      vi.stubGlobal("getHeader", () => "curl/8.9");
+      const fetched = async (id: string, as = { ...agent, tokenId: "script" } as Agent) => recordFetch({ method: "GET" } as never, as, (await readEvidence(as, id, read({ limit: 1000 }))).audit);
+      const log = () => db.ActivityEvent.where({ action: "fetched_evidence" }).orderBy((a) => a.createdAt.asc()).all();
+      await fetched(e.id);
+      // The next part of a long text isn't another line.
+      await fetched(e.id);
+      expect(await log()).toEqual([expect.objectContaining({ actorId: "recon", tokenId: "script", ip: "10.0.0.8", entityType: "finding", entityId: f.id, findingId: f.id, engagementId, metadata: expect.objectContaining({ number: 7, title: "One in ready", evidence: e.id, what: "Output" }) })]);
+      expect(JSON.stringify(await log())).not.toContain("200 OK");
+      await fetched(shot.id);
+      expect((await log())[1]!.metadata).toMatchObject({ what: "a.png" });
+      // Another key, and the same one from somewhere else.
+      await fetched(e.id, { ...agent, tokenId: "another" } as Agent);
+      for (from of ["192.0.2.7", null, null]) await fetched(e.id);
+      expect((await log()).map((a) => [a.tokenId, a.ip])).toEqual([["script", "10.0.0.8"], ["script", "10.0.0.8"], ["another", "10.0.0.8"], ["script", "192.0.2.7"], ["script", null]]);
+      await db.ActivityEvent.where({ action: "fetched_evidence" }).updateAndCount({ createdAt: new Date(Date.now() - 61 * 60_000) });
+      await fetched(e.id);
+      expect(await log()).toHaveLength(6);
     });
 
     it("stops where the finding does", async () => {

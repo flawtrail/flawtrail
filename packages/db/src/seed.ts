@@ -25,7 +25,11 @@ await run(async () => {
   const chosen = process.env.SEED_ADMIN_PASSWORD;
   if (chosen && chosen.length < 10) throw new SetupError("SEED_ADMIN_PASSWORD needs 10 characters or more.");
   const password = chosen || oneTimePassword();
-  const made = await addExamples(db, { passwordHash: await hashPassword(password) });
+  const made = await addExamples(db, {
+    passwordHash: await hashPassword(password),
+    // To see how it works with thousands of assets.
+    hosts: Number(process.env.SEED_INVENTORY_HOSTS) || undefined,
+  });
   console.log(`Seeded ${made.engagements} engagements, ${made.systems} systems, ${made.people} people and ${made.events} activity events.`);
   console.log(
     `\n${boxed([

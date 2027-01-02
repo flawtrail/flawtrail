@@ -16,9 +16,9 @@ export async function orgSettings() {
  * also manage the settings, sign-in among them, run the place and may do it all.
  */
 export function assertWithinReach(actor: SessionUser, permissions: readonly string[], refusal: string) {
-  if (can(actor, "settings.manage")) return;
-  if (permissions.some((p) => isPermission(p) && !can(actor, p))) throw createError({ statusCode: 403, statusMessage: refusal });
+  if (!withinReach(actor, permissions)) throw createError({ statusCode: 403, statusMessage: refusal });
 }
+export const withinReach = (actor: SessionUser, permissions: readonly string[]): boolean => can(actor, "settings.manage") || permissions.every((p) => !isPermission(p) || can(actor, p));
 
 /** How many engagements an account is on that somebody doesn't see all of: all of them, without those they do. The same goes for what is below. */
 async function engagementsBeyond(user: SessionUser, userId: string): Promise<number> {

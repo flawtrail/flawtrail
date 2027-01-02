@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     list.where(writeScope(me)).where((e) => not(reach(e))).limit(direct ? 500 : 20).all(),
     activePlugins(),
   ]);
-  return { state: "ask" as const, app, resource, readOnly, direct, themes: mayGiveThemes(me), needs: await askedFor(event, me), engagements, keptAway, withTools: plugins.filter((p) => p.agentTools && p.package.manifest.tools.length).map((p) => p.package.manifest.name).sort(), back: answer({ error: "access_denied" }) };
+  return { state: "ask" as const, app, resource, readOnly, direct, themes: mayGiveThemes(me), inventories: await inventoryChoices(me), needs: await askedFor(event, me), engagements, keptAway, withTools: plugins.filter((p) => p.agentTools && p.package.manifest.tools.length).map((p) => p.package.manifest.name).sort(), back: answer({ error: "access_denied" }) };
 });
 
 /** Null: a program on their own computer. */

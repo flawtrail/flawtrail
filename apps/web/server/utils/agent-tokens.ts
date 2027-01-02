@@ -3,6 +3,7 @@ import { addAll, type CollectionRowOf, count, type Db } from "@flawtrail/db";
 import type { H3Event } from "h3";
 import { z } from "zod";
 import { ACCOUNT, type SessionUser } from "./auth";
+import { checkInventories, letSourceIn, opensInventory, whoseInventories } from "./key-inventories";
 import { sayError } from "./say";
 
 // Making an API key: what it may do, where it works and for how long, chosen in
@@ -20,11 +21,13 @@ export const newTokenSchema = z.object({
   all: z.boolean(),
   /** An agent goes on the team of those it isn't on yet. */
   engagementIds: z.array(z.string().max(64)).max(200).default([]),
+  /** Whose asset inventory it opens, when it has a right to that: ids of customers, "own" for the organisation's, or "*" for all that whoever makes the key can open. */
+  inventoryOf: z.array(z.string().max(64)).max(200).default([]),
   expiresInDays: z.number().int().min(1).max(365).optional(),
 });
 export type NewToken = z.infer<typeof newTokenSchema>;
-/** Whether a key is of use without an engagement: it makes them, or has report themes to work on, which belong to none. */
-export const worksWithout = (rights: NewToken["rights"]): boolean => rights.includes("engagements") || rights.includes("themes");
+/** Whether a key is of use without an engagement: it makes them, or has report themes or an asset inventory to work on, which belong to none. */
+export const worksWithout = (rights: NewToken["rights"]): boolean => rights.includes("engagements") || rights.includes("themes") || opensInventory(rights);
 type Owner = CollectionRowOf<ReturnType<typeof ACCOUNT>>;
 
 /** Who can own an agent: somebody of ours. */
@@ -47,6 +50,8 @@ export async function checkToken(actor: SessionUser, b: NewToken, agentId: strin
     if (!mayGiveThemes(actor)) throw sayError(403, "agent.youMayNotDesign");
     if (owner?.vendorId) throw sayError(403, "agent.notForConsultancies");
   }
+  if (opensInventory(b.rights) && owner?.vendorId) throw sayError(403, "agent.noInventoryForConsultancies");
+  await checkInventories(actor, b.rights, b.inventoryOf, agentId);
   if (b.all) {
     // It isn't put on any team now: it joins one when it starts to work there.
     if (!owner) throw sayError(409, "agent.chooseOwner");
@@ -63,9 +68,11 @@ export async function checkToken(actor: SessionUser, b: NewToken, agentId: strin
 }
 
 /** Makes the key that `checkToken` or `checkOwnKey` let through, for an agent or a person. The secret is only in what this answers. */
-export async function issueToken(tx: Db, actor: SessionUser, userId: string, b: NewToken, join: string[] = []) {
+export async function issueToken(tx: Db, actor: SessionUser, holder: { id: string; name: string }, b: NewToken, join: string[] = []) {
   const t = newApiToken();
+  const userId = holder.id;
   await addAll(tx, "EngagementMember", join.map((engagementId) => ({ engagementId, userId, role: "agent" })), { skip: true });
+  await letSourceIn(tx, holder, b.rights, b.inventoryOf);
   const row = await tx.ApiToken.create({
     name: b.name,
     prefix: t.prefix,
@@ -74,6 +81,7 @@ export async function issueToken(tx: Db, actor: SessionUser, userId: string, b: 
     rights: TOKEN_RIGHTS.filter((r) => b.rights.includes(r)),
     followsOwner: b.all,
     engagementIds: b.all ? [] : [...new Set(b.engagementIds)],
+    inventoryOf: whoseInventories(b.rights, b.inventoryOf),
     expiresAt: b.expiresInDays ? new Date(Date.now() + b.expiresInDays * 86_400_000) : null,
     createdById: actor.id,
   });
@@ -84,9 +92,9 @@ type Issued = Awaited<ReturnType<typeof issueToken>>;
 /** Writes it down, and says what the person gets to see. `agent`: whose key it is, when it isn't their own. */
 export async function tokenIssued(event: H3Event, actor: SessionUser, agent: { id: string; name: string } | null, { row, secret }: Issued, join: string[] = []) {
   const expiresAt = row.expiresAt?.toISOString() ?? null;
-  await recordActivity(event, { actor, action: "issued_token", entityType: "token", entityId: row.id, metadata: { ...(agent && { agent: agent.name, agentId: agent.id }), name: row.name, may: ["read", ...row.rights], engagements: row.followsOwner ? `all that ${agent ? "its owner" : "they"} can write in` : row.engagementIds.length, expiresAt } });
+  await recordActivity(event, { actor, action: "issued_token", entityType: "token", entityId: row.id, metadata: { ...(agent && { agent: agent.name, agentId: agent.id }), name: row.name, may: ["read", ...row.rights], engagements: row.followsOwner ? `all that ${agent ? "its owner" : "they"} can write in` : row.engagementIds.length, ...(row.inventoryOf.length && { inventories: row.inventoryOf.includes("*") ? "all" : row.inventoryOf.length }), expiresAt } });
   for (const engagementId of join) await recordActivity(event, { actor, action: "updated_team", entityType: "engagement", entityId: engagementId, engagementId, metadata: { added: [agent!.name] } });
-  return { id: row.id, name: row.name, prefix: row.prefix, rights: row.rights, reach: reachOf(row), engagementIds: row.engagementIds, expiresAt, createdAt: row.createdAt.toISOString(), secret };
+  return { id: row.id, name: row.name, prefix: row.prefix, rights: row.rights, reach: reachOf(row), engagementIds: row.engagementIds, inventoryOf: row.inventoryOf, expiresAt, createdAt: row.createdAt.toISOString(), secret };
 }
 
 /** Where a key works. owner: in all that its owner can write in. teams: wherever its agent is on the team, which no new key does. some: in those chosen for it. */

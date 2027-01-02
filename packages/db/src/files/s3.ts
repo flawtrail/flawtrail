@@ -141,6 +141,8 @@ const isMissing = (r: Answer) => r.status === 404 && codeOf(r) === "NoSuchKey";
 export interface Bucket extends FilePlace {
   /** The paths of the files in this folder of it, however deep. */
   list(under: string): Promise<string[]>;
+  /** The same files, and how many bytes they are together. */
+  size(under: string): Promise<number>;
 }
 
 export function bucket(s: S3Settings): Bucket {
@@ -153,6 +155,22 @@ export function bucket(s: S3Settings): Bucket {
     if (r.status !== 200 && r.status !== 206) throw refused("give a file back", r);
     return r.data;
   };
+  /** What is in this folder of it, a thousand at a time. */
+  async function* listed(under: string): AsyncGenerator<{ path: string; size: number }> {
+    const start = s.prefix ? `${s.prefix}/` : "";
+    for (let next = ""; ; ) {
+      const r = await send(s, "GET", "", { query: { "list-type": "2", prefix: `${start}${under}/`, ...(next && { "continuation-token": next }) } });
+      if (r.status !== 200) throw refused("list its files", r);
+      const xml = r.data.toString("utf8");
+      for (const [, one] of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+        const key = /<Key>([^<]*)<\/Key>/.exec(one!)?.[1];
+        if (key) yield { path: key.slice(start.length), size: Number(/<Size>(\d+)<\/Size>/.exec(one!)?.[1] ?? 0) };
+      }
+      if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) return;
+      next = (/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml)?.[1] ?? "").replace(/&(amp|lt|gt|quot|apos|#\d+);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[e as string] ?? String.fromCharCode(Number(e.slice(1))));
+      if (!next) throw new AssetError(503, "The S3 storage didn't list all of its files.");
+    }
+  }
   return {
     read: (path) => get(path),
     head: async (path, bytes) => (await get(path, `bytes=0-${bytes - 1}`))?.subarray(0, bytes) ?? null,
@@ -167,17 +185,14 @@ export function bucket(s: S3Settings): Bucket {
       if (r.status !== 204 && r.status !== 200 && !isMissing(r)) throw refused("delete a file", r);
     },
     async list(under) {
-      const start = s.prefix ? `${s.prefix}/` : "";
       const paths: string[] = [];
-      for (let next = ""; ; ) {
-        const r = await send(s, "GET", "", { query: { "list-type": "2", prefix: `${start}${under}/`, ...(next && { "continuation-token": next }) } });
-        if (r.status !== 200) throw refused("list its files", r);
-        const xml = r.data.toString("utf8");
-        for (const [, key] of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) paths.push(key!.slice(start.length));
-        if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) return paths;
-        next = (/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml)?.[1] ?? "").replace(/&(amp|lt|gt|quot|apos|#\d+);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" })[e as string] ?? String.fromCharCode(Number(e.slice(1))));
-        if (!next) throw new AssetError(503, "The S3 storage didn't list all of its files.");
-      }
+      for await (const f of listed(under)) paths.push(f.path);
+      return paths;
+    },
+    async size(under) {
+      let all = 0;
+      for await (const f of listed(under)) all += f.size;
+      return all;
     },
   };
 }

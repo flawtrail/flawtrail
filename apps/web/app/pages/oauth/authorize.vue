@@ -24,8 +24,28 @@ const direct = computed(() => !!ask.value?.direct && scope.value === "write" && 
 // Nor is this, whatever the app asks for.
 const report = ref(false);
 const themes = ref(false);
-/** They belong to no engagement, so an app can be let in to work on those alone. */
-const onlyThemes = computed(() => scope.value === "write" && themes.value && !chosen.value.length);
+// The asset inventory: reading it, adding to it, and whose.
+const readsInventory = ref(false);
+const addsToInventory = ref(false);
+const inventory = computed(() => {
+  const reads = readsInventory.value && !!ask.value?.inventories.read;
+  const adds = addsToInventory.value && !!ask.value?.inventories.add && scope.value === "write";
+  return reads && adds ? "both" : reads ? "read" : adds ? "submit" : "";
+});
+const customers = computed(() => [...(ask.value?.inventories.own ? [{ id: "own", key: "", name: orgName.value }] : []), ...(ask.value?.inventories.customers ?? [])]);
+const whose = ref<"all" | "some">("some");
+const pickedCustomers = ref<string[]>([]);
+const chooseCustomer = (id: string, on: boolean) => (pickedCustomers.value = on ? [...pickedCustomers.value, id] : pickedCustomers.value.filter((x) => x !== id));
+const findCustomer = ref("");
+const shownCustomers = computed(() => {
+  const words = findCustomer.value.toLowerCase().split(/\s+/).filter(Boolean);
+  return customers.value.filter((c) => pickedCustomers.value.includes(c.id) || words.every((w) => `${c.name} ${c.key}`.toLowerCase().includes(w)));
+});
+const inventoryOf = computed(() => (!inventory.value ? [] : customers.value.length === 1 ? customers.value.map((c) => c.id) : whose.value === "all" ? ["*"] : pickedCustomers.value));
+
+/** Themes and the asset inventory belong to no engagement, so an app can be let in to work on those alone. */
+const needsNone = computed(() => (scope.value === "write" && themes.value) || !!inventory.value);
+const missing = computed(() => (reach.value === "some" && !chosen.value.length && !needsNone.value ? "Select at least one engagement." : inventory.value && !inventoryOf.value.length ? "Select whose asset inventory it opens." : ""));
 
 // The broad one is only chosen for them when there is nothing else to choose.
 const reach = ref<"all" | "some">(ask.value?.engagements.length ? "some" : "all");
@@ -80,7 +100,7 @@ async function send(answer: "allow" | "refuse") {
   try {
     const { to } = await $fetch("/api/oauth/authorize", {
       method: "POST",
-      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, direct: direct.value, report: scope.value === "write" && report.value, themes: scope.value === "write" && themes.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
+      body: answer === "allow" ? { answer, request, everywhere: reach.value === "all", engagementIds: reach.value === "all" ? [] : chosen.value, scope: scope.value, direct: direct.value, report: scope.value === "write" && report.value, themes: scope.value === "write" && themes.value, inventory: inventory.value, inventoryOf: inventoryOf.value, days: days.value === "never" ? null : Number(days.value), password: password.value } : { answer, request },
     });
     window.location.replace(to);
   } catch (e) {
@@ -179,14 +199,38 @@ async function signInAgain() {
           />
         </div>
       </div>
+      <div v-if="ask.inventories.read || (ask.inventories.add && scope === 'write')" class="min-w-0">
+        <Field label="Asset inventory">
+          <div class="divide-y divide-line rounded-xl border border-line">
+            <Checkbox v-if="ask.inventories.read" v-model="readsInventory" label="Read the asset inventory" help="Everything you can see there, for the customers you select. Whoever runs the app can see it too." class="px-3.5 py-2.5" />
+            <Checkbox v-if="ask.inventories.add && scope === 'write'" v-model="addsToInventory" label="Add to the asset inventory" help="Networks, hosts, domains and services that it found. New ones wait until a person accepts them." class="px-3.5 py-2.5" />
+          </div>
+        </Field>
+        <template v-if="inventory">
+          <p v-if="!customers.length" class="mt-2.5 text-sm text-ink-2">There is no asset inventory that you can open.</p>
+          <p v-else-if="customers.length === 1" class="mt-2.5 text-sm text-ink-2 [overflow-wrap:anywhere]">It opens the asset inventory of {{ customers[0]!.name }}.</p>
+          <template v-else>
+            <Segmented v-model="whose" full class="mt-2.5" aria-label="Whose asset inventory" :options="[{ label: 'All customers', value: 'all' }, { label: 'Selected customers', value: 'some' }]" />
+            <p v-if="whose === 'all'" class="mt-2.5 text-sm text-ink-2">Every customer you can open, including new ones{{ ask.inventories.own ? `, and ${orgName} itself` : "" }}.</p>
+            <template v-else>
+              <TextField v-if="customers.length > 8" v-model="findCustomer" icon="search" placeholder="Find a customer" aria-label="Find a customer" class="mt-2.5" />
+              <div role="group" aria-label="Customers whose asset inventory the app opens" class="mt-2.5 max-h-60 overflow-y-auto rounded-xl border border-line">
+                <Checkbox v-for="c in shownCustomers" :key="c.id" :model-value="pickedCustomers.includes(c.id)" :label="c.name" :help="c.key" class="border-b border-line px-3.5 py-2.5 last:border-b-0" @update:model-value="(on) => chooseCustomer(c.id, on)" />
+                <p v-if="!shownCustomers.length" class="px-3.5 py-3 text-sm text-muted">No customer matches.</p>
+              </div>
+            </template>
+          </template>
+          <p v-if="inventory === 'submit'" class="mt-1.5 text-xs text-muted">It can only add assets. It can't read the inventory or add screenshots, and isn't told what was there already.</p>
+        </template>
+      </div>
       <Select v-model="days" label="Expires" :options="DAYS" help="You can disconnect it before that under Your account." />
       <TextField v-if="needs === 'password'" v-model="password" label="Your password" type="password" autocomplete="current-password" help="To confirm it's you. You signed in a while ago, and an app stays connected after you have signed out." />
       <ErrorText v-if="problem">{{ problem }}</ErrorText>
       <div class="flex flex-col gap-2">
-        <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || (reach === 'some' && !chosen.length && !onlyThemes) || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
+        <Button type="submit" variant="primary" size="md" :loading="busy === 'allow'" :disabled="!ready || !!missing || (needs === 'password' && !password) || !!busy" class="h-11 w-full justify-center text-base">Allow</Button>
         <Button variant="secondary" size="md" :loading="busy === 'refuse'" :disabled="!ready || !!busy" class="h-11 w-full justify-center text-base" @click="send('refuse')">Don't allow</Button>
       </div>
-      <p v-if="ready && reach === 'some' && !chosen.length && !onlyThemes && engagements.length" class="-mt-2 text-center text-xs text-muted">Select at least one engagement.</p>
+      <p v-if="ready && missing && (engagements.length || inventory)" class="-mt-2 text-center text-xs text-muted">{{ missing }}</p>
     </form>
   </SignInFrame>
 

@@ -200,6 +200,8 @@ export const lightAssetUrl = (id: string) => `${findingAssetUrl(id)}?w=${LIGHT_W
 
 export const NO_UPLOADS = "Files can't be uploaded in the demo.";
 
+/** What a file is about, from its name: customer-portal_sign-in.png. */
+export const captionFrom = (fileName: string): string => fileName.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 120);
 /** What a chosen file becomes as evidence, or null when it can't be any. Its content is looked at when it is uploaded. */
 export const evidenceKind = (file: File): "image" | "file" | null => (/^image\/(png|jpeg|gif|webp)$/.test(file.type) ? "image" : file.type === "application/pdf" || isOtherFile(file.name) ? "file" : null);
 export const notEvidence = (name: string) => `${name} can't be evidence. That can be ${EVIDENCE_FILES}.`;

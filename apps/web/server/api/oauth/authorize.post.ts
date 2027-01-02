@@ -17,6 +17,9 @@ const body = z.discriminatedUnion("answer", [
     report: z.boolean().default(false),
     /** Make and edit report themes. They belong to no engagement, so an app can have only these. */
     themes: z.boolean().default(false),
+    /** Read the asset inventory or add to it, and whose. That belongs to no engagement either. */
+    inventory: z.enum(INVENTORY_ACCESS).default(""),
+    inventoryOf: z.array(z.string().max(64)).max(200).default([]),
     days: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(),
     /** When they signed in a while ago: an app stays connected for longer than a session, so an open one isn't enough. */
     password: z.string().max(500).default(""),
@@ -40,9 +43,9 @@ export default defineEventHandler(async (event) => {
     return { to: request.answer({ error: "access_denied" }) };
   }
   const scope = request.readOnly ? "read" : b.scope;
-  if (!b.everywhere && !b.engagementIds.length && !(b.themes && scope === "write")) throw createError({ statusCode: 400, statusMessage: "Choose at least one engagement." });
+  if (!b.everywhere && !b.engagementIds.length && !(b.themes && scope === "write") && !b.inventory) throw createError({ statusCode: 400, statusMessage: "Choose at least one engagement." });
   if (!(await mayConnect(me))) throw createError({ statusCode: 403, statusMessage: "You don't have permission to connect apps. Ask an administrator." });
   await confirmUnlessRecent(event, me, b.password);
-  const code = await allowConnection(event, me, request, { everywhere: b.everywhere, engagementIds: b.engagementIds, scope, direct: b.direct, report: b.report, themes: b.themes, days: b.days });
+  const code = await allowConnection(event, me, request, { everywhere: b.everywhere, engagementIds: b.engagementIds, scope, direct: b.direct, report: b.report, themes: b.themes, inventory: b.inventory, inventoryOf: b.inventoryOf, days: b.days });
   return { to: request.answer({ code }) };
 });

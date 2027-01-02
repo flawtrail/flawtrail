@@ -72,6 +72,8 @@ export const ACTIVITY = {
   deleted_finding: { label: "deleted finding", icon: "trash-2", group: "finding" },
   added_evidence: { label: "added evidence to", icon: "paperclip", group: "finding" },
   removed_evidence: { label: "removed evidence from", icon: "paperclip", group: "finding" },
+  downloaded_evidence: { label: "downloaded evidence from", icon: "file-down", group: "finding" },
+  fetched_evidence: { label: "fetched evidence from", icon: "file-down", group: "finding" },
   marked_picture: { label: "edited an image in", icon: "image", group: "finding" },
   restored_finding_version: { label: "restored an earlier version of", icon: "history", group: "finding" },
   // the shared inbox
@@ -100,6 +102,7 @@ export const ACTIVITY = {
   delivered_report: { label: "delivered the report of", icon: "badge-check", group: "report" },
   exported_pdf: { label: "exported a PDF of", icon: "file-down", group: "report" },
   exported_word: { label: "exported a Word file of", icon: "file-down", group: "report" },
+  fetched_report: { label: "fetched the report of", icon: "file-down", group: "report" },
   made_letter: { label: "created the customer letter for", icon: "mail", group: "report" },
   turned_on_pdf_password: { label: "turned on a password for the PDFs of", icon: "lock", group: "report" },
   turned_off_pdf_password: { label: "turned off the password for the PDFs of", icon: "lock-open", group: "report" },
@@ -212,6 +215,41 @@ export const ACTIVITY = {
   updated_time_away: { label: "changed the time away of", icon: "calendar-days", group: "admin" },
   synced_time_away: { label: "synced time away with", icon: "calendar-days", group: "admin" },
   updated_profile: { label: "updated their profile", icon: "user-round", group: "admin" },
+  // the asset inventory
+  added_asset: { label: "added asset", icon: "network", group: "inventory" },
+  updated_asset: { label: "changed asset", icon: "pencil-line", group: "inventory" },
+  archived_asset: { label: "archived asset", icon: "archive", group: "inventory" },
+  restored_asset: { label: "restored asset", icon: "archive-restore", group: "inventory" },
+  deleted_asset: { label: "deleted asset", icon: "trash-2", group: "inventory" },
+  deleted_assets: { label: "deleted assets of", icon: "trash-2", group: "inventory" },
+  tagged_assets: { label: "changed the tags of", icon: "tags", group: "inventory" },
+  merged_assets: { label: "merged asset", icon: "git-merge", group: "inventory" },
+  separated_assets: { label: "separated asset", icon: "split", group: "inventory" },
+  added_asset_note: { label: "wrote a note about asset", icon: "message-square", group: "inventory" },
+  changed_asset_note: { label: "changed a note about asset", icon: "message-square", group: "inventory" },
+  deleted_asset_note: { label: "deleted a note about asset", icon: "message-square", group: "inventory" },
+  added_asset_image: { label: "added a screenshot to asset", icon: "image", group: "inventory" },
+  changed_asset_image: { label: "changed a screenshot of asset", icon: "image", group: "inventory" },
+  deleted_asset_image: { label: "deleted a screenshot of asset", icon: "image", group: "inventory" },
+  opened_asset_original: { label: "opened an original screenshot of asset", icon: "eye", group: "inventory" },
+  imported_assets: { label: "imported assets from", icon: "file-input", group: "inventory" },
+  exported_asset: { label: "downloaded asset", icon: "file-down", group: "inventory" },
+  exported_assets: { label: "downloaded assets of", icon: "file-down", group: "inventory" },
+  downloaded_asset_image: { label: "downloaded a screenshot of asset", icon: "file-down", group: "inventory" },
+  reviewed_assets: { label: "reviewed suggestions for", icon: "git-compare", group: "inventory" },
+  linked_asset: { label: "linked an asset to the finding", icon: "link", group: "inventory" },
+  changed_asset_link: { label: "changed which part of an asset the finding affects", icon: "link", group: "inventory" },
+  unlinked_asset: { label: "removed an asset from the finding", icon: "link", group: "inventory" },
+  sent_to_inventory: { label: "updated the asset inventory from the finding", icon: "network", group: "inventory" },
+  sent_scope_to_inventory: { label: "updated the asset inventory from the scope of", icon: "network", group: "inventory" },
+  used_inventory: { label: "changed what comes from the asset inventory in engagement", icon: "network", group: "inventory" },
+  shared_inventory_view: { label: "shared the inventory view", icon: "bookmark", group: "inventory" },
+  changed_inventory_view: { label: "changed the shared inventory view", icon: "bookmark", group: "inventory" },
+  deleted_inventory_view: { label: "deleted the shared inventory view", icon: "bookmark", group: "inventory" },
+  created_inventory_source: { label: "added the inventory source", icon: "plug", group: "inventory" },
+  updated_inventory_source: { label: "changed the inventory source", icon: "plug", group: "inventory" },
+  deleted_inventory_source: { label: "deleted the inventory source", icon: "plug", group: "inventory" },
+  updated_inventory_settings: { label: "changed the asset inventory settings for", icon: "settings", group: "inventory" },
 } as const;
 
 export type ActivityAction = keyof typeof ACTIVITY;
@@ -232,6 +270,7 @@ export const ACTIVITY_GROUPS: Record<string, string> = {
   ai: "AI assistant",
   plugin: "Plugins",
   system: "Systems",
+  inventory: "Asset inventory",
   customer: "Customers",
   library: "Library",
   theme: "Themes",
@@ -244,8 +283,11 @@ export const OWNER_VISIBLE_ACTIONS = new Set<ActivityAction>([
   "accepted_risk", "risk_acceptance_expired", "marked_false_positive", "delivered_report", "commented",
 ]);
 
-/** What tools can do all day long. The activity log itself shows it, so the news of an engagement doesn't. */
-export const QUIET_ACTIONS: readonly ActivityAction[] = ["logged_activity", "changed_log"];
+/** What agents and tools fetched with their key: nothing is different afterwards. */
+export const FETCH_ACTIONS: readonly ActivityAction[] = ["fetched_evidence", "fetched_report"];
+
+/** What tools can do all day long. The activity log or the audit log shows it, so the news of an engagement doesn't. */
+export const QUIET_ACTIONS: readonly ActivityAction[] = ["logged_activity", "changed_log", ...FETCH_ACTIONS];
 
 export function isActivityAction(v: string): v is ActivityAction {
   return v in ACTIVITY;

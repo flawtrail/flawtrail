@@ -1,5 +1,6 @@
 import type { PluginJob } from "@flawtrail/db";
 import { activePlugin } from "../../../utils/plugins/active";
+import { inventoryProblem } from "../../../utils/plugins/inventory";
 import { PluginError, runPlugin } from "../../../utils/plugins/run";
 
 // The worker starts a plugin for an event or a schedule (apps/worker/src/
@@ -21,8 +22,9 @@ export default defineEventHandler(async (event) => {
   try {
     await runPlugin(plugin, { kind, name, input: kind === "event" ? input : { last: last?.toISOString() ?? null }, person: null, event: null });
   } catch (e) {
-    if (e instanceof PluginError) return { ok: false, error: e.message, again: e.again };
-    throw e;
+    if (!(e instanceof PluginError)) throw e;
+    if (kind === "schedule") await inventoryProblem(m, e.message);
+    return { ok: false, error: e.message, again: e.again };
   }
   // Only a turn that worked counts, so the next one picks up what this one missed.
   if (kind === "schedule") await db.PluginSchedule.where({ pluginId, name }).updateAndCount({ lastRunAt: started });

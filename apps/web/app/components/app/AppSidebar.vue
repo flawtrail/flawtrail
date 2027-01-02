@@ -44,6 +44,7 @@ const nav = computed<NavItem[]>(() => {
     ...(can("retests.perform") ? [{ to: "/retests", label: $t("app.menu.retests"), icon: "repeat", count: c.retests }] : []),
     ...(c.requests || (can("findings.write") && plugins.value.some((p) => p.asks)) ? [{ to: "/requests", label: $t("app.menu.requests"), icon: "hand", count: c.requests, countLabel: $t("app.menu.waitingForYes") }] : []),
     { to: "/systems", label: $t("app.menu.systems"), icon: "server" },
+    ...(can("inventory.view") || can("inventory.view_all") ? [{ to: "/inventory", label: $t("app.menu.inventory"), icon: "network" }] : []),
     ...(anyCustomer.value ? [{ to: "/customers", label: $t("app.menu.customers"), icon: "building-2" }] : []),
   ];
 });

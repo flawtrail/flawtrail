@@ -1,6 +1,6 @@
 import type { H3Event } from "h3";
-import type { ActivityAction } from "@flawtrail/core";
-import { demoOn, queueEmails, queuePluginEvents, queueWebhooks, json, type JsonValue, type New } from "@flawtrail/db";
+import { FETCH_ACTIONS, type ActivityAction } from "@flawtrail/core";
+import { demoOn, queueEmails, queuePluginEvents, queueWebhooks, json, type JsonValue, type New, type Where } from "@flawtrail/db";
 import type { SessionUser } from "./auth";
 
 export function userAgent(event: H3Event): string | null {
@@ -11,6 +11,17 @@ export function userAgent(event: H3Event): string | null {
 export function activityMetadata(value: JsonValue) {
   const { requestContext: _, ...details } = (value ?? {}) as Record<string, unknown>;
   return details;
+}
+
+/**
+ * What the assets that these are about are called. Only their ids are kept: who reads what happened to a finding may not know of the
+ * inventory. `may`: which of them this reader sees.
+ */
+export async function assetNames(rows: readonly { metadata: JsonValue }[], may: Where<"InventoryAsset">): Promise<(metadata: JsonValue) => { name?: string }> {
+  const idIn = (m: JsonValue) => (m as { asset?: unknown } | null)?.asset;
+  const ids = [...new Set(rows.map((r) => idIn(r.metadata)).filter((x): x is string => typeof x === "string"))];
+  const names = new Map(ids.length ? (await db.InventoryAsset.where((a) => a.id.in(ids)).where(may).select("id", "key").all()).map((a) => [a.id, a.key]) : []);
+  return (m) => { const name = names.get(idIn(m) as string); return name ? { name } : {}; };
 }
 
 export type EntityType =
@@ -34,6 +45,7 @@ export type EntityType =
   | "connection"
   | "settings"
   | "asset"
+  | "inventory"
   | "passkey"
   | "webhook"
   | "synonym"
@@ -80,6 +92,6 @@ export async function recordActivity(event: H3Event | null, a: ActivityInput): P
   } catch (e) {
     console.error("[activity] could not record", a.action, e);
   }
-  // Asking the assistant changes nothing by itself.
-  if (a.action !== "used_ai") collabRooms.changed({ findingId: a.findingId ?? (a.entityType === "finding" ? a.entityId : null), engagementId: a.engagementId });
+  // Asking the assistant and fetching something change nothing by themselves.
+  if (a.action !== "used_ai" && !FETCH_ACTIONS.includes(a.action)) collabRooms.changed({ findingId: a.findingId ?? (a.entityType === "finding" ? a.entityId : null), engagementId: a.engagementId });
 }

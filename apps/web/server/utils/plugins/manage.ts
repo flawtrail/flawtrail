@@ -6,6 +6,7 @@ import { iconSource } from "@flawtrail/plugin-kit/icon";
 import { fileProblem, openVersion } from "./active";
 import { publicOrigin } from "./calls";
 import { withdrawnReason, type PluginFile } from "./catalog";
+import { connectInventory, disconnectInventory } from "./inventory";
 import { keysFor, lockKeys } from "./keys";
 
 // Installing, updating, setting up and removing plugins.
@@ -202,6 +203,7 @@ export async function installPlugin(file: Omit<PluginFile, "package"> & { packag
     return there(await tx.Plugin.where({ id: m.id }).include("version").updateFirst({ versionId: version.id }));
   });
   await follow(m.id, m, enabled);
+  await connectInventory(m, !existing);
   await dropComponents(m.id, m.components.map((c) => c.name));
   const old10 = await db.PluginVersion.where((p) => and(p.pluginId.eq(m.id), p.id.neq(plugin.versionId!))).orderBy((p) => p.createdAt.desc()).offset(VERSIONS_KEPT - 1).select("id").all();
   if (old10.length) await db.PluginVersion.where((p) => p.id.in(old10.map((v) => v.id))).deleteAndCount();
@@ -272,6 +274,7 @@ const dropJobs = (id: string) => db.Job.where((j) => and(j.type.eq("plugin"), j.
 export async function removePlugin(id: string): Promise<void> {
   there(await db.Plugin.where({ id }).updateFirst({ enabled: false }));
   await dropJobs(id);
+  await disconnectInventory(id);
   await dropComponents(id, []);
   there(await db.Plugin.where({ id }).deleteFirst());
 }

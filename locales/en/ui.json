@@ -85,5 +85,8 @@
     "code": "Colour code",
     "codeOf": "{{what}}, colour code",
     "unreadable": "Enter a colour like #5b3fd6, rgb(91 63 214) or hsl(251 65% 54%)."
+  },
+  "search": {
+    "empty": "Clear the search"
   }
 }

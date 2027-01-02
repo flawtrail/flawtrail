@@ -227,7 +227,8 @@ test("people find it in the menu under their name, and an administrator turns it
 test("the plan and the calendar show who is away", async ({ page, isMobile }) => {
   await remove(admin, "planner");
   await installBundled(admin, "planner");
-  expect((await add(tester, day(5), day(9), { kind: "conference", name: "DEF CON" })).ok()).toBe(true);
+  // After the tests that they are on in the example data.
+  expect((await add(tester, day(7), day(9), { kind: "conference", name: "DEF CON" })).ok()).toBe(true);
   const made: string[] = [];
   const make = async (title: string, startDate?: string, endDate?: string) => {
     const e = (await (await admin.post("/api/engagements", { data: { title, type: "web_app", systemIds: [], startDate, endDate } })).json()) as { id: string; code: string };

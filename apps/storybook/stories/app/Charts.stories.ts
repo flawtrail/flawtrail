@@ -25,6 +25,28 @@ export const StackedColumns = show(
   }),
 );
 
+const GB = 1024 ** 3;
+/** What takes up space, on Settings → Status. */
+export const StorageUse = show(`<div class="max-w-4xl"><StorageUse :use="use" /></div>`, () => ({
+  use: {
+    parts: [
+      { key: "evidence", size: 12.6 * GB, inside: [{ key: "pictures", size: 7.9 * GB, count: 3912 }, { key: "files", size: 2.8 * GB, count: 486 }, { key: "copies", size: 1.9 * GB }] },
+      { key: "inventory", size: 8.9 * GB, inside: [{ key: "pictures", size: 3.4 * GB, count: 6120 }, { key: "assets", size: 2.7 * GB }, { key: "originals", size: 1.2 * GB, count: 640 }, { key: "history", size: 1.0 * GB, count: 1_400_000 }, { key: "sources", size: 0.6 * GB }] },
+      { key: "backups", size: 6.2 * GB, inside: [] },
+      { key: "reports", size: 2.4 * GB, inside: [] },
+      { key: "work", size: 0.9 * GB, inside: [{ key: "texts", size: 0.6 * GB }, { key: "audit", size: 0.3 * GB }] },
+      { key: "extras", size: 0.4 * GB, inside: [] },
+    ],
+    counts: { pictures: 3912, files: 486, assets: 485_920, backups: 11, reports: 231, themes: 12, plugins: 9 },
+    disk: { free: 36.5 * GB, total: 80 * GB },
+    tips: [
+      { key: "backups", count: 11, size: 6.2 * GB, days: 7, weeks: 4 },
+      { key: "history", count: 1_400_000, size: 1.0 * GB },
+      { key: "originals", count: 412, size: 0.76 * GB },
+    ],
+  },
+}));
+
 /** The open findings on Home. */
 export const HomePosture = show(`<HomePosture class="max-w-sm" :open="{ critical: 1, high: 4, medium: 9, low: 6, info: 2 }" :overdue="3" />`);
 export const HomePostureWithoutFindings = show(`<HomePosture class="max-w-sm" :open="{ critical: 0, high: 0, medium: 0, low: 0, info: 0 }" :overdue="0" />`);

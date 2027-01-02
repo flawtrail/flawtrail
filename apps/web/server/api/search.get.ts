@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { findingRef, isAway } from "@flawtrail/core";
-import { always, and, asIs, contains, everything, hasSome, nothing, or, sql, type Where } from "@flawtrail/db";
+import type { AssetType } from "@flawtrail/core/inventory";
+import { always, and, asIs, contains, everything, hasSome, nothing, only, or, sql, type Where } from "@flawtrail/db";
 
 const query = z.object({ q: z.string().trim().min(2).max(200) });
 const LIMIT = 8;
@@ -12,7 +13,7 @@ function tsQuery(variants: string[]): string | null {
   return all.length ? all.map((v) => `(${v})`).join(" | ") : null;
 }
 
-// The command palette's search: findings, engagements, systems and finding
+// The command palette's search: findings, engagements, systems, assets and finding
 // templates, each limited to what the person may open. Owners only ever get
 // released findings and never their QA state.
 export default defineEventHandler(async (event) => {
@@ -54,7 +55,7 @@ export default defineEventHandler(async (event) => {
   const awayRef: Where<"Engagement"> = code ? (e) => and(e.code.eq(code), e.lock.in(["locked", "unlocking"])) : nothing;
   const systemWhere: Where<"System"> = (s) => and(systemScope(user)(s), s.archived.eq(false), or(contains(s.key, q), contains(s.name, q)));
 
-  const [findings, byRef, engagements, systems, templates, memberships] = await Promise.all([
+  const [findings, byRef, engagements, systems, assets, templates, memberships] = await Promise.all([
     db.Finding.where(findingWhere).with(searchFindingSelect).all(),
     refWhere ? db.Finding.where(refWhere).limit(LIMIT).with(searchFindingSelect).all() : [],
     db.Engagement.where(await engagementScope(user))
@@ -64,6 +65,7 @@ export default defineEventHandler(async (event) => {
       .select("id", "code", "title", "status", "type", "lock")
       .all(),
     db.System.where(systemWhere).orderBy((s) => s.name.asc()).limit(LIMIT).select("id", "key", "name", "criticality").all(),
+    seesInventory(user) ? assetsLike(user, q) : [],
     can(user, "findings.write") || can(user, "library.manage")
       ? db.FindingTemplate.where({ archived: false })
           .where((t) => or(...variants.map((v) => contains(t.title, v)), cwe ? t.cwe.eq(cwe) : nothing(), hasSome(t.tags, variants)))
@@ -97,9 +99,22 @@ export default defineEventHandler(async (event) => {
     }),
     engagements: engagements.map(({ lock, ...e }) => ({ ...e, locked: isAway(lock) })),
     systems,
+    assets,
     templates,
   };
 });
+
+/** By address, hostname and name. The very one that was typed comes first, then those that begin with it. */
+async function assetsLike(user: SessionUser, q: string) {
+  const like = q.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const rows = await db.rows(sql`
+    SELECT a.id, a.type, a.key, a.name, a.hostname, c.name AS customer
+    FROM "InventoryAsset" a LEFT JOIN "Customer" c ON c.id = a."customerId"
+    WHERE a.id IN (SELECT id FROM ${only("InventoryAsset", (x) => and(inventoryScope(user)(x), contains(x.names, q), x.mergedIntoId.isNull(), x.state.neq("archived")))})
+    ORDER BY (a.key ILIKE ${like} OR a.hostname ILIKE ${like}) DESC, (a.key ILIKE ${`${like}%`} OR a.hostname ILIKE ${`${like}%`}) DESC, COALESCE(a."ipKey", a.key), a.id
+    LIMIT ${LIMIT}`, { id: "text", type: "text", key: "text", name: "text", hostname: "text", customer: "text?" });
+  return rows.map((r) => ({ ...r, type: r.type as AssetType }));
+}
 
 const searchFindingSelect = db.Finding.fragment((f) =>
   f

@@ -1,4 +1,4 @@
-import { always, yesFirst } from "@flawtrail/db";
+import { always, count, yesFirst } from "@flawtrail/db";
 
 // One customer: who works there and who works for them. Their systems and
 // engagements come from those lists, filtered.
@@ -21,8 +21,9 @@ export default defineEventHandler(async (event) => {
         .include("engagements", (e) => e.count())
         .first();
   if (!c) notFound("That customer");
-  const org = await orgSettings();
   const manages = mayManageCustomers(user);
+  // Deleting the customer deletes these too, so whoever may do that is told, also when they don't see the inventory.
+  const [org, assets] = await Promise.all([orgSettings(), manages ? count(db.InventoryAsset.where({ customerId: c.id })) : 0]);
   const plans = can(user, "engagements.manage") || can(user, "users.manage");
   return {
     id: c.id,
@@ -39,6 +40,7 @@ export default defineEventHandler(async (event) => {
     /** What the organisation does where a customer has no time of its own. */
     cleanUpElsewhere: { months: org.cleanUpMonths, what: org.cleanUpWhat },
     people: c.people.map(({ lastSeenAt, email, role, ...p }) => ({ ...p, role: role.name, email: plans ? email : "", lastSeenAt: plans ? (lastSeenAt?.toISOString() ?? null) : null })),
+    assets,
     /** Colleagues who work for some customers only, this one among them. */
     staff: c.staff.map(({ user: { role, ...p } }) => ({ ...p, role: role.name })),
     access: { canManage: manages, canPlan: can(user, "engagements.manage"), canAddSystems: can(user, "systems.manage"), canManagePeople: can(user, "users.manage"), canDelete: manages && !c.systems && !c.engagements && !c.people.length },

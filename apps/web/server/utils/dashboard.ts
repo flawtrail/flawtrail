@@ -1,6 +1,7 @@
-import { ACTIVITY, OPEN_ENGAGEMENTS, OWNER_VISIBLE_ACTIONS, SEVERITIES, WRITING_ROLES, findingRef, isActivityAction, isTesterRole, joinAway, type OwnWidgetId, type Severity } from "@flawtrail/core";
+import { ACTIVITY, OPEN_ENGAGEMENTS, OWNER_VISIBLE_ACTIONS, QUIET_ACTIONS, SEVERITIES, WRITING_ROLES, findingRef, isActivityAction, isTesterRole, joinAway, type OwnWidgetId, type Severity } from "@flawtrail/core";
 import { parseSla, allOf, always, and, count, everything, nothing, or, type Where } from "@flawtrail/db";
 import type { Waiting } from "./home";
+import { changedAssets, expiringCertificates, exposedAssets, newAssets, waitingReviews } from "./inventory/widgets";
 
 // What the widgets of the home page show. Only those on somebody's page are
 // asked for. Which ones they may have is decided in packages/core/src/dashboard.ts;
@@ -186,6 +187,12 @@ const load = {
     return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
   },
 
+  assetChanges: changedAssets,
+  newAssets,
+  exposed: exposedAssets,
+  certificates: expiringCertificates,
+  assetReview: waitingReviews,
+
   // What happened lately where this person works: their engagements in full;
   // for owners, the remediation story of findings on their systems.
   async activity({ user, viewAll, myEngagements }: Waiting) {
@@ -201,7 +208,7 @@ const load = {
           );
     // Also what nobody here did: a report that was opened by link, or somebody whose account is gone.
     const others: Where<"ActivityEvent"> = (a) => or(a.actorId.isNull(), a.actorId.neq(user.id));
-    const events = await db.ActivityEvent.where((a) => and(others(a), a.createdAt.gt(inDays(-30))))
+    const events = await db.ActivityEvent.where((a) => and(others(a), a.createdAt.gt(inDays(-30)), a.action.notIn([...QUIET_ACTIONS])))
       .where(near)
       .orderBy((a) => a.createdAt.desc())
       .limit(25)

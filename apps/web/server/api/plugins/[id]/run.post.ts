@@ -11,6 +11,7 @@ const body = z.object({
   name: z.string().max(40),
   engagementId: id,
   findingId: id,
+  assetId: id,
   /** It comes from one of the plugin's screens in Settings. */
   settings: z.boolean().optional(),
   /** What the plugin's own screen sends. */
@@ -24,6 +25,8 @@ export default defineEventHandler(async (event) => {
   await throttle(event, `plugin-run:${user.id}`, { limit: 240, windowMs: 60_000, lockMs: 30_000 });
   const b = await readValid(event, body);
   const place = await openPlace(user, b);
+  // Only buttons are there: a panel would run whenever somebody opens the page.
+  if (place.asset && b.kind !== "action") notFound("That button");
   const m = plugin.package.manifest;
   const where = placeName(place);
   const start = { person: user, event, name: b.name, input: placeInput(place) };
@@ -60,12 +63,12 @@ export default defineEventHandler(async (event) => {
   await recordActivity(event, {
     actor: user,
     action: "used_plugin",
-    entityType: f ? "finding" : where === "engagement" ? "engagement" : "plugin",
-    entityId: f?.id ?? start.input.engagementId ?? m.id,
+    entityType: f ? "finding" : where === "engagement" ? "engagement" : place.asset ? "inventory" : "plugin",
+    entityId: f?.id ?? start.input.engagementId ?? place.asset?.id ?? m.id,
     engagementId: start.input.engagementId,
     findingId: f?.id,
     systemId: f?.systemId,
-    metadata: { plugin: m.id, name: m.name, used: action.label, ...(f && { number: f.number, title: f.title }) },
+    metadata: { plugin: m.id, name: m.name, used: action.label, ...(f && { number: f.number, title: f.title }), ...(place.asset && { asset: place.asset.name }) },
   });
   return { message: r?.message ?? "", href: r?.href ?? "", review: r?.review ?? null };
 });

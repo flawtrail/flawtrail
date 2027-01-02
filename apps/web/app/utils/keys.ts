@@ -1,9 +1,9 @@
 // When a key is a shortcut, and when it belongs to something else.
 
-/** Somebody is writing there, so a letter is a letter. */
+/** Somebody is writing there, so a letter is a letter. A box to tick takes only the space bar. */
 export function isWriting(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
-  return !!el && (el.isContentEditable || !!el.closest?.("[contenteditable=true], input, textarea, select"));
+  return !!el && (el.isContentEditable || !!el.closest?.("[contenteditable=true], input:not([type=checkbox], [type=radio]), textarea, select"));
 }
 
 /** A dialog, menu or popover lies over the page and has the keys. */

@@ -13,8 +13,8 @@ export function saveFile(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** Saves the file a POST answers with, under the name the server gave it. */
-export async function downloadFrom(url: string, body: Record<string, unknown>) {
+/** Saves the file a POST answers with, under the name the server gave it. What else the server said is in the headers. */
+export async function downloadFrom(url: string, body: Record<string, unknown>): Promise<Headers> {
   const r = await $fetch.raw(url as string, { method: "POST", body, responseType: "blob" }).catch(async (e: Error & { data?: unknown; statusCode?: number }) => {
     // With responseType "blob" what the server says is wrong arrives as a blob too. The
     // error itself can't be changed, so this is one of its own.
@@ -24,4 +24,5 @@ export async function downloadFrom(url: string, body: Record<string, unknown>) {
   });
   const name = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get("content-disposition") ?? "")?.[1];
   saveFile(r._data as Blob, name ? decodeURIComponent(name) : "download");
+  return r.headers;
 }

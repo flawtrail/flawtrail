@@ -9,27 +9,32 @@ import { sayError } from "./say";
 // question: agentEngagement in agent.ts. An API key of a person is treated the
 // same: it does what an agent does, and never more than they may themselves.
 
-const NOT_THIS = { findings: "agent.noFindings", report: "agent.noReport", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements", themes: "agent.noThemes" } as const satisfies Record<TokenRight, string>;
+const NOT_THIS = { findings: "agent.noFindings", report: "agent.noReport", log: "agent.noLog", imports: "agent.noImports", engagements: "agent.noEngagements", themes: "agent.noThemes", inventory: "agent.noInventory", inventory_read: "agent.noInventoryRead" } as const satisfies Record<TokenRight, string>;
 
 /** Why this agent may not do that, as the error to answer with. Null: it may. */
 export function agentRefusal(agent: SessionUser, right: TokenRight) {
   const person = agent.actsFor;
   if (!agent.rights?.includes(right)) {
-    if (person?.via === "app") return sayError(403, !agent.rights?.length ? "agent.connectionReadOnly" : right === "report" ? "agent.connectionNoReport" : right === "themes" ? "agent.connectionNoThemes" : "agent.someEngagements");
+    if (person?.via === "app") return sayError(403, readsOnly(agent) && right !== "inventory_read" ? "agent.connectionReadOnly" : right === "report" ? "agent.connectionNoReport" : right === "themes" ? "agent.connectionNoThemes" : right === "inventory" || right === "inventory_read" ? "agent.connectionNoInventory" : "agent.someEngagements");
     return sayError(403, agent.rights?.length ? NOT_THIS[right] : "agent.readOnly");
   }
   if (!can(agent, "agent.submit")) return sayError(403, "agent.role");
   if (right === "imports" && !can(agent, "imports.run")) return sayError(403, "agent.roleImports");
   if (right === "engagements" && person && !can(person, "engagements.manage")) return sayError(403, "agent.personMayNotPlan", { name: person.name });
   if (right === "themes" && !(agent.givenBy && mayGiveThemes(agent.givenBy))) return sayError(403, "agent.giverMayNotDesign");
+  if ((right === "inventory" || right === "inventory_read") && !(agent.givenBy && mayGiveInventory(agent.givenBy, right))) return sayError(403, "agent.giverMayNotInventory");
   return null;
 }
+/** It changes nothing anywhere. */
+export const readsOnly = (agent: SessionUser): boolean => !agent.rights?.some((r) => r !== "inventory_read");
 /** One of these is enough. */
 export const agentMay = (agent: SessionUser, ...rights: readonly TokenRight[]): boolean => rights.some((r) => !agentRefusal(agent, r));
 
 /** Whether a tool is in its list: one that only reads, or that its key or connection allows. */
 export const agentMayUse = (agent: SessionUser, tool: McpToolName): boolean => {
   const needs = toolNeeds(tool);
+  // A picture or original API document goes with an asset that is there, and only who can read there may know that it is.
+  if ((tool === "add_asset_screenshot" || tool === "report_api_schema" || tool === "add_asset_relationship" || tool === "remove_asset_relationship") && !agentMay(agent, "inventory_read")) return false;
   return !needs || agentMay(agent, ...needs);
 };
 
@@ -64,6 +69,9 @@ export const mayFollow = (owner: Parameters<typeof accountOf>[0], actor: Session
  * organisation's, so nobody from a consultancy can, and nobody who is let in to some customers only (viewerOf in packages/db).
  */
 export const mayGiveThemes = (person: SessionUser): boolean => person.kind === "human" && !person.outside && !person.vendorId && can(person, "themes.manage");
+
+/** Whether somebody can let an agent, a key or an app into the asset inventory: only who can do the same there (`add` in inventory.ts), and nobody from a consultancy. */
+export const mayGiveInventory = (person: SessionUser, right: "inventory" | "inventory_read"): boolean => person.kind === "human" && !person.outside && !person.vendorId && can(person, "inventory.view_all") && (right === "inventory_read" || can(person, "inventory.edit"));
 
 /** Whether they can lead what an agent of theirs makes. */
 export const mayLeadFor = (owner: Parameters<typeof accountOf>[0]): boolean => owner.isActive && owner.kind === "human" && can(accountOf(owner), "engagements.manage");

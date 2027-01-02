@@ -6,7 +6,7 @@ settings:
 
 overrides:
   docx>@types/node: ^24.10.1
-  glob@13: ^14.0.9
+  glob@13: ^15.0.5
   '@vercel/nft>glob': ^15.0.14
   lodash-es@4.17.21: ^4.18.1
   mermaid>katex: ^0.18.2
@@ -288,6 +288,9 @@ importers:
       y-protocols:
         specifier: ^1.0.7
         version: 1.0.7(yjs@13.6.33)
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
@@ -489,6 +492,9 @@ importers:
       fast-xml-parser:
         specifier: ^5.12.1
         version: 5.12.1
+      tldts:
+        specifier: ^7.6.10
+        version: 7.6.10
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -10043,6 +10049,13 @@ packages:
   tinyglobby@0.2.17:
     resolution: {integrity: sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==}
     engines: {node: '>=12.0.0'}
+
+  tldts-core@7.6.10:
+    resolution: {integrity: sha512-vzgx1/xfJPXPeq9CsQn1iWvAAlwRiMuy62EXUNo8Sxgb5T2BHKhSt0uFLmx0OCTIECZS5qwaRz1IdolM4UneRA==}
+
+  tldts@7.6.10:
+    resolution: {integrity: sha512-wtF8fVtodOhD/V/JmDIE9HrE1y6tTaLWlCQXHiJ3C7dMEMQqd6QPVMnY4zHlYaLwHZ27vrNSMkb2HAGgPobH7Q==}
+    hasBin: true
 
   to-fast-properties@2.0.0:
     resolution: {integrity: sha512-/OaKK0xYrs3DmxRYqL/yDc+FxFUVYhDlXMhRmv3z915w2HF1tnN1omB354j8VUGO/hbRzyD6Y3sA7v7GS/ceog==}
@@ -22685,6 +22698,12 @@ snapshots:
     dependencies:
       fdir: 6.5.0(picomatch@4.0.7)
       picomatch: 4.0.7
+
+  tldts-core@7.6.10: {}
+
+  tldts@7.6.10:
+    dependencies:
+      tldts-core: 7.6.10
 
   to-fast-properties@2.0.0: {}
 

@@ -48,5 +48,6 @@ export default defineEventHandler(async (event) => {
   });
   const action: ActivityAction = from === "triage" && to === "draft" ? "accepted_triage" : (ACTION[to] ?? "reopened_finding");
   await recordActivity(event, { actor: a.user, action, entityType: "finding", entityId: id, engagementId: f.engagementId, findingId: id, systemId: f.systemId, metadata: { number: updated.number, title: f.title, from, to, comment: updated.comment } });
+  if (to === "ready" || to === "dismissed") await tellInventory(a.engagement.engagement, [id], a.user.id);
   return { state: updated.state, number: updated.number };
 });

@@ -43,7 +43,7 @@ describe("a demo", () => {
   it("keeps back what reaches beyond the work itself", () => {
     // A new permission has to be put on one side or the other.
     expect(Object.keys(PERMISSIONS).filter((p) => !(DEMO_PERMISSIONS as readonly string[]).includes(p)).sort()).toEqual([
-      "agent.submit", "agents.manage", "ai.use", "components.manage", "engagements.lock", "fields.manage", "imports.run", "library.manage", "plugins.manage", "settings.manage", "systems.manage", "themes.manage", "users.manage",
+      "agent.submit", "agents.manage", "ai.use", "components.manage", "engagements.lock", "fields.manage", "imports.run", "inventory.manage", "inventory.originals", "library.manage", "plugins.manage", "settings.manage", "systems.manage", "themes.manage", "users.manage",
     ]);
   });
 });
@@ -127,10 +127,13 @@ describe.skipIf(!testDb)("its database", () => {
     const lead = there(await db.User.first({ email: DEMO_PEOPLE[0].email }));
     await db.System.create({ key: "RUDE", name: "Something rude" });
     await db.UserSession.create({ userId: lead.id, tokenHash: "x", method: "demo", expiresAt: new Date(Date.now() + 1000) });
+    const files = async () => (await readdir(uploads, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => f.name).sort();
+    // The screenshots in its asset inventory.
+    const own = await files();
+    expect(own).toHaveLength(26);
     const picture = await storeAsset(Buffer.from("89504e470d0a1a0a0000000d494844520000000100000001", "hex"), { kind: "image", userId: lead.id });
-    const files = async () => (await readdir(uploads, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).length;
     await keepLight(db, picture.path, Buffer.alloc(10));
-    expect(await files()).toBe(2);
+    expect(await files()).toHaveLength(own.length + 2);
     expect(await startOverWhenDue(db)).toBe(false);
 
     await db.Demo.where(all()).updateAndCount({ filledAt: daysAgo(2) });
@@ -139,7 +142,7 @@ describe.skipIf(!testDb)("its database", () => {
     expect(await demoState(db)).toBe("ready");
     expect(await count(db.System.where({ key: "RUDE" }))).toBe(0);
     expect(await count(db.UserSession)).toBe(0);
-    expect(await files()).toBe(0);
+    expect(await files()).toEqual(own);
     expect({ engagements: await count(db.Engagement), findings: await count(db.Finding), events: await count(db.ActivityEvent) }).toEqual(before);
   });
 

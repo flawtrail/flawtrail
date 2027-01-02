@@ -1,6 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { APIRequestContext } from "@playwright/test";
 import { db, addAll, and, startsWith, there } from "@flawtrail/db";
+import { seedAdmin } from "./env";
 import { expect, expectNoHorizontalOverflow, test } from "./fixtures";
 import { agentWith, rpc, tokenFor, use } from "./agent-helpers";
 import { apiAs, engagementIds } from "./helpers";
@@ -155,6 +156,8 @@ test("an app that was let in everywhere uses them in an engagement it made", asy
   const http = await playwright.request.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const app = await McpClient.start(http, `${baseURL}/api/mcp`, "Rowan's helper");
   const title = `Brinefox (e2e ${Date.now()})`;
+  // Who signed in more than ten minutes ago is asked for the password, and a long run of tests takes longer than that.
+  await db.UserSession.where((s) => s.user.some({ email: seedAdmin().email })).updateAndCount({ authenticatedAt: new Date() });
   try {
     const allowed = await admin.post("/api/oauth/authorize", { data: { answer: "allow", request: new URL(app.authorizeUrl()).search, everywhere: true, scope: "write", days: 30 } });
     expect(allowed.status(), await allowed.text()).toBe(200);

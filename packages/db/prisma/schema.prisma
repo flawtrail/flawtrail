@@ -114,6 +114,9 @@ model User {
   testContact TestRequest[] @relation(name: "TestRequest_contact")
   testsDecided TestRequest[] @relation(name: "TestRequest_decidedBy")
   lockedAway EngagementLock[]
+  contactFor InventoryContact[]
+  inventoryNotes InventoryNote[]
+  inventoryViews InventoryView[]
 
   @@index([email], map: "User_email_key", unique: true)
 }
@@ -200,6 +203,10 @@ model Customer {
   staff CustomerStaff[]
   groups Group[]
   asks TestRequest[]
+  spaces InventorySpace[]
+  assets InventoryAsset[]
+  inventoryPolicy InventoryPolicy?
+  inventoryViews InventoryView[]
 
   @@index([key], map: "Customer_key_key", unique: true)
   @@index([name], map: "Customer_name_key", unique: true)
@@ -236,6 +243,7 @@ model Group {
   members GroupMember[]
   systems SystemOwnerGroup[]
   fixes FindingFixerGroup[]
+  assets InventoryContact[]
 
   @@index([customerId], map: "Group_customerId_idx")
 }
@@ -283,6 +291,8 @@ model ApiToken {
   followsOwner Boolean @default(false)
   /// It opens every engagement its agent is on the team of, also those that come later.
   everywhere Boolean @default(false)
+  /// Whose inventory it reads or reports to, with a right for that: ids of customers, "own" for the organisation's, "*" for all. No relation: one that is gone matches nothing.
+  inventoryOf String[] @default([])
   /// Otherwise only these, and those it made itself. The agent has to be on the team too, or the person has to be able to write there. No relation: one that is gone matches nothing.
   engagementIds String[] @default([])
   lastUsedAt Moment?
@@ -324,6 +334,9 @@ model AgentConnection {
   report Boolean @default(false)
   /// "Make and edit report themes", whatever engagements it reaches. Only with write.
   themes Boolean @default(false)
+  /// "" | read | submit | both: what it may do with the asset inventory, and whose (as in ApiToken).
+  inventory String @default("")
+  inventoryOf String[] @default([])
   /// It reaches all they can write in, also what comes later.
   everywhere Boolean @default(false)
   /// Otherwise the engagements they chose for it. No relation: one that is gone matches nothing.
@@ -616,6 +629,7 @@ model System {
   inbox InboxItem[]
   scopeItems ScopeItem[]
   activity ActivityEvent[]
+  assets InventoryAsset[]
 
   /// Tested again after so many months; 0: never. Null: as often as the organisation says.
   retestMonths Int?
@@ -741,6 +755,11 @@ model Engagement {
   locked EngagementLock?
   lockedFindings LockedFinding[]
   cleanUp EngagementCleanUp?
+  /// What it may give to the asset inventory, where that is narrower than the settings say
+  /// (engagementGivesSchema in core).
+  gives Jsonb @default(json`{}`)
+  snapshots InventorySnapshot[]
+  proposals InventoryProposal[]
 
   @@index([code], map: "Engagement_code_key", unique: true)
   @@index([status], map: "Engagement_status_idx")
@@ -1188,6 +1207,8 @@ model Finding {
   /// The reports in the shared inbox it came from.
   inbox InboxItem[]
   attackSteps AttackStep[]
+  assets InventoryFinding[]
+  proposals InventoryProposal[]
 
   @@index([engagementId, number], map: "Finding_engagementId_number_key", unique: true)
   @@index([engagementId, state], map: "Finding_engagementId_state_idx")
@@ -1533,7 +1554,7 @@ model ComponentDefinition {
 
 model FieldDefinition {
   id Id @id
-  /// engagement | finding | system
+  /// engagement | finding | system | asset (one in the inventory)
   entity String @default("engagement")
   key String
   label String
@@ -1542,6 +1563,24 @@ model FieldDefinition {
   required Boolean @default(false)
   help String @default("")
   order Int @default(0)
+  // Only for assets, so far.
+  /// The kinds of asset that have it (ASSET_TYPES in core); none: all of them.
+  appliesTo String[] @default([])
+  multiple Boolean @default(false)
+  /// What a new asset gets, as the value would be kept.
+  preset Jsonb?
+  /// What is written after a number: GB, days.
+  unit String @default("")
+  /// { min, max, maxLength, pattern }
+  rules Jsonb @default(json`{}`)
+  /// Also shown to those outside the team who may see the asset.
+  shared Boolean @default(false)
+  filterable Boolean @default(false)
+  /// The kinds of source that may fill it in (SOURCE_KINDS in core); none: all of them.
+  sources String[] @default([])
+  /// Comes with Flawtrail: it can be renamed and moved, and its type stays.
+  builtIn Boolean @default(false)
+  archivedAt Moment?
   createdAt CreatedAt
   updatedAt UpdatedAt
 
@@ -1689,7 +1728,7 @@ model ThemeVersion {
 
 model Asset {
   id Id @id
-  /// image | font | logo | pdf | docx | evidence | locked (a part of an EngagementLock)
+  /// image | font | logo | pdf | docx | evidence | locked (a part of an EngagementLock) | inventory (a screenshot of an asset)
   kind String
   mime String
   size Int
@@ -1708,6 +1747,8 @@ model Asset {
   reports ReportVersion[]
   evidence Evidence[]
   inbox InboxEvidence[]
+  screenshots InventoryImage[] @relation(name: "InventoryImage_file")
+  blackedOut InventoryImage[] @relation(name: "InventoryImage_redacted")
 
   @@index([sha256], map: "Asset_sha256_idx")
   @@index([engagementId], map: "Asset_engagementId_idx")
@@ -1720,6 +1761,8 @@ model LightCopy {
   /// waiting | made | none (it wouldn't be clearly smaller, or can't be made)
   status String @default("waiting")
   tries Int @default(0)
+  /// Of the copy, once it is made.
+  size Int @default(0)
   createdAt CreatedAt
 
   @@index([status, createdAt], map: "LightCopy_status_createdAt_idx")
@@ -1887,6 +1930,9 @@ model Backup {
   newFiles Int @default(0)
   /// Uploads that should be in it, but couldn't be read.
   missing Int @default(0)
+  /// What all backups together took up right after this one, with their uploads, and how many there were. Null: nobody could tell.
+  placeBytes BigInt?
+  kept Int?
   error String?
   /// Who pressed the button; null for the nightly ones.
   startedById String?
@@ -2172,4 +2218,804 @@ model LiveMessage {
   id String @id
   data Bytes
   createdAt CreatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Asset inventory: what is known about the technical side of a customer, with or
+// without an engagement. "Asset" was taken by uploaded files, so everything here
+// begins with Inventory. Rules and words: packages/core/src/inventory. What reads
+// and writes these tables: packages/db/src/inventory.
+
+/// Where an address means one thing: the internet, or a network of its own. Two
+/// customers, or two offices, can both have a 10.0.0.1.
+model InventorySpace {
+  id Id @id
+  /// Whose it is (null: the organisation's own).
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  /// "<customerId or own>:<public, or the name in small letters>"
+  key String
+  name String
+  /// public (one for each customer: domains and applications are in it too) | internal
+  kind String @default("internal")
+  note String @default("")
+  order Int @default(0)
+  createdAt CreatedAt
+
+  assets InventoryAsset[]
+
+  @@index([key], map: "InventorySpace_key_key", unique: true)
+  @@index([customerId], map: "InventorySpace_customerId_idx")
+}
+
+/// A thing we know: an address, a network, a host, a domain, a device or an application.
+/// What each source says about it is in InventoryFact; the columns here are what counts now.
+model InventoryAsset {
+  id Id @id
+  spaceId String
+  space InventorySpace @relation(fields: [spaceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryAsset_spaceId_type_key_key")
+  /// The same as the space's, so that access is one condition.
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "InventoryAsset_place_idx")
+  /// ip | network | host | domain | device | application (ASSET_TYPES in core). Services and endpoints have tables of their own.
+  type String
+  /// What makes it the same one: 10.42.16.24, 10.42.0.0/16, portal.aster.example.
+  key String
+  /// As somebody wrote it first, or named it.
+  name String
+  /// What it is called where it is: portal-01.
+  hostname String @default("")
+  /// Every name it is found by, with a space between, for the search.
+  names String @default("")
+  /// Addresses and networks: "4" and 8 hex digits, or "6" and 32, so that the order of the text is the order of
+  /// the addresses. A network's first and last.
+  ipKey String?
+  ipLast String?
+  prefix Int?
+  /// Domains: what somebody registered, aster.example for portal.aster.example.
+  registered String @default("")
+  /// unknown | internal | restricted | exposed (EXPOSURES in core), and by what: portal.aster.example.
+  exposure String @default("unknown")
+  exposedVia String @default("")
+  environment String @default("")
+  systemId String?
+  system System? @relation(fields: [systemId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// Who hosts it and where: aws, eu-north-1, 16509, SE.
+  provider String @default("")
+  region String @default("")
+  /// Up to 4 294 967 295, which is more than an Int holds.
+  asn Float?
+  asnName String @default("")
+  country String @default("")
+  os String @default("")
+  tags String[] @default([])
+  /// From the networks it is in.
+  inheritedTags String[] @default([])
+  /// The other fields (FieldDefinition of asset), apart from people and groups: those are InventoryContact.
+  fields Jsonb @default(json`{}`)
+  /// Where each of these comes from: { "<field>": { "source", "at", "manual" } }.
+  winners Jsonb @default(json`{}`)
+  /// Ids of every source that ever reported it, whether what it said counts or not.
+  sources String[] @default([])
+  firstSeenAt Moment?
+  lastSeenAt Moment?
+  /// active | retired (a source says that it is gone) | archived (nobody needs it in lists)
+  state String @default("active")
+  /// When a source said that it is gone, and which one (its id). It is back when it is seen after that.
+  retiredAt Moment?
+  retiredBy String?
+  /// It turned out to be another one, and is only kept to undo that.
+  mergedIntoId String?
+  mergedInto InventoryAsset? @relation(name: "InventoryAsset_mergedInto", fields: [mergedIntoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  merged InventoryAsset[] @relation(name: "InventoryAsset_mergedInto")
+  /// Counts up with every change, so that a copy knows what it was made of.
+  revision Int @default(1)
+  createdById String?
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+
+  facts InventoryFact[]
+  externals InventoryExternal[]
+  contacts InventoryContact[]
+  services InventoryService[]
+  observations InventoryObservation[]
+  records InventoryRecord[]
+  relationsFrom InventoryRelation[] @relation(name: "InventoryRelation_from")
+  relationsTo InventoryRelation[] @relation(name: "InventoryRelation_to")
+  dns InventoryDns[]
+  certificates InventoryCertificateUse[]
+  exposures InventoryExposure[]
+  images InventoryImage[]
+  notes InventoryNote[]
+  changes InventoryChange[]
+  proposals InventoryProposal[]
+  findings InventoryFinding[]
+  snapshots InventorySnapshot[]
+
+  @@index([spaceId, type, key], map: "InventoryAsset_spaceId_type_key_key", unique: true)
+  @@index([spaceId, type, ipKey], map: "InventoryAsset_spaceId_type_ipKey_idx")
+  /// What the counts and the networks beside the list are read from. When something was last seen is in no index: that changes with
+  /// each scan, and a row that only changes in columns without one costs PostgreSQL much less.
+  @@index([customerId, type, spaceId, ipKey, state, mergedIntoId], map: "InventoryAsset_place_idx")
+  /// Any part of a name, by gin_trgm_ops, which has no word here. Where pg_trgm can't be added it isn't there, and a search takes longer.
+  @@index([names], map: "InventoryAsset_names_idx", type: "gin")
+  @@index([systemId], map: "InventoryAsset_systemId_idx")
+  @@index([mergedIntoId], map: "InventoryAsset_mergedIntoId_idx")
+  @@index([registered], map: "InventoryAsset_registered_idx")
+}
+
+/// Who or what tells us: people by hand, an agent, a scanner's files, a plugin, findings or engagements.
+model InventorySource {
+  id Id @id
+  /// manual | agent | import | plugin | finding | engagement (SOURCE_KINDS in core)
+  kind String
+  /// What makes it the same one: "manual", "agent:<user id>", "import:nmap", "plugin:censys", "finding", "engagement".
+  key String
+  name String
+  /// active | paused | disconnected
+  state String @default("active")
+  /// What it may do and whose inventory it reaches (sourceRulesSchema in core).
+  rules Jsonb @default(json`{}`)
+  /// Which of its fields go where, as an administrator chose (mappingSchema in core).
+  mapping Jsonb @default(json`{}`)
+  lastRunAt Moment?
+  lastGoodAt Moment?
+  /// Why the last run failed; "" when it didn't.
+  problem String @default("")
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+
+  facts InventoryFact[]
+  externals InventoryExternal[]
+  runs InventoryRun[]
+  observations InventoryObservation[]
+  records InventoryRecord[]
+  proposals InventoryProposal[]
+  exposures InventoryExposure[]
+
+  @@index([key], map: "InventorySource_key_key", unique: true)
+}
+
+/// One delivery: a file, a call, a turn of a plugin.
+model InventoryRun {
+  id Id @id
+  sourceId String
+  source InventorySource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryRun_sourceId_createdAt_idx")
+  /// Whose inventory it went to. No relation: it is read with the source's rules.
+  customerId String?
+  spaceId String?
+  /// What the sender calls it, so that sending it again does nothing.
+  externalId String?
+  /// nmap, masscan, flawtrail.inventory/1 …
+  format String @default("")
+  fileName String @default("")
+  /// queued | running | done | failed
+  state String @default("running")
+  /// { created, enriched, unchanged, review, rejected }
+  counts Jsonb @default(json`{}`)
+  /// How many there are, and how many were looked at so far.
+  total Int @default(0)
+  done Int @default(0)
+  /// What didn't go in, and why: [{ at, what, why }], the first hundreds.
+  problems Jsonb @default(json`[]`)
+  error String @default("")
+  startedById String?
+  createdAt CreatedAt
+  /// When it last got on. One that stands still for long was cut off.
+  progressAt Moment?
+  finishedAt Moment?
+
+  observations InventoryObservation[]
+  records InventoryRecord[]
+  proposals InventoryProposal[]
+
+  @@index([sourceId, createdAt], map: "InventoryRun_sourceId_createdAt_idx")
+  @@index([sourceId, externalId], map: "InventoryRun_sourceId_externalId_key", unique: true)
+}
+
+/// What a source calls an asset, always the same: how it is found again when its name or address changed.
+model InventoryExternal {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  sourceId String
+  source InventorySource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryExternal_sourceId_scope_externalId_key")
+  /// Whose inventory: "<customerId or own>". Two customers can have the same one.
+  scope String
+  externalId String
+
+  signals InventorySignal[]
+
+  @@index([sourceId, scope, externalId], map: "InventoryExternal_sourceId_scope_externalId_key", unique: true)
+  @@index([assetId], map: "InventoryExternal_assetId_idx")
+}
+
+/// A plugin's comparison, separate from InventoryObservation (raw intake).
+/// Following the external mapping also follows asset merges and their undo.
+model InventorySignal {
+  id Id @id
+  externalId String
+  external InventoryExternal @relation(fields: [externalId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventorySignal_externalId_key_key")
+  key String
+  kind String
+  title String
+  expected String
+  observed String
+  port Int?
+  transport String?
+  /// open | acknowledged | resolved | recorded
+  status String
+  firstAt Moment
+  lastAt Moment
+  changedAt Moment
+  revision Int
+  events InventorySignalEvent[]
+
+  @@index([externalId, key], map: "InventorySignal_externalId_key_key", unique: true)
+  @@index([status, kind, changedAt, id], map: "InventorySignal_status_kind_changedAt_id_idx")
+}
+
+model InventorySignalEvent {
+  id Id @id
+  signalId String
+  signal InventorySignal @relation(fields: [signalId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventorySignalEvent_signalId_revision_key")
+  revision Int
+  action String
+  at Moment
+  byId String?
+  details Jsonb
+
+  @@index([signalId, revision], map: "InventorySignalEvent_signalId_revision_key", unique: true)
+  @@index([at], map: "InventorySignalEvent_at_idx")
+}
+
+/// What one source says about one field of an asset, as it said it last.
+model InventoryFact {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryFact_assetId_field_sourceId_key")
+  sourceId String
+  source InventorySource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// hostname, environment, system, owner … or the key of a field.
+  field String
+  value Jsonb
+  /// A person said so, and it counts until they let go of it.
+  held Boolean @default(false)
+  /// Where a copy came from, so that it doesn't come back as news: { engagementId, findingId, copyOf }.
+  origin Jsonb?
+  observedAt Moment
+  receivedAt CreatedAt
+  byId String?
+  recordId String?
+
+  @@index([assetId, field, sourceId], map: "InventoryFact_assetId_field_sourceId_key", unique: true)
+  @@index([sourceId], map: "InventoryFact_sourceId_idx")
+}
+
+/// A person or a group in a field of an asset: its owner, the support team, a technical contact.
+/// It never gives them access to anything.
+model InventoryContact {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryContact_assetId_field_order_idx")
+  /// The key of the field: asset_owner, support_team, technical_contact.
+  field String
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  groupId String?
+  group Group? @relation(fields: [groupId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// A name from elsewhere that nobody has matched with a person or a group here.
+  name String @default("")
+  sourceId String?
+  order Int @default(0)
+
+  @@index([assetId, field, order], map: "InventoryContact_assetId_field_order_idx")
+  @@index([userId], map: "InventoryContact_userId_idx")
+  @@index([groupId], map: "InventoryContact_groupId_idx")
+}
+
+/// Something that listens: 443/tcp.
+model InventoryService {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryService_assetId_transport_port_key")
+  /// tcp | udp | sctp
+  transport String @default("tcp")
+  port Int
+  /// open | filtered | closed (a source looked and it was) | missing (a full scan didn't find it any more)
+  state String @default("open")
+  /// https, ssh
+  name String @default("")
+  product String @default("")
+  version String @default("")
+  tls Boolean @default(false)
+  /// What the list shows when it is opened (serviceFactsSchema in core): protocols, software, the banner's beginning.
+  data Jsonb @default(json`{}`)
+  /// Somebody corrected the name or the software, so what comes in doesn't.
+  held Boolean @default(false)
+  sourceId String?
+  /// When a full scan didn't find it any more. What is older than that doesn't open it again.
+  goneAt Moment?
+  /// Only found at one that was merged into this asset: which one. It goes back there when that is undone.
+  asId String?
+  firstSeenAt Moment
+  lastSeenAt Moment
+
+  endpoints InventoryEndpoint[]
+  apis InventoryApi[]
+  observations InventoryObservation[]
+  certificates InventoryCertificateUse[]
+  exposures InventoryExposure[]
+  images InventoryImage[]
+  notes InventoryNote[]
+  findings InventoryFinding[]
+
+  @@index([assetId, transport, port], map: "InventoryService_assetId_transport_port_key", unique: true)
+  @@index([port, assetId], map: "InventoryService_port_assetId_idx", where: sql`(state = 'open'::text)`)
+}
+
+/// A complete API document belongs to one service and virtual host.
+model InventoryApi {
+  id Id @id
+  serviceId String
+  service InventoryService @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryApi_service_host")
+  host String
+  versions InventoryApiVersion[]
+
+  @@index([serviceId, host], map: "InventoryApi_service_host", unique: true)
+}
+
+/// Only an explicit upload can create an original. Never include the body in inventory records.
+model InventoryApiVersion {
+  id Id @id
+  apiId String
+  api InventoryApi @relation(fields: [apiId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryApiVersion_api_version")
+  version Int
+  createdAt Moment
+  byId String
+  format String
+  bytes Int
+  digest String
+  routes Int
+  manifest Jsonb
+  original String
+
+  @@index([apiId, version], map: "InventoryApiVersion_api_version", unique: true)
+}
+
+/// One row on a meaningful change. Only schema changes carry a document. No response samples here.
+model InventoryRouteRevision {
+  id Id @id
+  endpointId String
+  endpoint InventoryEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryRouteRevision_endpoint_version")
+  version Int
+  observedAt Moment
+  sourceId String?
+  state String
+  status Int?
+  changes String[]
+  schemaVersion Int?
+  operation Jsonb?
+
+  @@index([endpointId, version], map: "InventoryRouteRevision_endpoint_version", unique: true)
+}
+
+/// What answers there under one name and path. Several names can share an address and a port.
+model InventoryEndpoint {
+  id Id @id
+  serviceId String
+  service InventoryService @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryEndpoint_route_key")
+  host String @default("")
+  path String @default("/")
+  /// http, or what else a source calls it
+  kind String @default("http")
+  /// Empty for an ordinary page or an observation without a known HTTP method.
+  method String @default("")
+  /// title, status, server, versions (endpointFactsSchema in core)
+  data Jsonb @default(json`{}`)
+  sourceId String?
+  firstSeenAt Moment
+  lastSeenAt Moment
+
+  images InventoryImage[]
+  findings InventoryFinding[]
+
+  revisions InventoryRouteRevision[]
+
+  @@index([serviceId, path, method], map: "InventoryEndpoint_service_path_method", where: sql`(method <> ''::text)`)
+  @@index([serviceId, host, path, kind, method], map: "InventoryEndpoint_route_key", unique: true)
+}
+
+/// What one source saw, for as long as it went on seeing the same.
+model InventoryObservation {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryObservation_assetId_lastAt_idx")
+  serviceId String?
+  service InventoryService? @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryObservation_serviceId_lastAt_idx")
+  sourceId String
+  source InventorySource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryObservation_sourceId_hash_firstAt_key")
+  runId String?
+  run InventoryRun? @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  recordId String?
+  record InventoryRecord? @relation(fields: [recordId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// asset | service | dns | certificate
+  kind String
+  /// The same for the same content about the same thing, whenever it was seen.
+  hash String
+  data Jsonb @default(json`{}`)
+  firstAt Moment
+  lastAt Moment
+  /// The last one as the source wrote it, down to the nanosecond.
+  exactAt String @default("")
+  times Int @default(1)
+  receivedAt CreatedAt
+
+  @@index([sourceId, hash, firstAt], map: "InventoryObservation_sourceId_hash_firstAt_key", unique: true)
+  @@index([assetId, lastAt], map: "InventoryObservation_assetId_lastAt_idx")
+  @@index([serviceId, lastAt], map: "InventoryObservation_serviceId_lastAt_idx")
+  @@index([runId], map: "InventoryObservation_runId_idx")
+  @@index([recordId], map: "InventoryObservation_recordId_idx")
+}
+
+/// All that a source sent about one asset, without what is secret. As text, because the order counts.
+model InventoryRecord {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  sourceId String
+  source InventorySource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryRecord_sourceId_hash_key")
+  runId String?
+  run InventoryRun? @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// What the source calls it.
+  externalId String @default("")
+  /// The shape of it and its version: censys.host/3
+  format String @default("")
+  hash String
+  body String
+  size Int
+  /// The paths of what was taken out, and of what was cut.
+  removed String[] @default([])
+  cut String[] @default([])
+  observedAt Moment
+  receivedAt CreatedAt
+
+  observations InventoryObservation[]
+
+  @@index([sourceId, hash], map: "InventoryRecord_sourceId_hash_key", unique: true)
+  @@index([assetId], map: "InventoryRecord_assetId_idx")
+  @@index([runId], map: "InventoryRecord_runId_idx")
+  @@index([receivedAt], map: "InventoryRecord_receivedAt_idx")
+}
+
+/// How two assets belong together, and for how long.
+model InventoryRelation {
+  id Id @id
+  fromId String
+  from InventoryAsset @relation(name: "InventoryRelation_from", fields: [fromId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryRelation_fromId_toId_kind_key")
+  toId String
+  to InventoryAsset @relation(name: "InventoryRelation_to", fields: [toId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// Directed edge kind from RELATIONS in core. Explicit edits and inactive periods live in data.
+  kind String
+  data Jsonb @default(json`{}`)
+  sourceId String?
+  held Boolean @default(false)
+  firstSeenAt Moment
+  lastSeenAt Moment
+  endedAt Moment?
+
+  @@index([fromId, toId, kind], map: "InventoryRelation_fromId_toId_kind_key", unique: true)
+  @@index([toId], map: "InventoryRelation_toId_idx")
+}
+
+model InventoryDns {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryDns_assetId_type_value_key")
+  /// A, AAAA, CNAME, MX, NS, TXT …
+  type String
+  value String
+  ttl Int?
+  sourceId String?
+  firstSeenAt Moment
+  lastSeenAt Moment
+  endedAt Moment?
+
+  @@index([assetId, type, value], map: "InventoryDns_assetId_type_value_key", unique: true)
+}
+
+model InventoryCertificate {
+  id Id @id
+  /// "<customerId or own>:<sha256>": what one customer has says nothing to another.
+  key String
+  customerId String?
+  sha256 String
+  subject String @default("")
+  issuer String @default("")
+  names String[] @default([])
+  serial String @default("")
+  notBefore Moment?
+  notAfter Moment?
+  /// Fingerprints of those above it, from the nearest up.
+  chain String[] @default([])
+  data Jsonb @default(json`{}`)
+  createdAt CreatedAt
+  uses InventoryCertificateUse[]
+
+  @@index([key], map: "InventoryCertificate_key_key", unique: true)
+  @@index([customerId, notAfter], map: "InventoryCertificate_customerId_notAfter_idx")
+}
+
+model InventoryCertificateUse {
+  id Id @id
+  certificateId String
+  certificate InventoryCertificate @relation(fields: [certificateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  serviceId String?
+  service InventoryService? @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// "<certificate>:<asset>:<service or nothing>"
+  key String
+  sourceId String?
+  firstSeenAt Moment
+  lastSeenAt Moment
+  endedAt Moment?
+
+  @@index([key], map: "InventoryCertificateUse_key_key", unique: true)
+  @@index([certificateId], map: "InventoryCertificateUse_certificateId_idx")
+  @@index([assetId], map: "InventoryCertificateUse_assetId_idx")
+  @@index([serviceId], map: "InventoryCertificateUse_serviceId_idx")
+}
+
+/// How we know from where it can be reached. One for each source, thing and way.
+model InventoryExposure {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  serviceId String?
+  service InventoryService? @relation(fields: [serviceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  sourceId String
+  source InventorySource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// "<asset>:<source>:<service or nothing>:<via>"
+  key String
+  /// internal | restricted | exposed
+  level String
+  /// direct | gateway | vpn | other
+  how String @default("direct")
+  /// The name or the gateway: portal.aster.example
+  via String @default("")
+  note String @default("")
+  held Boolean @default(false)
+  observedAt Moment
+  byId String?
+
+  @@index([key], map: "InventoryExposure_key_key", unique: true)
+  @@index([assetId], map: "InventoryExposure_assetId_idx")
+  @@index([serviceId], map: "InventoryExposure_serviceId_idx")
+  @@index([sourceId], map: "InventoryExposure_sourceId_idx")
+}
+
+/// What changed, for the history. How much is kept is a setting.
+model InventoryChange {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventoryChange_assetId_at_idx")
+  /// The same as the asset's.
+  customerId String?
+  /// created | changed | service | name | relation | certificate | exposure | tag | image | merged | archived … (CHANGES in core)
+  kind String
+  /// The field, or what it is about: 443/tcp, portal.aster.example.
+  what String @default("")
+  before Jsonb?
+  after Jsonb?
+  sourceId String?
+  byId String?
+  runId String?
+  /// When it was seen, and when we heard of it.
+  observedAt Moment
+  at CreatedAt
+
+  @@index([assetId, at], map: "InventoryChange_assetId_at_idx")
+  @@index([customerId, at], map: "InventoryChange_customerId_at_idx")
+  /// Without what was only found or filled in, which is most of it (isChange in the app).
+  @@index([customerId, at, id], map: "InventoryChange_changed_idx", where: sql`(kind <> ALL (ARRAY['created'::text, 'filled'::text]))`)
+}
+
+/// What waits for somebody to decide.
+model InventoryProposal {
+  id Id @id
+  sourceId String
+  source InventorySource @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  runId String?
+  run InventoryRun? @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  customerId String?
+  spaceId String?
+  /// Null: an asset that isn't there yet.
+  assetId String?
+  asset InventoryAsset? @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// new | value | service | relation | exposure | merge | retire (PROPOSALS in core)
+  kind String
+  /// The field, or what it is about.
+  what String @default("")
+  /// What it was when it was proposed, and what it would be.
+  current Jsonb?
+  suggested Jsonb
+  /// ambiguous | conflict | not_trusted | person_unknown | incomplete | retired
+  reason String @default("")
+  /// The same for the same suggestion, so that one that was dismissed doesn't come back.
+  key String
+  /// open | accepted | kept | corrected | dismissed | outdated
+  state String @default("open")
+  /// The finding or the engagement it comes from. When that is locked away, this is too.
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  engagementId String?
+  engagement Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  observedAt Moment
+  createdAt CreatedAt
+  decidedAt Moment?
+  decidedById String?
+
+  @@index([key], map: "InventoryProposal_key_key", unique: true)
+  @@index([customerId, state, createdAt], map: "InventoryProposal_customerId_state_createdAt_idx")
+  @@index([sourceId], map: "InventoryProposal_sourceId_idx")
+  @@index([runId], map: "InventoryProposal_runId_idx")
+  @@index([assetId], map: "InventoryProposal_assetId_idx")
+  @@index([findingId], map: "InventoryProposal_findingId_idx")
+  @@index([engagementId], map: "InventoryProposal_engagementId_idx")
+}
+
+/// Two assets that were one. Everything that moved is written down, so it can be undone.
+model InventoryMerge {
+  id Id @id
+  customerId String?
+  keptId String
+  goneId String
+  moved Jsonb
+  byId String?
+  createdAt CreatedAt
+  undoneAt Moment?
+  undoneById String?
+
+  @@index([keptId], map: "InventoryMerge_keptId_idx")
+  @@index([goneId], map: "InventoryMerge_goneId_idx")
+}
+
+model InventoryNote {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  serviceId String?
+  service InventoryService? @relation(fields: [serviceId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  authorId String?
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+  text String
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+
+  @@index([assetId], map: "InventoryNote_assetId_idx")
+  @@index([serviceId], map: "InventoryNote_serviceId_idx")
+}
+
+/// A screenshot. A later one of the same place never replaces an earlier one.
+model InventoryImage {
+  id Id @id
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  serviceId String?
+  service InventoryService? @relation(fields: [serviceId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  endpointId String?
+  endpoint InventoryEndpoint? @relation(fields: [endpointId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// The picture as it came, and the one with parts blacked out: only that one is ever shared.
+  fileId String
+  file Asset @relation(name: "InventoryImage_file", fields: [fileId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  redactedId String?
+  redacted Asset? @relation(name: "InventoryImage_redacted", fields: [redactedId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  caption String @default("")
+  /// What was open. It is text: nobody goes there.
+  url String @default("")
+  /// internal | shared (also for those outside the team who may see the asset, once it was blacked out or approved)
+  visibility String @default("internal")
+  /// The one that stands for the asset.
+  primary Boolean @default(false)
+  sourceId String?
+  addedById String?
+  /// The evidence it was copied from, or was copied to. No relations: whether somebody may know of it is asked each time.
+  evidenceId String?
+  sharedAs Jsonb @default(json`[]`)
+  capturedAt Moment?
+  createdAt CreatedAt
+
+  @@index([assetId, createdAt], map: "InventoryImage_assetId_createdAt_idx")
+  @@index([serviceId], map: "InventoryImage_serviceId_idx")
+  @@index([endpointId], map: "InventoryImage_endpointId_idx")
+  @@index([fileId], map: "InventoryImage_fileId_idx")
+  @@index([redactedId], map: "InventoryImage_redactedId_idx")
+}
+
+/// A finding on an asset, and where on it.
+model InventoryFinding {
+  id Id @id
+  findingId String
+  finding Finding @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  assetId String
+  asset InventoryAsset @relation(fields: [assetId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  serviceId String?
+  service InventoryService? @relation(fields: [serviceId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  endpointId String?
+  endpoint InventoryEndpoint? @relation(fields: [endpointId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  observationId String?
+  /// "<finding>:<asset>:<service>:<endpoint>"
+  key String
+  createdById String?
+  createdAt CreatedAt
+
+  @@index([key], map: "InventoryFinding_key_key", unique: true)
+  @@index([findingId], map: "InventoryFinding_findingId_idx")
+  @@index([assetId], map: "InventoryFinding_assetId_idx")
+  @@index([serviceId], map: "InventoryFinding_serviceId_idx")
+  @@index([endpointId], map: "InventoryFinding_endpointId_idx")
+}
+
+/// What an engagement took over from the inventory for one of its targets. It stays as it was approved.
+model InventorySnapshot {
+  id Id @id
+  engagementId String
+  engagement Engagement @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "InventorySnapshot_engagementId_target_field_state_idx")
+  /// The target, however often the scope is saved: "<kind> <value as targetKey() writes it>".
+  target String
+  assetId String?
+  asset InventoryAsset? @relation(fields: [assetId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// What the asset was called, for when it is gone.
+  assetName String @default("")
+  revision Int
+  field String
+  value Jsonb
+  /// How it reads: Platform, Production.
+  text String @default("")
+  sourceName String @default("")
+  observedAt Moment
+  /// taken: approved from the inventory | written: somebody corrected it here, and only here
+  kind String @default("taken")
+  /// current | replaced
+  state String @default("current")
+  /// What the inventory said when somebody said no to it. The same isn't offered again.
+  declined Jsonb?
+  approvedById String?
+  approvedAt CreatedAt
+
+  @@index([engagementId, target, field, state], map: "InventorySnapshot_engagementId_target_field_state_idx")
+  @@index([assetId], map: "InventorySnapshot_assetId_idx")
+}
+
+/// Filters somebody saved.
+model InventoryView {
+  id Id @id
+  name String
+  /// Null: for every customer.
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  /// Whose it is; the others see it when it is shared.
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  shared Boolean @default(false)
+  /// The filters, as in the address of the page.
+  query Jsonb
+  order Int @default(0)
+  createdAt CreatedAt
+
+  @@index([customerId], map: "InventoryView_customerId_idx")
+  @@index([userId], map: "InventoryView_userId_idx")
+}
+
+/// How the inventory works: for everybody, and what is different for one customer (policySchema in core).
+model InventoryPolicy {
+  /// "org", or the customer's id.
+  id String @id
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  data Jsonb @default(json`{}`)
+  updatedAt UpdatedAt
+
+  @@index([customerId], map: "InventoryPolicy_customerId_key", unique: true)
 }

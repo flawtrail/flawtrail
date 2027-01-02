@@ -48,6 +48,6 @@ describe("files that can be evidence", () => {
     expect(EVIDENCE_ACCEPT.split(",")).toEqual(expect.arrayContaining(["image/png", "application/pdf", ".html", ".pcapng"]));
     expect(EVIDENCE_ACCEPT).not.toMatch(/exe|\.bat|\.zip/);
     expect([isOtherFile("a.HAR"), isOtherFile("a.png"), endingOf("a.tar.gz")]).toEqual([true, false, "gz"]);
-    expect([fileSize(12), fileSize(2048), fileSize(3.2 * 1024 * 1024)]).toEqual(["12 B", "2 KB", "3.2 MB"]);
+    expect([fileSize(12), fileSize(2048), fileSize(3.2 * 1024 * 1024), fileSize(80 * 1024 ** 3), fileSize(3.6 * 1024 ** 4)]).toEqual(["12 B", "2 KB", "3.2 MB", "80.0 GB", "3.6 TB"]);
   });
 });

@@ -3,7 +3,7 @@ import { TextField } from "@flawtrail/ui";
 import type { FoundParty, Party } from "~/utils/parties";
 
 // Find a person or a group by typing, and add them to a list beside it.
-const props = defineProps<{ label: string; placeholder: string; /** Only of this customer, or "own". */ customer?: string; /** People only. */ people?: boolean; /** Already in the list. */ except: Pick<Party, "kind" | "id">[] }>();
+const props = defineProps<{ label: string; placeholder: string; /** Only of this customer, or "own". */ customer?: string; /** People only. */ people?: boolean; /** Groups only. */ only?: "groups"; /** Already in the list. */ except: Pick<Party, "kind" | "id">[] }>();
 const emit = defineEmits<{ pick: [party: FoundParty] }>();
 const query = ref("");
 const results = ref<FoundParty[]>([]);
@@ -29,7 +29,7 @@ watch(query, (q) => {
     if (mine !== asked) return;
     failed.value = !found;
     const there = new Set(props.except.map(partyKey));
-    results.value = (found ?? []).filter((p) => !there.has(partyKey(p))).slice(0, 6);
+    results.value = (found ?? []).filter((p) => !there.has(partyKey(p)) && (!props.only || p.kind === "group")).slice(0, 6);
     active.value = 0;
     searching.value = false;
   }, 180);

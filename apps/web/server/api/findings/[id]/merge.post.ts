@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { and, not, or, sql, there } from "@flawtrail/db";
+import { moveGiven } from "@flawtrail/db/inventory";
 
 // Triage: this finding repeats another one. Its affected targets, evidence
-// and references move to the other finding, and so do its place in attack
+// and references move to the other finding, and so do its assets, its place in attack
 // paths, the inbox report it came from and what plugins stored with it. Then
 // it is dismissed as a duplicate.
 const body = z.object({ into: z.string().max(64), seen: seenVersion });
@@ -28,6 +29,7 @@ export default defineEventHandler(async (event) => {
     there(await tx.Finding.where({ id: into }).updateFirst({ affected: unionOf(target.affected, f.affected, 500), references: unionOf(target.references, f.references, 50) }));
     await tx.AttackStep.where({ findingId: id }).updateAndCount({ findingId: into });
     await tx.InboxItem.where({ findingId: id }).updateAndCount({ findingId: into });
+    await moveGiven(tx, id, into);
     await tx.PluginDocument.where({ findingId: id }).updateAndCount({ findingId: into });
     // What a plugin stored with the other one under the same key stays.
     const kept = await tx.PluginStore.where({ findingId: into }).select("pluginId", "key").all();

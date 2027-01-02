@@ -94,7 +94,8 @@
     "show": "Vis menyen",
     "toggleDark": "Bytt mellom lyst og mørkt",
     "pluginUpdate": "plugin med en nyere versjon",
-    "pluginUpdates": "plugins med en nyere versjon"
+    "pluginUpdates": "plugins med en nyere versjon",
+    "inventory": "Eiendelsoversikt"
   },
   "about": {
     "title": "Om {{name}}",
@@ -145,7 +146,7 @@
     "redo": "Gjør om",
     "leaveCode": "Gå ut av et kodefelt",
     "picture": "Merking i et bilde",
-    "blackOut": "Svart ut",
+    "blackOut": "Sladd",
     "blur": "Gjør uskarpt",
     "box": "Ramme",
     "arrow": "Pil",
@@ -155,7 +156,12 @@
     "larger": "Gjør merket større",
     "wholePicture": "Tilpass til skjermen",
     "actualSize": "Faktisk størrelse",
-    "title": "Hurtigtaster"
+    "title": "Hurtigtaster",
+    "inventory": "Gå til eiendelsoversikten",
+    "searchAssets": "Søk i listen",
+    "tick": "Kryss av (i gjennomgangen)",
+    "acceptChange": "Godta (i gjennomgangen)",
+    "keepOrDismiss": "Behold eller avvis (i gjennomgangen)"
   },
   "session": {
     "idle": "Er du der fortsatt?",
@@ -254,5 +260,20 @@
       "release": "Frigitt til eieren",
       "restore": "Gjenopprettet"
     }
+  },
+  "filter": {
+    "is": "er",
+    "clear": "Fjern filteret {{name}}",
+    "chosen_one": "{{count}} valgt",
+    "chosen_other": "{{count}} valgt",
+    "search": "Søk",
+    "searchMore_one": "{{count}} til. Søk for å finne den.",
+    "searchMore_other": "{{count}} til. Søk for å finne dem.",
+    "none": "Ingen valg.",
+    "loading": "Laster …",
+    "isNot": "er ikke",
+    "searchIn": "Søk i {{name}}",
+    "searchOthers": "Dette er de mest brukte. Søk for å finne andre.",
+    "write": "Skriv det du ser etter."
   }
 }

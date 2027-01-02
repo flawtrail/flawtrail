@@ -1,6 +1,7 @@
 import { BUILTIN_ROLES, COMMON_SYNONYMS, FIRST_ADMIN_EMAIL, type ThemeTokens } from "@flawtrail/core";
 import { STARTER_EXAMPLES } from "@flawtrail/renderer/custom";
 import type { Db } from "../client";
+import { addInventoryDefaults } from "../inventory/policy";
 import { hashPassword } from "../password";
 import { addAll, count, json, there } from "../query";
 import { sql } from "../sql";
@@ -57,6 +58,7 @@ export async function install(db: Db): Promise<{ email: string; password: string
   await addRoles(db);
   // Not an upsert: with two servers that start together, both would find nothing and one would fail.
   await addAll(db, "OrgSettings", [{ id: "org" }], { skip: true });
+  await addInventoryDefaults(db);
   const password = oneTimePassword();
   const passwordHash = await hashPassword(password);
   const admin = await db.transaction(

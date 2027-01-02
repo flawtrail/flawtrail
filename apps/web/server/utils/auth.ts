@@ -27,6 +27,10 @@ export interface SessionUser {
   rights?: readonly TokenRight[];
   /** Agent requests: who made the key or connected the app, as they are now. For what ends when they may no longer do it themselves (agentRefusal). */
   givenBy?: SessionUser;
+  /** Agent requests: whose asset inventory its key or connection was let in to. Ids of customers, "own", or "*" for all. */
+  inventoryOf?: readonly string[];
+  /** The same, when it may read there too. packages/db/src/access.ts goes by this. */
+  inventory?: { of: readonly string[]; through: SessionUser };
   /** Agent requests: the only engagements this key opens. Missing: all that the agent is on. */
   onlyIn?: readonly string[];
   /**
@@ -56,6 +60,8 @@ export function accountOf(u: AccountRow): SessionUser {
   const most: readonly string[] | null = agent ? AGENT_PERMISSIONS : demoOn() ? DEMO_PERMISSIONS : null;
   return {
     ...viewer,
+    // Only a key has a part of the inventory of its own.
+    inventory: undefined,
     email: u.email,
     name: u.name,
     title: u.title,
@@ -150,7 +156,7 @@ export function callerOfKey(t: ApiKey | null, rules: ConnectionRules): SessionUs
     if (!mayHaveKeys(account, rules)) return null;
     // It does what an agent does and nothing else, whatever they may do in the app.
     const permissions = AGENT_PERMISSIONS.filter((p) => p !== "imports.run" || can(account, p));
-    return { ...caller, kind: "agent", permissions, givenBy: account, actsFor: { ...account, ...reach, via: "own", direct: true } };
+    return inInventories(t.inventoryOf, { ...caller, kind: "agent", permissions, givenBy: account, actsFor: { ...account, ...reach, via: "own", direct: true } });
   }
   if (t.followsOwner) {
     const { owner } = t.user;
@@ -163,7 +169,15 @@ export function callerOfKey(t: ApiKey | null, rules: ConnectionRules): SessionUs
 /** The same, with who made an agent's key when that counts. Without them it doesn't get what depends on them. */
 export async function callerWithGiver(t: ApiKey | null, rules: ConnectionRules): Promise<SessionUser | null> {
   const caller = callerOfKey(t, rules);
-  if (!t?.createdById || !caller?.rights?.includes("themes") || caller.givenBy || t.user.owner?.vendorId) return caller;
+  if (!t?.createdById || !caller?.rights?.some((r) => OF_THE_GIVER.includes(r)) || caller.givenBy || t.user.owner?.vendorId) return caller;
   const maker = await db.User.where({ id: t.createdById, isActive: true }).with(ACCOUNT).first();
-  return { ...caller, ...(maker && { givenBy: accountOf(maker) }) };
+  return maker ? inInventories(t.inventoryOf, { ...caller, givenBy: accountOf(maker) }) : caller;
 }
+const OF_THE_GIVER: readonly TokenRight[] = ["themes", "inventory", "inventory_read"];
+
+/** Lets a caller in to the asset inventories that were chosen for it. To see anything there it needs the right to, and whoever gave it has to have that still. */
+export const inInventories = (of: readonly string[], caller: SessionUser): SessionUser => ({
+  ...caller,
+  inventoryOf: of,
+  ...(caller.givenBy && caller.rights?.includes("inventory_read") && mayGiveInventory(caller.givenBy, "inventory_read") && { inventory: { of, through: caller.givenBy } }),
+});

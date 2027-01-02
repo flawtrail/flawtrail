@@ -23,6 +23,7 @@ import { countTodos } from "../todos";
 import { ASKS, ASK_QUESTIONS } from "./asks";
 import { ENGAGEMENTS, type EngagementSpec, type FindingSpec } from "./engagements";
 import { INBOX } from "./inbox";
+import { addInventoryExamples } from "./inventory";
 import { AWAY, CUSTOMERS, FIELDS, GROUPS, LABELS, ORG_NAME, PEOPLE, SYSTEMS, VENDOR } from "./org";
 
 const DAY = 86_400_000;
@@ -45,7 +46,7 @@ type Event = {
  * systems, and engagements at every stage. Everything happened some days before now.
  * With null for the password, nobody has one.
  */
-export async function addExamples(db: Db, { passwordHash }: { passwordHash: string | null }) {
+export async function addExamples(db: Db, { passwordHash, hosts = 640 }: { passwordHash: string | null; /** In the asset inventory of the largest customer. */ hosts?: number }) {
   const now = Date.now();
   /** A moment `days` from now (negative: in the past); whole days land at a plausible working hour. */
   const at = (days: number) => {
@@ -535,6 +536,8 @@ export async function addExamples(db: Db, { passwordHash }: { passwordHash: stri
     log({ action: "asked_for_test", actorId: people[r.by]!, ...about, createdAt: at(r.sent) });
     if (q) log({ action: "asked_back", actorId: people[q.by]!, ...about, createdAt: at(q.at) });
   }
+
+  await addInventoryExamples(db, { hosts, adminId: admin.id, customers });
 
   // Recently opened engagements, so home and the palette have history.
   const recent = await db.Engagement.where((e) => e.status.in(["active", "reporting", "delivered"])).orderBy((e) => e.createdAt.desc()).all();

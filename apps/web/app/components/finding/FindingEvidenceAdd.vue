@@ -45,7 +45,7 @@ function choose(f: File | null | undefined) {
   if (!evidenceKind(f)) return void toast.error(notEvidence(f.name));
   kind.value = "file";
   use(f);
-  if (!caption.value) caption.value = f.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 120);
+  if (!caption.value) caption.value = captionFrom(f.name);
 }
 function use(f: File) {
   if (uploaded) discardUpload(uploaded);

@@ -18,5 +18,5 @@ export type DemoPerson = (typeof DEMO_PEOPLE)[number]["as"];
  */
 export const DEMO_PERMISSIONS: readonly Permission[] = [
   "engagements.view_all", "engagements.manage", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "inbox.triage",
-  "systems.view_all", "remediation.manage", "risk.accept", "comments.write", "insights.view", "audit.view",
+  "systems.view_all", "inventory.view", "inventory.view_all", "inventory.export", "inventory.edit", "inventory.review", "remediation.manage", "risk.accept", "comments.write", "insights.view", "audit.view",
 ];

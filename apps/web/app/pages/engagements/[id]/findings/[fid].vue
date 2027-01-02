@@ -19,13 +19,16 @@ const base = computed(() => `/engagements/${engagement.value.id}`);
 const { me } = useMe();
 const { data: ws, load: loadWorkspace } = useWorkspace();
 
-const [finding, comments, reportTheme] = await Promise.all([
+const [finding, comments, reportTheme, assetList] = await Promise.all([
   useFetch<FindingDetail>(() => `/api/findings/${fid.value}`, { key: `finding-${fid.value}` }),
   useFetch<{ items: FindingThread[]; canComment: boolean; canSeeInternal: boolean }>(() => `/api/findings/${fid.value}/threads`, { key: `finding-threads-${fid.value}` }),
   useFetch<{ name: string; tokens: ThemeTokens | null }>(() => `/api/findings/${fid.value}/theme`, { key: `finding-theme-${fid.value}` }),
+  // Fetched here, and not where they are shown: what opens from there would come out in another order on the server.
+  useFetch<FindingAssetList>(() => `/api/findings/${fid.value}/assets`, { key: `finding-assets-${fid.value}` }),
   loadWorkspace(),
 ]);
 const { data: theme } = canFail(reportTheme);
+const { data: assets, refresh: refreshAssets } = canFail(assetList);
 const registry = useComponentRegistry(() => theme.value?.tokens);
 const { data, refresh } = mustLoad(finding);
 const { data: threadData, refresh: refreshThreads } = mustLoad(comments);
@@ -521,6 +524,7 @@ const team = computed(() => engagement.value.team);
           <FindingRemediationPanel :finding="f" @changed="reload(true)" />
         </div>
         <FindingFacts :finding="f" :editable="access.canEdit" :team="team" :ai="ai" @patch="patch" @changed="reload(true)" />
+        <FindingAssets :finding-id="f.id" :assets="assets ?? null" :ai="aiEnabled" @changed="() => { refreshAssets(); refreshActivity(); }" />
         <section v-if="access.canEdit && unfinished.length" class="border-t border-line py-4" aria-labelledby="finding-unfinished">
           <h2 id="finding-unfinished" class="mb-1.5 text-[0.8125rem] font-semibold text-ink">{{ $t("findings.unfinished.title") }}</h2>
           <UnfinishedList :items="unfinished" @go="goToUnfinished" />

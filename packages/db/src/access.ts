@@ -1,4 +1,5 @@
 import { CUSTOMER_PERMISSIONS, EVERYWHERE_PERMISSIONS, OPEN_ENGAGEMENTS, hasPermission, type MemberRole, type OwnerRole, type Permission } from "@flawtrail/core";
+import { ANY_INVENTORY, OWN_INVENTORY, reaches } from "@flawtrail/core/inventory";
 import { and, or, type CollectionRowOf } from "@prisma/orm-postgres/orm-client";
 import { db, type Db, type Row } from "./client";
 import { allOf, always, anyOf, count, everything, has, hasAll, hasSome, nothing, type Condition, type On, type Where } from "./query";
@@ -49,6 +50,11 @@ export interface Viewer {
    * they chose. `aiBlockedLabels`: what is kept away from AI stays closed, by the lead or by these classifications. Null: a person decided that it is open.
    */
   actsFor?: Viewer & { everywhere: boolean; engagementIds: string[]; direct: boolean; aiBlockedLabels: readonly string[] | null };
+  /**
+   * An agent, an app or a key that was let in to the asset inventory: whose (ids of customers, "own", or "*"), and who
+   * let it in. It sees no more than they do now. Without this it sees none of it, whatever engagements it opens.
+   */
+  inventory?: { of: readonly string[]; through: Viewer };
 }
 const can = (user: Viewer, p: Permission) => hasPermission(user.permissions, p);
 
@@ -396,6 +402,38 @@ export function systemScope(user: Viewer): Where<"System"> {
   if (can(user, "systems.view_all") || can(user, "engagements.view_all")) return wall(user);
   return allOf<On<"System">>(wall(user), anyOf(lookedAfterBy(user.id), tested));
 }
+
+// ---------------------------------------------------------------------------
+// Asset inventory: Settings > Asset inventory > Access has a line for each of these permissions and a column per role.
+
+/** Prisma filter: what belongs to one of these inventories. */
+const inventoryOf =
+  (of: readonly string[]) =>
+  (row: Belongs): Condition =>
+    of.includes(ANY_INVENTORY) ? everything() : or(row.customerId.in(of.filter((id) => id !== OWN_INVENTORY)), of.includes(OWN_INVENTORY) ? row.customerId.isNull() : nothing());
+
+/** Whether they see all of the inventory of whoever they are let in to. Others see the assets of the systems they can see. */
+export const seesAllAssets = (user: Viewer): boolean => (user.inventory ? seesAllAssets(user.inventory.through) : can(user, "inventory.view_all"));
+
+/** Prisma filter: assets this person can see. Seeing an engagement, or being an agent in one, opens none of them. */
+export function inventoryScope(user: Viewer): Where<"InventoryAsset"> {
+  if (user.inventory) return allOf<On<"InventoryAsset">>(inventoryOf(user.inventory.of), inventoryScope(user.inventory.through));
+  if (heldToTeams(user)) return nothing;
+  if (can(user, "inventory.view_all")) return wall(user);
+  return can(user, "inventory.view") ? (a) => and(wall(user)(a), a.system.some(systemScope(user))) : nothing;
+}
+
+/** Whether there can be anything for them in the inventory of this customer (null: of the organisation itself). */
+export const inInventory = (user: Viewer, customerId: string | null): boolean =>
+  user.inventory ? reaches(user.inventory.of, customerId) && inInventory(user.inventory.through, customerId) : !heldToTeams(user) && letIn(user, customerId) && (can(user, "inventory.view") || can(user, "inventory.view_all"));
+
+/** Prisma filter: the customers whose inventory they can open. */
+export const inventoryCustomers = (user: Viewer): Where<"Customer"> => {
+  if (user.inventory) return allOf<On<"Customer">>((c) => (user.inventory!.of.includes(ANY_INVENTORY) ? everything() : c.id.in([...user.inventory!.of])), inventoryCustomers(user.inventory.through));
+  const among: Where<"Customer"> = (c) => (user.customers ? c.id.in([...user.customers]) : everything());
+  if (!heldToTeams(user) && can(user, "inventory.view_all")) return among;
+  return (c) => and(among(c), c.assets.some(inventoryScope(user)));
+};
 
 /**
  * Prisma filter: reports in the shared inbox. Everyone sees their own. Whoever

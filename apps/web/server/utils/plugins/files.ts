@@ -21,11 +21,11 @@ type Importer = {
   format?: PluginFormat;
 };
 
-/** "plugin:nmap:xml", as the import dialog sends it, with the format when people made it: "plugin:scanners:csv:our-tool". */
-export async function chosenImporter(tool: string): Promise<Importer | null> {
+/** "plugin:nmap:xml", as the import dialog sends it, with the format when people made it: "plugin:scanners:csv:our-tool". One for files about assets only when that is what is meant (assets.ts). */
+export async function chosenImporter(tool: string, gives?: "assets"): Promise<Importer | null> {
   const [, id = "", name = "", made] = /^plugin:([a-z0-9-]{2,40}):([a-zA-Z0-9]{1,40})(?::([a-z0-9-]{1,40}))?$/.exec(tool) ?? [];
   const plugin = id ? await activePlugin(id) : null;
-  const importer = plugin?.package.manifest.importers.find((i) => i.id === name);
+  const importer = plugin?.package.manifest.importers.find((i) => i.id === name && i.gives === gives);
   if (!plugin || !importer) return null;
   if (!importer.formats) return made ? null : { plugin, importer };
   return (await formatsOf(plugin)).find((f) => f.importer.id === name && f.format!.id === made) ?? null;
@@ -51,6 +51,9 @@ export async function formatsOf(plugin: ActivePlugin): Promise<Importer[]> {
     .sort((a, b) => a.format.label.localeCompare(b.format.label, "en"));
 }
 
+/** Whether an importer knows this text by what its manifest looks for. */
+export const knows = ({ detect }: Importer["importer"], text: string, root: string) => (!!root && detect.root.includes(root)) || detect.contains.some((c) => text.slice(0, HEAD).includes(c));
+
 const nameOf = ({ importer, format }: Importer) => format?.label ?? importer.label;
 
 /**
@@ -64,7 +67,7 @@ export async function detectImporter(text: string, { fileName = "", zipped = fal
   const plugins = await activePlugins();
   const known: Importer[] = [];
   for (const plugin of plugins) {
-    const importer = plugin.package.manifest.importers.find((i) => (i.archive || !zipped) && ((root && i.detect.root.includes(root)) || i.detect.contains.some((c) => head.includes(c))));
+    const importer = plugin.package.manifest.importers.find((i) => !i.gives && (i.archive || !zipped) && knows(i, text, root));
     if (importer) {
       known.push({ plugin, importer });
       break;
@@ -86,7 +89,7 @@ const TELLING = 5;
 
 /** The plugin that knows what is in this ZIP. */
 export async function detectArchive(fileName: string, data: Buffer<ArrayBuffer>): Promise<Importer | null> {
-  const extensions = (await activePlugins()).flatMap((p) => p.package.manifest.importers.filter((i) => i.archive).flatMap((i) => i.extensions));
+  const extensions = (await activePlugins()).flatMap((p) => p.package.manifest.importers.filter((i) => i.archive && !i.gives).flatMap((i) => i.extensions));
   if (!extensions.length) return null;
   const files = await scanFiles(fileName, data, extensions);
   for (const { name } of files.list.slice(0, TELLING)) {

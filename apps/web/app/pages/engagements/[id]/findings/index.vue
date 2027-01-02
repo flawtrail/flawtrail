@@ -203,11 +203,11 @@ watch(rows, () => (active.value = Math.min(active.value, visible.value.length - 
       <TextField ref="search" v-model="query" icon="search" placeholder="Search titles, descriptions and targets" class="w-full sm:w-72" aria-label="Search findings">
         <template #suffix><span class="hidden sm:inline-flex pointer-coarse:hidden"><Kbd shortcut="/" /></span></template>
       </TextField>
-      <EngFilterChip v-model="severities" label="Severity" :options="severityOptions" />
-      <EngFilterChip v-if="full" v-model="states" label="QA status" :options="stateOptions" />
-      <EngFilterChip v-if="!full || released" v-model="statuses" label="Remediation status" :options="statusOptions" />
-      <EngFilterChip v-if="systemOptions.length > 1" v-model="systems" label="System" :options="systemOptions" />
-      <EngFilterChip v-if="full && sourceOptions.length > 1" v-model="sources" label="Source" :options="sourceOptions" />
+      <FilterChip v-model="severities" label="Severity" :options="severityOptions" />
+      <FilterChip v-if="full" v-model="states" label="QA status" :options="stateOptions" />
+      <FilterChip v-if="!full || released" v-model="statuses" label="Remediation status" :options="statusOptions" />
+      <FilterChip v-if="systemOptions.length > 1" v-model="systems" label="System" :options="systemOptions" />
+      <FilterChip v-if="full && sourceOptions.length > 1" v-model="sources" label="Source" :options="sourceOptions" />
       <Button v-if="full && (todoCount || withTodos)" size="xs" variant="secondary" icon="list-todo" class="min-h-7 max-sm:min-h-9" :pressed="withTodos" @click="withTodos = !withTodos">{{ $t("findings.todos.filter") }}</Button>
       <TextButton v-if="filtered" class="h-7 px-1.5" @click="clearFilters">Clear</TextButton>
       <div class="ml-auto flex min-w-0 flex-wrap items-center gap-2 max-md:w-full max-md:justify-between">

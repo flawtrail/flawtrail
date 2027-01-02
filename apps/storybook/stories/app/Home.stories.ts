@@ -18,6 +18,9 @@ const findings = [
 const engagement = (id: string, title: string, more = {}) => ({ id, code: `PT-26-0${id}`, title, type: "web", status: "active", startDate: day(-5), endDate: day(6), findings: { severity: { ...none, high: 2, medium: 3 }, triage: 4, inReview: 1 }, ...more });
 const ingrid = { id: "ingrid", name: "Ingrid Solberg" }, jonas = { id: "jonas", name: "Jonas Berg" }, recon = { id: "recon", name: "Recon agent", kind: "agent" };
 
+const asset = (id: string, key: string, more = {}) => ({ id, type: "ip", key, name: "", hostname: "", exposure: "exposed", whose: null, ...more });
+const nmap = { source: { id: "nmap", name: "Nmap", kind: "import" }, by: null, observedAt: at(-1), at: at(-1), label: "" };
+
 /** What every widget shows, by the widget: the answer of /api/home. */
 const DATA = {
   queue: { counts: { requests: 1, triage: 4, review: 1, changes: 1, retests: 1, mine: 0, overdue: 0, expiring: 0, inbox: 3, asks: 1, askedBack: 0 }, asks: [{ id: "1", title: "Customer portal", state: "waiting", news: "asked", mine: false, askedBy: "Maria Haugen", customer: null, question: "", neededBy: day(75), testedAt: null, planned: null, sentAt: at(-0.1), updatedAt: at(-0.1) }], requests: [{ id: "1", title: "Comment on the ticket", askedBy: "Recon agent", askedAt: at(-0.1), engagement: { id: "14", code: "PT-26-014", title: "Payments API" }, finding: { id: "2", title: "Password reset links never expire" } }], queues: { review: [findings[0]], changes: [findings[1]], retests: [findings[2]] }, triage: [{ id: "14", code: "PT-26-014", title: "Payments API", submissions: 4 }] },
@@ -84,6 +87,27 @@ const DATA = {
     { id: "2", title: "Customer portal", state: "waiting", news: "asked", mine: true, askedBy: "Erik Dahl", customer: null, question: "", neededBy: day(75), testedAt: null, planned: null, sentAt: at(-2), updatedAt: at(-2) },
     { id: "3", title: "Smart meter backend", state: "planned", news: "asked", mine: true, askedBy: "Erik Dahl", customer: null, question: "", neededBy: null, testedAt: null, planned: { start: day(12), end: day(23) }, sentAt: at(-9), updatedAt: at(-6) },
   ],
+  assetChanges: [
+    { asset: asset("1", "10.42.16.24", { hostname: "portal-01.aster.internal" }), change: { ...nmap, id: "1", kind: "service", what: "8443/tcp", before: null, after: { state: "open", port: 8443, transport: "tcp", name: "https" }, at: at(-0.1) }, more: 2 },
+    { asset: asset("2", "staging.portal.aster.example", { type: "domain", whose: { id: "aster", name: "Aster AS" } }), change: { ...nmap, id: "2", kind: "exposure", what: "", before: { level: "internal" }, after: { level: "exposed" } }, more: 0 },
+  ],
+  newAssets: { of: "aster", days: 14, total: 12, types: ["ip", "domain"], items: [asset("3", "192.0.2.118", { at: at(-3) }), asset("4", "asterpay.example", { type: "domain", at: at(-9) })] },
+  exposed: { of: "aster", days: 30, counts: { exposed: 24, restricted: 0, internal: 611, unknown: 5 }, each: [], found: 2, items: [asset("3", "192.0.2.118", { at: at(-3) }), asset("5", "198.51.100.180", { hostname: "relay.aster.example", at: at(-20) })], ownerless: 3 },
+  certificates: {
+    of: "aster", days: 30, expired: 1, soon: 2,
+    items: [
+      { id: "1", subject: "CN=old.aster.example", names: ["old.aster.example"], notAfter: at(-6), asset: asset("6", "old.aster.example", { type: "domain" }), more: 0 },
+      { id: "2", subject: "CN=*.aster.example", names: ["*.aster.example"], notAfter: at(8), asset: asset("7", "portal.aster.example", { type: "domain" }), more: 11 },
+      { id: "3", subject: "CN=reports.aster.example", names: ["reports.aster.example"], notAfter: at(27), asset: asset("8", "192.0.2.140"), more: 0 },
+    ],
+  },
+  assetReview: {
+    of: null, total: 13, more: 0,
+    items: [
+      { whose: { id: "aster", name: "Aster AS" }, source: "recon", name: "Recon agent", count: 9, kinds: [{ kind: "new", count: 6 }, { kind: "exposure", count: 3 }] },
+      { whose: { id: "orbit", name: "Orbit AS" }, source: "nmap", name: "Nmap", count: 4, kinds: [{ kind: "new", count: 4 }] },
+    ],
+  },
   note: "Ask the owner of PORTAL for a second test account before Monday.",
 };
 const STANDARD = { main: [{ id: "queue" }, { id: "engagements" }], side: [{ id: "posture" }, { id: "activity" }] };
@@ -108,6 +132,12 @@ export const HomeWorkload = one(`<HomeWorkload :data="d.workload" />`);
 export const HomeAway = one(`<HomeAway :data="d.away" />`);
 export const HomeReports = one(`<HomeReports :data="d.reports" />`);
 export const HomeActivity = one(`<HomeActivity :items="d.activity" />`);
+/** The last change of each asset. It says whose it is when somebody sees more than one inventory. */
+export const HomeAssetChanges = one(`<HomeAssetChanges :data="d.assetChanges" />`);
+export const HomeNewAssets = one(`<HomeNewAssets :data="d.newAssets" />`);
+export const HomeExposed = one(`<HomeExposed :data="d.exposed" />`);
+export const HomeCertificates = one(`<HomeCertificates :data="d.certificates" />`);
+export const HomeAssetReview = one(`<HomeAssetReview :data="d.assetReview" />`);
 export const HomeNote = one(`<HomeNote :data="d.note" />`);
 /** A question back, one that waits, and one that is planned. */
 export const HomeAsked = one(`<HomeAsked :data="d.asked" />`);

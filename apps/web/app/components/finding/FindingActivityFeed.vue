@@ -45,6 +45,8 @@ function phrase(a: ActivityItem): string {
       return m.retest ? "added retest evidence" : "added evidence";
     case "removed_evidence":
       return m.what ? `removed the evidence “${m.what}”` : "removed evidence";
+    case "downloaded_evidence":
+      return m.what ? `downloaded the evidence “${m.what}”` : "downloaded evidence";
     case "marked_picture":
       return "edited a picture";
     case "restored_finding_version":
@@ -86,7 +88,7 @@ function phrase(a: ActivityItem): string {
     case "cancelled_plugin":
       return `withdrew its request to use “${m.used}” from ${m.name}`;
     case "used_ai":
-      return m.action === "suggest_facts" ? "used AI to suggest facts" : "used the AI assistant";
+      return m.action === "suggest_facts" ? "used AI to suggest facts" : m.action === "read_advisory" ? "used AI to find affected assets" : "used the AI assistant";
     default:
       return a.label;
   }

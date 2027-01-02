@@ -50,6 +50,8 @@ watch(
 
 const typeOptions = ENGAGEMENT_TYPES.map((t) => ({ value: t, label: ENGAGEMENT_TYPE_META[t].label, icon: ENGAGEMENT_TYPE_META[t].icon }));
 const { options: languageOptions } = await useLanguages();
+/** What this engagement gives to the asset inventory. Nothing where the settings don't let it. */
+const { data: gives, refresh: lookAtGives } = await useFetch(() => `/api/engagements/${e.value.id}/inventory/gives`);
 const themeOptions = computed(() => [{ value: "none", label: "The default theme" }, ...(ws.value?.themes ?? []).map((t) => ({ value: t.id, label: t.name, description: t.isDefault ? "Default" : undefined }))]);
 
 // Another theme starts with its newest version.
@@ -293,6 +295,8 @@ async function destroy() {
     </SettingsSection>
 
     <EngPdfPassword v-if="e.pdf.mode !== 'never' && !me?.demo" :engagement="e" :can-edit="canEdit" @changed="refresh" />
+
+    <EngInventorySettings v-if="gives" :engagement-id="e.id" :can-edit="canEdit" :gives="gives" @saved="lookAtGives()" />
 
     <SettingsSection v-if="e.lock.canLock || cleanUp" title="Data retention" description="What happens to the data in this engagement after the report is delivered.">
       <div v-if="e.lock.canLock">

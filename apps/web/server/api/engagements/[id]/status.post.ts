@@ -1,4 +1,5 @@
 import { ENGAGEMENT_STATUS_META, type EngagementStatus } from "@flawtrail/core";
+import { doubtEngagement } from "@flawtrail/db/inventory";
 import { z } from "zod";
 
 // Moving an engagement along. Delivery has its own route (it releases
@@ -33,5 +34,6 @@ export default defineEventHandler(async (event) => {
   // Nobody goes on writing in one that is closed.
   await collabRooms.recheck();
   await recordActivity(event, { actor: user, action: "changed_engagement_status", entityType: "engagement", entityId: id, engagementId: id, metadata: { from: e.status, to: status } });
+  if (status === "cancelled") await doubtEngagement(db, id);
   return { status };
 });

@@ -85,5 +85,8 @@
     "code": "Fargekode",
     "codeOf": "{{what}}, fargekode",
     "unreadable": "Skriv en farge som #5b3fd6, rgb(91 63 214) eller hsl(251 65% 54%)."
+  },
+  "search": {
+    "empty": "Tøm søket"
   }
 }

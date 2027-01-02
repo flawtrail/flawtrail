@@ -1,5 +1,5 @@
 import type { Meta } from "@storybook/vue3-vite";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { show } from "../show";
 
 const meta: Meta = { title: "UI/Inputs" };
@@ -64,6 +64,24 @@ export const SuggestField = show(
   () => ({ tool: ref(""), tools: ["nmap", "Burp Repeater", "Nuclei", "curl", "testssl.sh"] }),
 );
 
+/** A search that offers something while one writes. What is written stays until one of these is taken, and Enter alone searches for it. */
+export const SearchField = show(
+  `<div class="grid max-w-md gap-5">
+    <SearchField v-model="text" v-model:open="open" :items="found" label="Search IP or hostname" help="Write a part of a name or an address, or a filter:" shortcut="/" @take="(i) => ((text = i.id), (open = false))">
+      <template #item="{ item }"><span class="min-w-0 flex-1 truncate">{{ item.label }}</span><span class="shrink-0 font-mono text-xs text-muted">{{ item.id }}</span></template>
+    </SearchField>
+    <SearchField v-model="choice" :items="choices" inline label="Choose a filter" placeholder="Type to filter" @take="(i) => choice = i.label" />
+    <SearchField model-value="nothing like it" :items="[]" label="Search IP or hostname" />
+  </div>`,
+  () => {
+    const text = ref("");
+    const items = [{ id: "port:443", label: "Open port" }, { id: "service:SSH", label: "Service" }, { id: "software:nginx", label: "Software" }, { id: "tag:PCI", label: "Tag" }];
+    const choice = ref("");
+    const matches = (query: string) => items.filter((i) => `${i.label} ${i.id}`.toLowerCase().includes(query.toLowerCase()));
+    return { text, choice, open: ref(false), found: computed(() => matches(text.value)), choices: computed(() => matches(choice.value)) };
+  },
+);
+
 export const TextArea = show(
   `<div class="grid max-w-md gap-5">
     <TextArea v-model="text" label="Summary" help="Two or three sentences for the system owner." />
@@ -119,6 +137,7 @@ export const Checkbox = show(
     <Checkbox v-model="on" label="Tell the system owner" />
     <Checkbox :model-value="false" label="Show it in the report" help="It goes in the appendix with the other evidence." />
     <Checkbox model-value label="Encrypt the file" disabled />
+    <Checkbox :model-value="false" some label="Choose all: some of them are chosen" />
   </div>`,
   () => ({ on: ref(true) }),
 );
@@ -159,7 +178,8 @@ export const CodeEditor = show(
   `<div class="grid max-w-2xl gap-5">
     <CodeEditor v-model="vue" language="vue" aria-label="Template" :errors="[{ line: 3, column: 5, message: 'The element <strong> has no end tag.' }]" />
     <CodeEditor v-model="css" language="css" aria-label="Styles" min-height="6rem" />
+    <CodeEditor :model-value="sample" language="json" aria-label="JSON response sample" readonly min-height="6rem" />
     <CodeEditor model-value="Only to read." language="text" aria-label="Read only" readonly min-height="3rem" />
   </div>`,
-  () => ({ vue: ref('<div class="callout">\n  <p>{{ props.title }}</p>\n  <strong>{{ report.findings.length }} findings\n</div>'), css: ref(".callout {\n  border-left: 3px solid var(--primary);\n  padding: 0 4mm;\n}") }),
+  () => ({ sample: JSON.stringify({ id: "acct_4127", active: true, balance: 125, currency: "NOK" }, null, 2), vue: ref('<div class="callout">\n  <p>{{ props.title }}</p>\n  <strong>{{ report.findings.length }} findings\n</div>'), css: ref(".callout {\n  border-left: 3px solid var(--primary);\n  padding: 0 4mm;\n}") }),
 );

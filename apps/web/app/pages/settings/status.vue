@@ -22,6 +22,8 @@ interface Status {
 }
 // Without canFail: what it knew before a failure says nothing about now.
 const { data, error, refresh } = await useFetch<Status>("/api/status");
+/** Nothing here changes from one minute to the next, so it is asked for once. */
+const { data: storage, error: noStorage, refresh: askStorage } = await useFetch("/api/storage");
 const { resume } = useIntervalFn(() => void (document.visibilityState === "visible" && refresh()), 30_000, { immediate: false });
 onMounted(resume);
 
@@ -69,6 +71,9 @@ const dayText = (d: Day) => `${formatDate(d.day, { day: "numeric", month: "short
 <template>
   <AppPage title="Status" :description="error ? undefined : trouble.length ? `Needs attention: ${trouble.map((s) => s.label).join(', ')}.` : 'Everything is running.'">
     <LoadFailed v-if="error" title="Couldn't load the status" :again="refresh" />
+    <LoadFailed v-if="noStorage" :title="$t('settings.storage.failed')" :again="askStorage" class="mb-5" />
+    <StorageUse v-else-if="storage" :use="storage" />
+
     <ul v-if="data" class="sk-card mb-5 divide-y divide-line">
       <li v-for="s in data.services" :key="s.key" class="px-5 py-4">
         <div class="flex items-start justify-between gap-3">

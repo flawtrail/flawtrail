@@ -179,7 +179,7 @@ describe.skipIf(!hasDb)("report themes and agents", () => {
     it("lasts for somebody's own key as long as they manage themes", async () => {
       const [me, b] = [await person("ingrid"), newOwnKeySchema.parse({ name: "CLI", rights: ["themes"], all: false, engagementIds: [] })];
       await checkOwnKey(me, b);
-      const { secret } = await db.transaction((tx) => issueToken(tx, me, me.id, b));
+      const { secret } = await db.transaction((tx) => issueToken(tx, me, me, b));
       const call = () => requireApiToken(asked({ headers: { authorization: `Bearer ${secret}` } }), "themes");
       expect(await listThemesFor(await call())).toHaveLength(1);
       there(await db.Role.where({ id: "designer" }).updateFirst({ permissions: ["findings.write"] }));

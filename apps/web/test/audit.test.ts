@@ -34,7 +34,14 @@ const CHANGE_NOTHING: Record<string, string> = {
   "api/plugins/refresh.post.ts": "looks for new versions of plugins; installs nothing",
   "api/themes/market/refresh.post.ts": "looks for new versions of themes; installs nothing",
   "api/plugins/[id]/tools/[tool]/review.post.ts": "shows what a tool would send and stores nothing",
+  "api/findings/[id]/assets/index.post.ts": "linking an asset is recorded in utils/inventory/findings.ts",
+  "api/findings/[id]/assets/several.post.ts": "each asset that is linked is recorded in utils/inventory/findings.ts",
+  "api/inventory/import/files/index.post.ts": "keeps a file for whoever chose it until they import it; that is recorded in import/index.post.ts",
+  "api/inventory/import/files/[id].delete.ts": "throws away a file that was chosen and not imported",
+  "api/inventory/sources/[id]/try.post.ts": "says what a source's record would do and stores nothing",
   "api/plugins/inspect.post.ts": "shows what a plugin asks for and stores nothing",
+  "api/inventory/bulk/[id]/index.delete.ts": "stops a change of one's own, which state.post.ts or tags.post.ts recorded",
+  "api/inventory/bulk/[id]/next.post.ts": "the worker goes on with a change that state.post.ts or tags.post.ts recorded",
   "api/plugins/jobs/[id].post.ts": "what the plugin changes is recorded in utils/plugins/calls.ts",
   "api/test-requests/[id]/index.delete.ts": "throws away a draft that nobody else has seen; one that was sent is withdrawn, and recorded, in withdraw.post.ts",
   "api/account/passkeys/options.post.ts": "hands out a challenge; the new passkey is recorded in index.post.ts",
@@ -62,13 +69,20 @@ describe("audit history", () => {
     expect(routes.length).toBeGreaterThan(40);
   });
 
-  // streamDesign (utils/ai/designer.ts) records the use of the assistant itself.
+  // streamDesign (utils/ai/designer.ts) and askAssistant (utils/inventory/assistant.ts) record the use of the assistant themselves.
   it.each(routes.filter((r) => !(r in CHANGE_NOTHING)))("%s records activity", (route) => {
-    expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/\b(recordActivity|documentActivity|streamDesign)\(/);
+    expect(readFileSync(join(SERVER, route), "utf8")).toMatch(/\b(recordActivity|documentActivity|streamDesign|askAssistant)\(/);
   });
 
   it.each(Object.keys(CHANGE_NOTHING))("the exception %s still exists", (route) => {
     expect(routes).toContain(route);
+  });
+
+  it("notes what a key fetches, wherever evidence and reports are handed out", () => {
+    const calls = (file: string, what: RegExp) => readFileSync(join(SERVER, file), "utf8").match(what)?.length ?? 0;
+    const hand = files.filter((f) => calls(f, /\b(readEvidence|agentReadReport)\(/g));
+    expect(hand).toEqual(["api/mcp.post.ts", "api/v1/engagements/[id]/report.get.ts", "api/v1/evidence/[id].get.ts"]);
+    for (const f of hand) expect(calls(f, /\brecordFetch\(event, me, audit\)/g), f).toBe(calls(f, /\b(readEvidence|agentReadReport)\(/g));
   });
 
   it.each(downloads)("%s is noted only when a person asks for it", (route) => {

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync, statSync, writeFil
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Page } from "puppeteer-core";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { chrome, closeChrome } from "../src/chrome";
 import type { DevState } from "../src/commands/dev";
 import { isOpenPage, isPreview, isRequest, isShown, isState, isWish, NOTHING, type Inspection, type Preview } from "../src/inspection";
@@ -244,6 +244,7 @@ describe.skipIf(!hasChrome)("the tools without a preview", () => {
 });
 
 describe.skipIf(!hasChrome)("what somebody has selected", () => {
+  beforeEach(() => write("components/risk-box.vue", BOX));
   afterEach(endPreviews);
 
   it("is there for an agent that knows nothing else, and what the agent changes can be seen", async () => {
@@ -283,6 +284,10 @@ describe.skipIf(!hasChrome)("what somebody has selected", () => {
     write("components/risk-box.vue", '<div class="box">Nothing</div>\n');
     await vi.waitFor(() => expect(a.tool("inspect_selection")).rejects.toThrow(/\.chart was selected, and it isn't in the report any more/), later);
     await expect(a.tool("inspect_element", { element: said.selected.element })).rejects.toThrow(/isn't in this report any more/);
+    // One more change, and it is still what they had selected.
+    write("components/risk-box.vue", '<div class="box">Nothing more</div>\n');
+    await page.waitForFunction(() => document.querySelector(".sk-paged .box")?.textContent === "Nothing more", { polling: 100 });
+    await expect(a.tool("inspect_selection")).rejects.toThrow(/\.chart was selected, and it isn't in the report any more/);
     write("components/risk-box.vue", BOX);
     await elsewhere.close();
     await page.close();

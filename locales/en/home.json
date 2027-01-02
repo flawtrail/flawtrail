@@ -4,7 +4,8 @@
     "findings": "Findings",
     "planning": "Planning",
     "more": "More",
-    "plugins": "From plugins"
+    "plugins": "From plugins",
+    "inventory": "Asset inventory"
   },
   "widgets": {
     "queue": {
@@ -98,6 +99,26 @@
     "note": {
       "label": "Note",
       "about": "Private notes. Only you can read them."
+    },
+    "assetChanges": {
+      "label": "Recently changed assets",
+      "about": "The last change on each asset, and who or what it came from."
+    },
+    "newAssets": {
+      "label": "New assets",
+      "about": "Found in the last 14 days, and from where they can be reached."
+    },
+    "exposed": {
+      "label": "Internet exposed",
+      "about": "How many addresses and hosts are exposed, and which of them are new."
+    },
+    "certificates": {
+      "label": "Certificates expiring",
+      "about": "Expired, or expiring within 30 days, and where they are used."
+    },
+    "assetReview": {
+      "label": "Suggestions to review",
+      "about": "What waits for an answer in the asset inventory, by source."
     }
   },
   "activity": {
@@ -303,5 +324,38 @@
     "title": "Security update: version {{version}}",
     "text": "It fixes security vulnerabilities in version {{version}}, which you run. Update as soon as you can.",
     "how": "How to update"
+  },
+  "assetChanges": {
+    "more_one": "{{count}} more change",
+    "more_other": "{{count}} more changes"
+  },
+  "newAssets": {
+    "found_one": "{{count}} asset found in the last {{days}} days.",
+    "found_other": "{{count}} assets found in the last {{days}} days.",
+    "empty_one": "No new assets in the last {{count}} day.",
+    "empty_other": "No new assets in the last {{count}} days."
+  },
+  "exposed": {
+    "found_one": "{{count}} is new in the last {{days}} days.",
+    "found_other": "{{count}} are new in the last {{days}} days.",
+    "noneFound_one": "Nothing new is exposed in the last {{count}} day.",
+    "noneFound_other": "Nothing new is exposed in the last {{count}} days.",
+    "new": "{{count}} new",
+    "ownerless_one": "{{count}} exposed asset has no owner",
+    "ownerless_other": "{{count}} exposed assets have no owner",
+    "empty": "There are no addresses or hosts in the inventory yet."
+  },
+  "certificates": {
+    "expired_one": "{{count}} has expired.",
+    "expired_other": "{{count}} have expired.",
+    "soon_one": "{{count}} expires within {{days}} days.",
+    "soon_other": "{{count}} expire within {{days}} days.",
+    "on_one": "{{asset}} and {{count}} more",
+    "on_other": "{{asset}} and {{count}} more",
+    "empty_one": "No certificate has expired or expires within {{count}} day.",
+    "empty_other": "No certificate has expired or expires within {{count}} days."
+  },
+  "assetReview": {
+    "empty": "Nothing is waiting for an answer."
   }
 }

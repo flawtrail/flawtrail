@@ -25,7 +25,7 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
       { file: "docs/OPERATIONS.md", label: "Install, update and back up", icon: "server", logo: "simple-icons:docker", colour: "text-[#1d7fd6]", says: "Run it with Docker or without, behind a proxy, with email, backups and safe updates." },
       { file: "docs/KUBERNETES.md", label: "On Kubernetes", icon: "ship", logo: "simple-icons:kubernetes", colour: "text-[#326ce5] dark:text-[#6b98f2]", says: "The Helm chart: secrets, Ingress or Gateway API, storage, a PostgreSQL of your own, Argo CD and Flux." },
       { file: "docs/MONITORING.md", label: "Monitoring", icon: "activity", logo: "simple-icons:grafana", colour: "text-[#e8620c]", says: "Traces and metrics over OpenTelemetry, a Grafana dashboard, and what is worth an alert." },
-      { file: "docs/DEMO.md", label: "Look around in the example data", icon: "eye", says: "A made-up energy company with eight engagements: who to sign in as, and what to try." },
+      { file: "docs/DEMO.md", label: "Look around in the example data", icon: "eye", says: "A made-up energy company with nine engagements: who to sign in as, and what to try." },
     ],
   },
   {
@@ -36,6 +36,8 @@ export const GUIDES: { title: string; guides: Guide[] }[] = [
       { file: "docs/VDP.md", label: "A page for vulnerability reports", icon: "globe", says: "A VDP page of your own, where anyone can report a vulnerability and only you can read it." },
       { file: "docs/MARKDOWN-FINDINGS.md", label: "Findings as Markdown", icon: "file-down", logo: "simple-icons:markdown", says: "Write findings as Markdown files with pictures, bring them in, and take them out again." },
       { file: "docs/IMPORTING.md", label: "Move from SysReptor or Ghostwriter", icon: "file-input", says: "Bring findings and finding templates along, with their pictures." },
+      { file: "docs/INVENTORY.md", label: "The asset inventory", icon: "network", says: "Addresses, hosts and domains of each customer: who owns them, what runs there, and where each value comes from." },
+      { file: "docs/INVENTORY-FORMAT.md", label: "Files for the inventory", icon: "table", says: "Bring in Nmap, Masscan, Naabu and other scans, or your own list as JSON or CSV." },
       { file: "docs/ACTIVITY-LOG.md", label: "The activity log", icon: "scroll-text", says: "Who ran what, from where and when, and an answer when a customer asks whether an alert was you." },
       { file: "docs/WEBHOOKS.md", label: "Webhooks", icon: "webhook", says: "Signed messages to your own systems when something happens to a finding or a report." },
     ],

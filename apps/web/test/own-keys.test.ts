@@ -53,7 +53,7 @@ describe.skipIf(!hasDb)("an API key of a person", () => {
   const make = async (who: string, more: object = {}) => {
     const [me, b] = [await person(who), wants(more)];
     await checkOwnKey(me, b);
-    const { row, secret } = await db.transaction((tx) => issueToken(tx, me, me.id, b));
+    const { row, secret } = await db.transaction((tx) => issueToken(tx, me, me, b));
     return { id: row.id, secret, row, call: (need: "read" | TokenRight = "read") => requireApiToken(event(secret), need) };
   };
   const opens = async (key: { call: () => Promise<Awaited<ReturnType<typeof requireApiToken>>> }) => (await listEngagementsFor(await key.call(), true)).map((e) => e.code).sort();

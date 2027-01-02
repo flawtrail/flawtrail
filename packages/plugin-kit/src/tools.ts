@@ -104,7 +104,7 @@ export const toolPlace = (tool: Pick<PluginTool, "input">, input: ToolInput): { 
 
 const STORES = new Set<PluginMethod>(["storage.set", "storage.add", "storage.delete"]);
 /** Calls that change something in Flawtrail. What a plugin keeps for itself isn't among them. */
-const CHANGES = new Set<PluginMethod>(["engagements.create", "engagements.syncScope", "engagements.leaveScope", "people.syncAway", "findings.update", "findings.requestRetest", "comments.add", "notes.add", "triage.add", "triage.accept", "inbox.add", "inbox.attach", "inbox.dismiss", "templates.add"]);
+const CHANGES = new Set<PluginMethod>(["engagements.create", "engagements.syncScope", "engagements.leaveScope", "people.syncAway", "findings.update", "findings.requestRetest", "comments.add", "notes.add", "triage.add", "triage.accept", "inbox.add", "inbox.attach", "inbox.dismiss", "templates.add", "inventory.report"]);
 
 /**
  * Why a call isn't allowed at this level, or null. A tool that reads changes
@@ -123,6 +123,9 @@ export function refusedAt(level: ToolLevel | undefined, method: PluginMethod, ar
 
 /** These start by themselves, for somebody who only opened a page. */
 const OPENING: ReadonlySet<PluginRunKind> = new Set(["panel", "widget", "check", "review"]);
-const DECISIONS: ReadonlySet<PluginMethod> = new Set(["triage.accept", "inbox.dismiss"]);
-/** Why a run of this kind may not make this call: what somebody decides takes more than opening a page that the plugin has something on. */
-export const refusedInKind = (kind: PluginRunKind, method: PluginMethod): string | null => (OPENING.has(kind) && DECISIONS.has(method) ? "That is somebody's decision, so it can't happen while a page opens. Do it when they press a button." : null);
+const DECISIONS: ReadonlySet<PluginMethod> = new Set(["triage.accept", "inbox.dismiss", "inventory.report"]);
+/** Why a run of this kind may not make this call: what somebody decides, or has to pay for, takes more than opening a page that the plugin has something on. */
+export function refusedInKind(kind: PluginRunKind, method: PluginMethod): string | null {
+  if ((method === "inventory.serviceStates" || method === "inventory.observe") && kind !== "schedule") return "Inventory comparisons are available during a scheduled sync only.";
+  return OPENING.has(kind) && DECISIONS.has(method) ? "That is somebody's decision, so it can't happen while a page opens. Do it when they press a button." : null;
+}

@@ -17,5 +17,7 @@ export default defineEventHandler(async (event) => {
     plans: can(me, "engagements.manage"),
     /** Nor can whoever can't manage report themes make one that edits them. */
     designs: mayGiveThemes(me),
+    /** What they can let a key do in the asset inventory, and whose that can be. */
+    inventories: await inventoryChoices(me),
   };
 });

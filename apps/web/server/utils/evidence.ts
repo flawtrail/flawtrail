@@ -50,8 +50,11 @@ const aboutFinding = (f: Pick<Row<"Finding">, "id" | "engagementId" | "systemId"
 type InActivity = Pick<Row<"Finding">, "id" | "engagementId" | "systemId" | "number" | "title">;
 /** What the activity says when evidence was changed. */
 export const evidenceChanged = (f: InActivity, fields: string[]): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "edited_finding", metadata: { number: f.number, title: f.title, evidence: fields } });
+const calledWhat = (e: { caption: string; asset: { originalName: string } | null }) => (e.caption || e.asset?.originalName || "").slice(0, 200);
 /** And when it was removed: what it was, by its caption or its file. */
-export const evidenceRemoved = (f: InActivity, e: { kind: string; caption: string; asset: { originalName: string } | null }): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "removed_evidence", metadata: { number: f.number, title: f.title, kind: e.kind, what: (e.caption || e.asset?.originalName || "").slice(0, 200) } });
+export const evidenceRemoved = (f: InActivity, e: { kind: string; caption: string; asset: { originalName: string } | null }): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "removed_evidence", metadata: { number: f.number, title: f.title, kind: e.kind, what: calledWhat(e) } });
+/** And when a tool fetched what is in it. */
+export const evidenceFetched = (f: InActivity, e: { id: string; caption: string; asset: { originalName: string } | null }): Omit<ActivityInput, "actor"> => ({ ...aboutFinding(f), action: "fetched_evidence", metadata: { number: f.number, title: f.title, evidence: e.id, what: calledWhat(e) } });
 
 // ---------------------------------------------------------------------------
 // Who may read a file
@@ -82,6 +85,17 @@ export async function mayReadEvidence(asset: { id: string; createdById: string |
   }
   // Just uploaded, not attached yet: only the uploader.
   return !uses.length && !reports && !inReports.length && asset.createdById === user.id;
+}
+
+/** Somebody takes the file of a piece of evidence with them. Looking at a picture isn't that. */
+export async function evidenceTaken(event: H3Event, user: SessionUser, asset: Pick<Row<"Asset">, "id" | "originalName">): Promise<void> {
+  askedForByPerson(event);
+  const uses = await db.Evidence.where({ assetId: asset.id }).orderBy((e) => e.createdAt.asc()).include("finding").all();
+  // The finding they have it from: the same file can be on one that they may not know of.
+  let at: InActivity | null = null;
+  for (const u of uses) if (!at && (await findingAccessFor(user, u.finding))) at = u.finding;
+  const what = asset.originalName.slice(0, 200);
+  await recordActivity(event, { actor: user, action: "downloaded_evidence", ...(at ? { ...aboutFinding(at), metadata: { number: at.number, title: at.title, what } } : { entityType: "asset", entityId: asset.id, metadata: { name: what } }) });
 }
 
 /** What a file is called for people. One that isn't a picture or a PDF keeps an ending that fits it, because its name is all that says what it is. */

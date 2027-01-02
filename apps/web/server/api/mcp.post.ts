@@ -7,8 +7,8 @@ import { describeTool, toolsFor, useTool } from "../utils/plugins/tools";
 // responses). Somebody lets an app in by signing in (utils/connections.ts), or
 // it brings an agent's API token: Authorization: Bearer sk_…. The tools mirror
 // /api/v1: read the engagement, submit findings to triage and correct them there,
-// attach evidence, log work, import scans, report what has no engagement yet to the shared inbox, and
-// make engagements and report themes. What a caller may not do isn't in its list of tools.
+// attach evidence, log work, import scans, report what has no engagement yet to the shared inbox,
+// make engagements and report themes, and look up and add to the asset inventory. What a caller may not do isn't in its list of tools.
 // Plugins add tools of their own (utils/plugins/tools.ts).
 
 const MAX_BODY = 30 * 1024 * 1024;
@@ -93,7 +93,9 @@ export default defineEventHandler(async (event) => {
           }
           case "read_evidence": {
             const { evidenceId, ...a } = parseArgs(MCP_INPUTS.read_evidence, args);
-            return mcpEvidence(await readEvidence(me, evidenceId, a));
+            const { audit, ...result } = await readEvidence(me, evidenceId, a);
+            await recordFetch(event, me, audit);
+            return mcpEvidence(result);
           }
           case "update_evidence": {
             const { evidenceId, ...a } = parseArgs(MCP_INPUTS.update_evidence, args);
@@ -121,7 +123,9 @@ export default defineEventHandler(async (event) => {
           }
           case "get_report": {
             const a = parseArgs(MCP_INPUTS.get_report, args);
-            return mcpToolText(await agentReadReport(me, a.engagementId, a.sectionId));
+            const { audit, ...result } = await agentReadReport(me, a.engagementId, a.sectionId);
+            await recordFetch(event, me, audit);
+            return mcpToolText(result);
           }
           case "write_report_section": {
             const { sectionId, ...a } = parseArgs(MCP_INPUTS.write_report_section, args);
@@ -232,6 +236,58 @@ export default defineEventHandler(async (event) => {
           }
           case "check_theme": {
             return mcpToolText(await agentCheckTheme(me, { ...parseArgs(MCP_INPUTS.check_theme, args), replace: false }));
+          }
+          case "list_inventories": {
+            parseArgs(MCP_INPUTS.list_inventories, args);
+            return mcpToolText(await agentListInventories(me));
+          }
+          case "search_assets": {
+            return mcpToolText(await agentSearchAssets(me, parseArgs(MCP_INPUTS.search_assets, args)));
+          }
+          case "get_api_schema_history":
+            return mcpToolText(await agentApiDocuments(me, parseArgs(MCP_INPUTS.get_api_schema_history, args)));
+          case "get_api_schema_diff":
+            return mcpToolText(await agentCompareApis(me, parseArgs(MCP_INPUTS.get_api_schema_diff, args)));
+          case "report_api_schema": {
+            const { audit, ...result } = await agentSaveApi(event, me, parseArgs(MCP_INPUTS.report_api_schema, args));
+            if (audit) await recordActivity(event, audit);
+            return mcpToolText(result);
+          }
+          case "get_route_schema_diff": {
+            return mcpToolText(await agentSchemaDiff(me, parseArgs(MCP_INPUTS.get_route_schema_diff, args)));
+          }
+          case "get_route_history": {
+            return mcpToolText(await agentRouteHistory(me, parseArgs(MCP_INPUTS.get_route_history, args)));
+          }
+          case "list_inventory_observations":
+            return mcpToolText(await agentObservations(me, parseArgs(MCP_INPUTS.list_inventory_observations, args)));
+          case "get_asset_observations":
+            return mcpToolText(await agentObservations(me, parseArgs(MCP_INPUTS.get_asset_observations, args)));
+          case "list_asset_relationships":
+            return mcpToolText(await agentRelationships(me, parseArgs(MCP_INPUTS.list_asset_relationships, args)));
+          case "add_asset_relationship":
+          case "remove_asset_relationship": {
+            const input = name === "add_asset_relationship" ? parseArgs(MCP_INPUTS.add_asset_relationship, args) : parseArgs(MCP_INPUTS.remove_asset_relationship, args);
+            const { audit, ...result } = await agentChangeRelationship(event, me, input);
+            if (audit) await recordActivity(event, audit);
+            return mcpToolText(result);
+          }
+          case "get_asset_graph":
+            return mcpToolText(await agentAssetGraph(me, parseArgs(MCP_INPUTS.get_asset_graph, args)));
+          case "get_asset": {
+            return mcpToolText(await agentReadAsset(me, parseArgs(MCP_INPUTS.get_asset, args)));
+          }
+          case "import_inventory_scan": {
+            return mcpToolText(uploadPass(me, { hosts: await agentFilePlace(me, parseArgs(MCP_INPUTS.import_inventory_scan, args)) }));
+          }
+          case "add_asset_screenshot": {
+            return mcpToolText(uploadPass(me, { screenshot: await agentPicturePlace(me, parseArgs(MCP_INPUTS.add_asset_screenshot, args)) }));
+          }
+          case "report_assets": {
+            const a = parseArgs(MCP_INPUTS.report_assets, args);
+            const { audit, ...result } = await receiveAssets(event, me, reportOfTool(a), a);
+            if (audit) await recordActivity(event, { actor: me, ...audit });
+            return mcpToolText(result);
           }
         }
       } catch (e) {

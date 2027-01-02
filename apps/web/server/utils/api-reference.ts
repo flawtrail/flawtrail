@@ -2,6 +2,7 @@ import { FINDING_STATES, type TokenRight } from "@flawtrail/core";
 import { REQUEST_STATES } from "@flawtrail/plugin-kit";
 import { z } from "zod";
 import { RESOURCES } from "./oauth";
+import { apiUpload, agentAssetsQuery, agentExportQuery, agentFileQuery, agentInventoryReportShape, agentNetworksQuery, agentPictureAbout } from "./agent-inventory-schemas";
 import { MCP_TOOLS, agentCancelSchema, agentChangesQuery, agentCommentSchema, agentEvidenceBatchSchema, agentEvidencePatchSchema, agentEvidenceQuery, agentFindingSchema, agentFindingUpdateSchema, agentImportSchema, agentLeadChangeSchema, agentLeadQuery, agentLeadSchema, agentLogPatchSchema, agentLogQuery, agentLogSchema, agentNewEngagementSchema, agentNewSectionSchema, agentNewThemeSchema, agentNoteSchema, agentReportSchema, agentReportUpdateSchema, agentSectionSchema, agentThemeCheckSchema, agentThemePreviewQuery, agentThemeQuery, agentThemeSchema, agentThemeReferenceQuery, agentUploadSchema } from "./agent-tools";
 
 // The agent API (/api/v1) described once, from the same zod schemas its routes
@@ -13,6 +14,8 @@ export interface ApiParam {
   in: "path" | "query";
   description: string;
   schema: Record<string, unknown>;
+  /** One in the path always is. */
+  required?: true;
 }
 export interface ApiEndpoint {
   id: string;
@@ -24,6 +27,10 @@ export interface ApiEndpoint {
   needs: "read" | TokenRight;
   params: ApiParam[];
   body: Record<string, unknown> | null;
+  /** The body goes along with a file, as JSON in this field of a form. */
+  form?: string;
+  /** The body is a file and nothing else. */
+  upload?: true;
   /** What a successful call answers with. */
   status: number;
   example: unknown;
@@ -56,18 +63,22 @@ const THEME_EXAMPLE = { id: "cm…", name: "Kelpie", description: "Reports for K
 const THEME_ASSET = { id: "cm…", file: "assets/cm….woff2", name: "body-400.woff2", type: "font/woff2", size: 48256, sha256: "9f86d081…", license: "OFL-1.1" };
 const THEME_SAVED = { themeId: "cm…", name: "Kelpie", revision: "Zk3vN0qXb1_wT8aE", changed: ["templates/cover.vue", "theme.json"], works: true, issues: [], notes: [], assets: [{ id: "cm…", file: "assets/cm….woff2", name: "body-400.woff2", type: "font/woff2" }], url: "https://pentest.example.com/settings/themes/cm…" };
 
+const assetId: ApiParam = { name: "id", in: "path", description: "The asset's id, from the search or from adding it.", schema: { type: "string" } };
+const ASTER = { id: "cm…", key: "ASTER", name: "Aster AS" };
+const ASSET_EXAMPLE = { id: "cm…", type: "ip", value: "10.42.16.24", network: "Internal", name: "", hostname: "portal-01", exposure: "exposed", exposedVia: "portal.aster.example", owner: { id: "cm…", name: "Ingrid Solberg", kind: "user" }, environment: "Production", system: { id: "cm…", key: "PORTAL", name: "Customer portal" }, provider: "", region: "", tags: ["Critical", "DMZ"], openPorts: 2, leadsTo: [], firstSeenAt: "2026-06-12T08:00:00.000Z", lastSeenAt: "2026-12-04T09:30:00.000Z", state: "active", url: "https://pentest.example.com/inventory/cm…" };
+
 export const API_ENDPOINTS: ApiEndpoint[] = [
   {
     id: "me",
     method: "get",
     path: "/api/v1/me",
     summary: "Check the API key",
-    description: "Who the API key belongs to and what it can do. kind is agent for an agent's key and human for a person's own key. token.may lists what the key can do besides reading: findings, report, log, imports, engagements and themes. scope is write if that list has anything in it, otherwise read. engagementIds lists the selected engagements, or null if the key isn't limited to some. connection is null for an API key. For an app connected by signing in, it has the user, whether the app writes as that user (direct) and when the connection expires (endsAt, or null).",
+    description: "Who the API key belongs to and what it can do. kind is agent for an agent's key and human for a person's own key. token.may lists what the key can do besides reading: findings, report, log, imports, engagements, themes, inventory (add to the asset inventory) and inventory_read (read it). scope is write if any of them changes something, otherwise read. engagementIds lists the selected engagements, or null if the key isn't limited to some. inventories lists whose asset inventory the key opens: some customers, and own for the organisation itself. connection is null for an API key. For an app connected by signing in, it has the user, whether the app writes as that user (direct) and when the connection expires (endsAt, or null).",
     needs: "read",
     params: [],
     body: null,
     status: 200,
-    example: { id: "cm…", name: "Recon agent", kind: "agent", role: { key: "agent", name: "AI agent" }, permissions: ["agent.submit", "imports.run"], token: { id: "cm…", scope: "write", may: ["findings", "log"], engagementIds: null }, connection: null },
+    example: { id: "cm…", name: "Recon agent", kind: "agent", role: { key: "agent", name: "AI agent" }, permissions: ["agent.submit", "imports.run"], token: { id: "cm…", scope: "write", may: ["findings", "log", "inventory", "inventory_read"], engagementIds: null }, inventories: [{ id: "cm…", key: "ASTER", name: "Aster AS" }], connection: null },
   },
   {
     id: "list-engagements",
@@ -607,6 +618,157 @@ export const API_ENDPOINTS: ApiEndpoint[] = [
     example: "(the file)",
     file: "application/octet-stream",
   },
+  {
+    id: "search-assets",
+    method: "get",
+    path: "/api/v1/inventory/assets",
+    summary: "Search the asset inventory",
+    description: "The addresses, networks, domains, hosts and applications of one customer, or of the organisation itself, with the same search and filters as in the app. It says what was seen and when. Whether you may test something is in the scope of an engagement, never here.",
+    needs: "inventory_read",
+    params: queryOf(agentAssetsQuery),
+    body: null,
+    status: 200,
+    example: { customer: ASTER, assets: [{ ...ASSET_EXAMPLE, matches: [{ port: "443/tcp", service: "https", product: "nginx", version: "1.24.0" }] }], total: 1, page: 1, pages: 1 },
+  },
+  {
+    id: "export-assets",
+    method: "get",
+    path: "/api/v1/inventory/export",
+    summary: "Export assets",
+    description: "All assets that the same search finds, as one file: a table, JSON that can be imported again, or a list of targets for another tool. The header X-Left-Out says how many of them have nothing to put in such a list. Whoever made the key has to be allowed to download assets, and each export is in the audit log.",
+    needs: "inventory_read",
+    params: queryOf(agentExportQuery),
+    body: null,
+    status: 200,
+    example: "(the file)",
+    file: "text/csv",
+  },
+  {
+    id: "report-assets",
+    method: "post",
+    path: "/api/v1/inventory/assets",
+    summary: "Add or update assets",
+    description:
+      "Up to 1,000 assets at once, in Flawtrail's own format. The same address in the same network is the same asset: it is added when it is new, and updated with what you say about it when it isn't. What you leave out stays as it is. Nothing you send can change what a person decided. New assets wait until a person accepts them, unless an administrator trusts this source. result is created, enriched (updated), unchanged, review or rejected for each asset, and why says the reason. A key that can't read the inventory only gets received or rejected, and hears about its own mistakes. Give the delivery an id in run, and sending it again changes nothing. With preview=true nothing is changed. Limit: 300 deliveries per 10 minutes.",
+    needs: "inventory",
+    params: [{ name: "preview", in: "query", description: "Say what would happen, and change nothing.", schema: { type: "string", enum: ["true", "false"], default: "false" } }],
+    body: schemaOf(agentInventoryReportShape),
+    status: 200,
+    example: { preview: false, customer: ASTER, run: { id: "cm…", externalId: "nightly-2026-12-04", state: "done" }, again: false, counts: { created: 0, enriched: 1, unchanged: 0, review: 1, rejected: 0 }, assets: [{ at: 0, value: "10.42.16.24", result: "enriched", assetId: "cm…", why: [] }, { at: 1, value: "10.42.16.31", result: "review", assetId: null, why: ["New assets from this source wait for approval"] }], message: "0 new, 1 updated, 0 unchanged, 1 waiting for review, 0 rejected. What waits counts once a person accepts it. There is no need to send it again." },
+  },
+  {
+    id: "get-asset",
+    method: "get",
+    path: "/api/v1/inventory/assets/{id}",
+    summary: "Read an asset",
+    description: "Everything that is known about one asset: ports and what answers there, names, certificates, DNS, exposure, relations and findings. facts has its other values with the source of each, and said lists what each source says when there are several. heldByPerson: a person decided it, so no source changes it. findings only has those of engagements the key can open. An asset that was merged is returned as the one it became.",
+    needs: "inventory_read",
+    params: [assetId],
+    body: null,
+    status: 200,
+    example: {
+      id: "cm…",
+      type: "ip",
+      value: "10.42.16.24",
+      name: "",
+      hostname: "portal-01",
+      customer: ASTER,
+      network: "Internal",
+      subnet: "10.42.16.0/24",
+      state: "active",
+      firstSeenAt: "2026-06-12T08:00:00.000Z",
+      lastSeenAt: "2026-12-04T09:30:00.000Z",
+      stale: false,
+      exposure: { level: "exposed", via: "portal.aster.example", said: [{ level: "exposed", how: "gateway", via: "portal.aster.example", note: "", port: "443/tcp", source: "Gateway plugin", observedAt: "2026-12-04T09:30:00.000Z" }] },
+      system: { id: "cm…", key: "PORTAL", name: "Customer portal" },
+      tags: ["Critical"],
+      inheritedTags: ["DMZ"],
+      facts: [{ key: "environment", value: "Production", source: "Aisha Rahman", heldByPerson: true, observedAt: "2026-11-02T12:00:00.000Z" }],
+      names: [{ name: "portal.aster.example", how: ["dns"], ports: [], lastSeenAt: "2026-12-04T09:30:00.000Z" }],
+      services: [{ port: 443, transport: "tcp", state: "open", name: "https", product: "nginx", version: "1.29", tls: true, software: [{ product: "nginx", version: "1.29", cpe: "cpe:/a:igor_sysoev:nginx:1.29", source: "nmap" }], source: "Nmap", firstSeenAt: "2026-06-12T08:00:00.000Z", lastSeenAt: "2026-12-04T09:30:00.000Z", stale: false, endpoints: [] }],
+      certificates: [],
+      dns: [],
+      relations: [],
+      subdomains: [],
+      findings: [{ id: "cm…", ref: "F-02", title: "Webhook callbacks accepted without signature verification", severity: "high", state: "released", engagementId: "cm…" }],
+      screenshots: 1,
+      url: "https://pentest.example.com/inventory/cm…",
+    },
+  },
+  {
+    id: "save-openapi",
+    method: "post",
+    path: "/api/v1/inventory/assets/{id}/schemas",
+    summary: "Save an original OpenAPI document",
+    description: "Upload UTF-8 JSON or YAML as a string on an existing service. Requires inventory read and write permissions and a trusted source. Remove credentials before uploading. The original is stored verbatim. An identical latest version is reused.",
+    needs: "inventory",
+    params: [assetId],
+    body: schemaOf(apiUpload),
+    status: 200,
+    example: { apiId: "cm…", version: 3, routes: 41, already: false },
+  },
+  {
+    id: "list-screenshots",
+    method: "get",
+    path: "/api/v1/inventory/assets/{id}/images",
+    summary: "List an asset's screenshots",
+    description: "What is said about each screenshot of an asset: caption, address, service, when it was taken and who added it. The pictures themselves are for people, in the app. shared means that people outside the team can see it too.",
+    needs: "inventory_read",
+    params: [assetId],
+    body: null,
+    status: 200,
+    example: { screenshots: [{ id: "cm…", caption: "The sign-in page", url: "https://portal.aster.example/login", service: { id: "cm…", port: 443, transport: "tcp" }, page: null, primary: false, shared: false, capturedAt: "2026-12-04T09:30:00.000Z", addedAt: "2026-12-04T09:31:00.000Z", width: 1440, height: 900, source: "Recon agent", by: "" }] },
+  },
+  {
+    id: "add-screenshot",
+    method: "post",
+    path: "/api/v1/inventory/assets/{id}/images",
+    summary: "Add a screenshot to an asset",
+    description: "Sends a picture as multipart/form-data: file is the picture (PNG, JPEG or WebP, up to 10 MB unless the settings say otherwise), and about is JSON with the fields below. Only the team sees it, until a person shares it. The same picture in the same place is added once, and already is true then. The key also needs the permission Read the asset inventory. Over MCP, the tool is add_asset_screenshot.",
+    needs: "inventory",
+    params: [assetId],
+    body: schemaOf(agentPictureAbout),
+    form: "about",
+    status: 200,
+    example: { screenshotId: "cm…", assetId: "cm…", already: false, message: "Added to 10.42.16.24. Only the team sees it, until a person shares it." },
+  },
+  {
+    id: "list-networks",
+    method: "get",
+    path: "/api/v1/inventory/networks",
+    summary: "List networks and domains",
+    description: "How the inventory of one customer is divided: internal networks, public addresses by provider, and registered domains, with how many addresses each has. With net it lists what is directly in that range. Of very many only the first are listed: more and moreDomains say how many are left out.",
+    needs: "inventory_read",
+    params: queryOf(agentNetworksQuery),
+    body: null,
+    status: 200,
+    example: { customer: ASTER, internal: [{ network: "Internal", addresses: 212, networks: [{ net: "10.42.0.0/16", name: "Aster internal", addresses: 212, assetId: "cm…" }] }], public: { addresses: 9, networks: [{ net: "203.0.113.0/24", name: "", addresses: 9, assetId: null }], hosted: [{ provider: "aws", region: "eu-north-1", addresses: 4 }] }, domains: [{ domain: "aster.example", names: 14, assetId: "cm…" }] },
+  },
+  {
+    id: "import-inventory-scan",
+    method: "post",
+    path: "/api/v1/inventory/import",
+    summary: "Import a scan into the inventory",
+    description: "Reads the hosts and services out of a scanner's file, which is the body of the request as it is, or packed with gzip. Flawtrail finds out the format: Nmap XML, Masscan, Naabu, ZMap, httpx, Nessus, Burp Suite, Nuclei, OWASP ZAP, SARIF, CSV, a list of addresses, or Flawtrail's own JSON. The same rules hold as for adding assets, with your agent as the source. The same file again changes nothing. A file with more than 2,000 assets is read in the background: run.state is queued then, and the route below says how far it is. notes says what was left out, and why.",
+    needs: "inventory",
+    params: [{ name: "name", in: "query", description: "The name of the file, such as scan.xml.", schema: { type: "string", maxLength: 300 }, required: true }, ...queryOf(agentFileQuery)],
+    body: null,
+    upload: true,
+    status: 200,
+    example: { preview: false, customer: { ...ASTER }, format: "Nmap", run: { id: "cm…", state: "done" }, again: false, notes: [{ message: "These addresses didn't answer.", count: 201, detail: "" }], counts: { created: 0, enriched: 12, unchanged: 40, review: 3, rejected: 0 }, problems: [{ value: "10.42.16.31", type: "ip", result: "review", assetId: null, why: ["New assets from this source wait for approval"] }], message: "0 new, 12 updated, 40 unchanged, 3 waiting for review, 0 rejected. What waits counts once a person accepts it. There is no need to send it again." },
+  },
+  {
+    id: "get-inventory-run",
+    method: "get",
+    path: "/api/v1/inventory/runs/{id}",
+    summary: "Check a delivery to the inventory",
+    description: "How far one of your own deliveries is, and what became of it. state is queued, running, done or failed. problems has the assets that weren't simply taken in, at most 500. counts is null for a key that can't read the inventory.",
+    needs: "inventory",
+    params: [{ name: "id", in: "path", description: "The id in run, from when you sent it.", schema: { type: "string" } }],
+    body: null,
+    status: 200,
+    example: { id: "cm…", externalId: "nightly-2026-12-04", state: "done", total: 2, done: 2, counts: { created: 0, enriched: 1, unchanged: 0, review: 1, rejected: 0 }, problems: [{ at: 1, value: "10.42.16.31", result: "review", assetId: null, why: ["New assets from this source wait for approval"] }], error: "", createdAt: "2026-12-04T09:30:00.000Z", finishedAt: "2026-12-04T09:30:02.000Z" },
+  },
 ];
 
 /** What a key has to allow, in words. */
@@ -618,13 +780,15 @@ export const TOKEN_NEEDS: Record<ApiEndpoint["needs"], string> = {
   imports: "Needs the permission Import scans.",
   engagements: "Needs the permission Create engagements.",
   themes: "Needs the permission Make and edit report themes.",
+  inventory: "Needs the permission Add to the asset inventory.",
+  inventory_read: "Needs the permission Read the asset inventory.",
 };
 
 export const API_ERRORS: { status: number; meaning: string }[] = [
   { status: 400, meaning: "The request is invalid. statusMessage says why." },
   { status: 401, meaning: "The API key is missing, unknown, revoked, expired or for another URL. WWW-Authenticate says where an app signs in." },
   { status: 403, meaning: "The API key or its owner doesn't have permission. statusMessage says which." },
-  { status: 404, meaning: "It doesn't exist, or the API key has no access to that engagement." },
+  { status: 404, meaning: "It doesn't exist, or the API key has no access to it." },
   { status: 409, meaning: "The engagement, finding, request or theme can no longer be changed, or somebody changed it since you read it." },
   { status: 423, meaning: "The engagement is locked. Nothing in it can be read or changed until somebody unlocks it." },
   { status: 429, meaning: "Too many requests. The limit is 600 per minute from one IP address. Retry-After says how many seconds to wait." },
@@ -636,6 +800,7 @@ export const API_SCOPES = {
   submit: "Submit findings, evidence, notes, log entries and scans. Findings go to triage. Can also create engagements, if the user can create them and gives access to all engagements.",
   report: "Change findings that others wrote, until they go to review. The user turns this on when they connect the app.",
   themes: "Make and edit the organisation's report themes, as drafts that a person publishes. The user turns this on when they connect the app, if they can manage themes.",
+  inventory: "Read the asset inventory of the customers the user chooses, or add to it. The user turns this on when they connect the app.",
   direct: "Write as the user, if they allow it: findings become their own drafts, and evidence can be added to findings they can edit.",
 };
 
@@ -649,9 +814,10 @@ export function openApiDocument(appName: string, origin: string) {
       operationId: e.id,
       summary: e.summary,
       description: `${e.description}\n\n${TOKEN_NEEDS[e.needs]}`,
-      security: [{ token: [] }, { signIn: [e.needs === "read" || e.needs === "themes" ? e.needs : "submit"] }],
-      parameters: e.params.map((p) => ({ ...p, required: p.in === "path" })),
-      ...(e.body ? { requestBody: { required: true, content: { "application/json": { schema: e.body } } } } : {}),
+      security: [{ token: [] }, { signIn: [e.needs === "read" || e.needs === "themes" ? e.needs : e.needs === "inventory" || e.needs === "inventory_read" ? "inventory" : "submit"] }],
+      parameters: e.params.map((p) => ({ ...p, required: p.in === "path" || !!p.required })),
+      ...(e.upload ? { requestBody: { required: true, content: { "application/octet-stream": {} } } } : {}),
+      ...(e.body ? { requestBody: { required: true, content: e.form ? { "multipart/form-data": { schema: { type: "object", properties: { file: { type: "string", contentMediaType: "application/octet-stream" }, [e.form]: e.body }, required: ["file"] }, encoding: { [e.form]: { contentType: "application/json" } } } } : { "application/json": { schema: e.body } } } } : {}),
       responses: {
         [e.status]: { description: "Success", content: e.file ? { [e.file]: {} } : { "application/json": { example: e.example } } },
         ...(e.id === "submit-finding" || e.id === "report-to-inbox" ? { 200: { description: "Added to the existing one with the same fingerprint" } } : {}),
@@ -662,7 +828,7 @@ export function openApiDocument(appName: string, origin: string) {
   }
   return {
     openapi: "3.1.0",
-    info: { title: `${appName} agent API`, version: "1", description: "For AI agents, scanners and scripts. What they submit goes to triage or the shared inbox, where a person reviews it." },
+    info: { title: `${appName} agent API`, version: "1", description: "For AI agents, scanners and scripts. What they submit goes to triage or the shared inbox, where a person reviews it. New assets wait until a person accepts them, unless the source is trusted." },
     ...(origin ? { servers: [{ url: origin }] } : {}),
     security: [{ token: [] }, { signIn: ["read"] }],
     components: {

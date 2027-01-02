@@ -20,6 +20,13 @@ export const PERMISSIONS = {
   "agent.submit": "Submit findings, evidence and notes through the agent API. Findings go to triage",
   "systems.view_all": "See all systems and their released findings",
   "systems.manage": "Add systems and choose their owners",
+  "inventory.view": "See the asset inventory, for the systems they can see",
+  "inventory.view_all": "See the whole asset inventory of the customers they work for",
+  "inventory.edit": "Add and change assets, with tags, notes and screenshots, and import scans into the inventory",
+  "inventory.export": "Download assets from the inventory as files, such as CSV, JSON and target lists for Nmap",
+  "inventory.review": "Decide what is taken over from agents, scans and plugins, and merge assets",
+  "inventory.originals": "See screenshots before anything was blacked out, and all that a source sent",
+  "inventory.manage": "Set up the asset inventory: fields, sources, access and how long things are kept",
   "remediation.manage": "Track remediation of findings on their systems",
   "risk.accept": "Accept the risk of findings on their systems",
   "comments.write": "Comment on findings",
@@ -42,23 +49,24 @@ export const ALL_PERMISSIONS = Object.keys(PERMISSIONS) as Permission[];
 export const PERMISSION_GROUPS: { label: string; permissions: Permission[] }[] = [
   { label: "Testing", permissions: ["engagements.view_all", "engagements.manage", "engagements.lock", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage", "agent.submit"] },
   { label: "Systems and remediation", permissions: ["systems.view_all", "systems.manage", "remediation.manage", "risk.accept", "comments.write"] },
+  { label: "Asset inventory", permissions: ["inventory.view", "inventory.view_all", "inventory.export", "inventory.edit", "inventory.review", "inventory.originals", "inventory.manage"] },
   { label: "Library and design", permissions: ["library.manage", "components.manage", "fields.manage", "themes.manage"] },
   { label: "AI and insights", permissions: ["ai.use", "insights.view", "audit.view"] },
   { label: "Administration", permissions: ["agents.manage", "users.manage", "settings.manage", "plugins.manage"] },
 ];
 
 /** What an API key can be allowed besides reading, which it always is. Whoever creates the key chooses. */
-export const TOKEN_RIGHTS = ["findings", "report", "log", "imports", "engagements", "themes"] as const;
+export const TOKEN_RIGHTS = ["findings", "report", "log", "imports", "engagements", "themes", "inventory", "inventory_read"] as const;
 export type TokenRight = (typeof TOKEN_RIGHTS)[number];
 
 /**
  * What somebody who works at a customer can be allowed, whatever their role
  * says: to see what was released to that customer, and to work on the fixes.
  */
-export const CUSTOMER_PERMISSIONS: readonly Permission[] = ["systems.view_all", "remediation.manage", "risk.accept", "comments.write", "insights.view", "reports.word"];
+export const CUSTOMER_PERMISSIONS: readonly Permission[] = ["systems.view_all", "remediation.manage", "risk.accept", "comments.write", "insights.view", "reports.word", "inventory.view", "inventory.view_all", "inventory.export"];
 
 /** These reach over every customer, so they aren't for a colleague who works for some of them only. */
-export const EVERYWHERE_PERMISSIONS: readonly Permission[] = ["components.manage", "fields.manage", "themes.manage", "audit.view", "agents.manage", "users.manage", "settings.manage", "plugins.manage"];
+export const EVERYWHERE_PERMISSIONS: readonly Permission[] = ["components.manage", "fields.manage", "themes.manage", "audit.view", "agents.manage", "users.manage", "settings.manage", "plugins.manage", "inventory.manage"];
 
 export interface BuiltinRole {
   key: string;
@@ -82,7 +90,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     description: "Plans engagements, reviews findings, delivers reports, and manages the library and agents.",
     permissions: [
       "engagements.view_all", "engagements.manage", "engagements.lock", "findings.write", "findings.review", "reports.deliver", "reports.word", "retests.perform", "imports.run", "inbox.triage",
-      "systems.view_all", "systems.manage", "remediation.manage", "comments.write",
+      "systems.view_all", "systems.manage", "inventory.view", "inventory.view_all", "inventory.export", "inventory.edit", "inventory.review", "inventory.originals", "remediation.manage", "comments.write",
       "library.manage", "components.manage", "fields.manage", "themes.manage", "ai.use", "insights.view", "audit.view", "agents.manage",
     ],
   },
@@ -91,7 +99,7 @@ export const BUILTIN_ROLES: BuiltinRole[] = [
     name: "Pentester",
     description: "In-house tester. Sees all engagements and writes findings on the ones they're on.",
     permissions: [
-      "engagements.view_all", "findings.write", "reports.word", "retests.perform", "imports.run", "systems.view_all", "comments.write", "library.manage", "ai.use", "insights.view",
+      "engagements.view_all", "findings.write", "reports.word", "retests.perform", "imports.run", "systems.view_all", "inventory.view", "inventory.view_all", "inventory.export", "inventory.edit", "comments.write", "library.manage", "ai.use", "insights.view",
     ],
   },
   {

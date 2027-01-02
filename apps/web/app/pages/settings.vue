@@ -14,6 +14,7 @@ const sections: { to: string; label: string; icon: string; need?: Permission; wh
   { to: "/settings/appearance", label: $t("app.menu.appearance"), icon: "paintbrush", need: "settings.manage", group: "organisation" },
   { to: "/settings/themes", label: $t("settings.menu.themes"), icon: "palette", need: "themes.manage", group: "organisation" },
   { to: "/settings/asking", label: $t("settings.menu.asking"), icon: "clipboard", need: "settings.manage", group: "organisation" },
+  { to: "/settings/inventory", label: $t("inventory.title"), icon: "network", need: "inventory.manage", group: "organisation" },
   { to: "/settings/ai", label: $t("settings.menu.ai"), icon: "sparkles", need: "settings.manage", group: "organisation" },
   { to: "/settings/email", label: $t("settings.menu.email"), icon: "mail", need: "settings.manage", group: "organisation" },
   { to: "/settings/webhooks", label: $t("settings.menu.webhooks"), icon: "webhook", need: "settings.manage", group: "organisation" },

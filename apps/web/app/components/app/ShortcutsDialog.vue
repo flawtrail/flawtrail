@@ -3,6 +3,8 @@ import { Dialog, Kbd, Switch } from "@flawtrail/ui";
 
 const open = useState("shortcuts-open", () => false);
 const singleKeys = useSingleKeys();
+const { can } = useMe();
+const assets = can("inventory.view") || can("inventory.view_all");
 const groups = [
   {
     title: $t("app.shortcuts.everywhere"),
@@ -15,6 +17,7 @@ const groups = [
       ["G then N", $t("app.shortcuts.inbox")],
       ["G then R", $t("app.shortcuts.retests")],
       ["G then S", $t("app.shortcuts.systems")],
+      ...(assets ? [["G then A", $t("app.shortcuts.inventory")]] : []),
       ["G then I", $t("app.shortcuts.insights")],
       ["G then L", $t("app.shortcuts.library")],
       ["?", $t("app.shortcuts.list")],
@@ -36,6 +39,15 @@ const groups = [
       ["Mod+Enter", $t("app.shortcuts.sendToQa")],
     ],
   },
+  ...(assets
+    ? [{
+        title: $t("app.menu.inventory"),
+        items: [
+          ["/", $t("app.shortcuts.searchAssets")],
+          ...(can("inventory.review") ? [["X", $t("app.shortcuts.tick")], ["A", $t("app.shortcuts.acceptChange")], ["D", $t("app.shortcuts.keepOrDismiss")]] : []),
+        ],
+      }]
+    : []),
   {
     title: $t("app.shortcuts.writing"),
     items: [

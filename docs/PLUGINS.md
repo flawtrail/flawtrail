@@ -17,6 +17,7 @@ on how to set it up.
 
 | Plugin | What it does | Contacts |
 |---|---|---|
+| [NetBox](../plugins/netbox/README.md) | Imports inventory and dependencies for mapped tenants and compares declared services with observations | Your NetBox |
 | [Jira](../plugins/jira/README.md) | Creates tickets for released findings and keeps the two in step | Your Jira |
 | [Azure DevOps](../plugins/azure-devops/README.md) | The same with work items, in Azure DevOps Services or on your own server | Your Azure DevOps |
 | [ServiceNow](../plugins/servicenow/README.md) | The same with incidents, vulnerable items or records in a table of your own | Your ServiceNow |
@@ -29,6 +30,9 @@ on how to set it up.
 | [Letterbox](../plugins/letterbox/README.md) | Brings the reports from [your own page for vulnerability reports](VDP.md) into the inbox, decrypted, and lets you reply and edit the page | Your page's server |
 | [Bug bounty](../plugins/bounty/README.md) | For hunters: keeps the scope of a programme up to date in its engagement, follows your own reports on HackerOne and Bugcrowd, and helps you and your agents submit the next one | HackerOne, Bugcrowd |
 | [CVE lookup](../plugins/cve-lookup/README.md) | Severity, likelihood of attacks and known attacks for the CVEs in a finding | NVD, FIRST, CISA; they get only the CVE numbers |
+| [Censys](../plugins/censys/README.md) | Asset inventory: what Censys sees on your public addresses, such as open ports, software and certificates. Uses credits | Censys; it gets only the addresses |
+| [Shodan](../plugins/shodan/README.md) | Asset inventory: the same with what Shodan sees | Shodan; it gets only the addresses |
+| [ServiceNow CMDB](../plugins/servicenow-cmdb/README.md) | Asset inventory: brings servers, applications and who owns them from your CMDB. It never writes there | Your ServiceNow |
 | [MITRE ATT&CK](../plugins/attack/README.md) | Techniques on findings, and what a test covers: on the engagement, in the report and in the ATT&CK Navigator | Nothing |
 | [More scanners](../plugins/scanners/README.md) | Imports Nmap, testssl.sh, OpenVAS / Greenbone, Qualys, InsightVM / Nexpose, Acunetix, Invicti / Netsparker, Nikto, Prowler, ScoutSuite and PingCastle, and [any CSV file](../plugins/scanners/README.md#any-other-csv-file) that you describe | Nothing |
 | [BloodHound](../plugins/bloodhound/README.md) | Turns BloodHound data into findings and attack paths | Nothing |
@@ -44,6 +48,16 @@ on how to set it up.
    lists: the plugin can't go beyond them.
 3. **Allow and install.** If it needs settings, such as an address and a token,
    it stays off until they are filled in.
+
+## Plugins for the asset inventory
+
+A plugin that brings assets **starts with nobody's assets**. On its page under **Settings → Plugins**, the part
+**Assets** is where you choose whose it may look up or bring, and how often it does that by itself: every hour, every 6 hours,
+every day, every week or every month. It is a source as well, under **Settings → Asset inventory → Sources**, where you
+choose what counts at once and what waits for review. Pausing it there stops it.
+
+Somebody has to start the first sync, under **Lookups** on the plugin's page, which says first
+how many addresses it is and how many lookups are left today. From then on it runs by itself. Only public addresses are asked about.
 
 ## Keys of a plugin
 

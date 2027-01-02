@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { BUILTIN_FONTS, DEFAULT_THEME_TOKENS, THEME_SECTIONS } from "@flawtrail/core";
+import { asksVersion, readSearch, readSoftware } from "@flawtrail/core/inventory";
 import { MCP_INPUTS } from "../server/utils/agent-tools";
 
 // The plugin for Claude Code (ai/flawtrail) speaks of tools, guides and commands
@@ -44,7 +45,16 @@ describe("the plugin for Claude Code", () => {
     expect(kit).toContain("inspect_selection");
     const named = [...new Set([...toolsIn(whole("pentest")), ...toolsIn(whole("make-theme"))])];
     expect(named.filter((tool) => !kit.includes(tool)).sort()).toEqual(Object.keys(MCP_INPUTS).sort());
-    for (const tool of toolsIn(whole("command-line"))) expect(Object.keys(MCP_INPUTS), tool).toContain(tool);
+    for (const name of ["command-line", "find-assets"]) for (const tool of toolsIn(whole(name))) expect(Object.keys(MCP_INPUTS), tool).toContain(tool);
+  });
+
+  it("searches the inventory with what the search can read", () => {
+    const written = [...whole("find-assets").matchAll(/`((?:-?[a-z]+:(?:"[^"`]*"|[^\s"`])+ ?)+)`/g)].map((m) => readSearch(m[1]!));
+    expect(written.length).toBeGreaterThan(15);
+    for (const s of written) {
+      expect([...s.words, ...s.not]).toEqual([]);
+      for (const v of [...(s.filters.software ?? []), ...(s.filters.os ?? [])]) if (asksVersion(v)) expect(readSoftware(v), v).not.toBeNull();
+    }
   });
 
   it.each(skills)("%s links to files that are there, and to all it brings", (name) => {

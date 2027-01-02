@@ -70,6 +70,25 @@ export const same = (column: Text, text: string): Condition => column.ilike(type
 /** Begins with exactly this; with `anyCase`, in capitals or not. */
 export const startsWith = (column: Text, text: string, { anyCase = false } = {}): Condition => (anyCase ? column.ilike(`${typed(text)}%`) : column.like(`${typed(text)}%`));
 
+/** A * in it stands for anything: "prod*". Without one it is the whole text, or with `part` any part of it. In capitals or not. */
+export const matches = (column: Text, text: string, { part = false } = {}): Condition => column.ilike(pattern(text, part));
+const pattern = (text: string, part: boolean) => (text.includes("*") ? typed(text).replaceAll("*", "%") : part ? `%${typed(text)}%` : typed(text));
+/** Two columns that together are one of these, however many there are: a product and its version. */
+export const pairIn = (first: Text, second: Text, pairs: readonly Pair[]): Condition =>
+  // The first alone is asked for as well: PostgreSQL knows how many rows that will be, which it doesn't of the two together. Without
+  // IS TRUE it would make a join of the second part, expect next to nothing from it, and look the many it finds up one by one.
+  raw`(${first} = ANY(${listOf([...new Set(pairs.map((p) => p[0]))])}::text[]) AND ((${first}, ${second}) IN (SELECT * FROM unnest(${listOf(pairs.map((p) => p[0]))}::text[], ${listOf(pairs.map((p) => p[1]))}::text[]))) IS TRUE)`.returns("pg/bool@1");
+type Pair = readonly [string, string];
+
+/** From one text to another, both of them in it. Several of these don't overlap, and are in order. */
+export interface Range {
+  first: string;
+  last: string;
+}
+/** Lies in one of these ranges, however many there are. Compared a character at a time, as in "C": for keys of our own, not for words. */
+export const inRanges = (first: Text, last: Text, ranges: readonly Range[]): Condition =>
+  raw`COALESCE(${last} COLLATE "C" <= (${listOf(ranges.map((r) => r.last))}::text[])[width_bucket(${first} COLLATE "C", ${listOf(ranges.map((r) => r.first))}::text[])], false)`.returns("pg/bool@1");
+
 // ── Order ──
 
 type YesNo = CodecField<Contract, "pg/bool@1">;
@@ -111,6 +130,16 @@ const known = (key: string, value: unknown): unknown => {
 };
 /** Without this key: lacks(event.metadata, "import"). */
 export const lacks = (json: Json, key: string): Condition => raw`(${json} -> ${key}::text) IS NULL`.returns("pg/bool@1");
+
+/** What is under this key is this text, or has it among others. As matches(). */
+export const saysMatch = (json: Json, key: string, text: string): Condition => {
+  const one = pattern(text, false);
+  return raw`((${json} ->> ${key}::text) ILIKE ${one}::text OR (jsonb_typeof(${json} -> ${key}::text) = 'array' AND (${json} ->> ${key}::text) ILIKE ${`%"${one}"%`}::text)) IS TRUE`.returns("pg/bool@1");
+};
+
+/** The list under this key has one of these pairs in it: { "software": [{ "product": "PHP", "version": "8.4.1" }] }. */
+export const listsPair = (json: Json, key: string, [first, second]: Pair, pairs: readonly Pair[]): Condition =>
+  raw`EXISTS (SELECT 1 FROM jsonb_array_elements(${json} -> ${key}::text) one WHERE (COALESCE(one ->> ${first}::text, ''), COALESCE(one ->> ${second}::text, '')) IN (SELECT * FROM unnest(${listOf(pairs.map((p) => p[0]))}::text[], ${listOf(pairs.map((p) => p[1]))}::text[])))`.returns("pg/bool@1");
 
 // ── Numbers ──
 

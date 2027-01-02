@@ -27,8 +27,10 @@ const may = (r: DashboardReader, ...any: Permission[]) => any.some((p) => hasPer
 const team = (r: DashboardReader) => !r.outside && may(r, "findings.write", "findings.review", "retests.perform", "inbox.triage");
 const fixer = (r: DashboardReader) => may(r, "remediation.manage");
 const numbers = (r: DashboardReader) => may(r, "insights.view");
+/** They see assets: all of them, or those of the systems they can see. */
+const assets = (r: DashboardReader) => may(r, "inventory.view", "inventory.view_all");
 
-export const WIDGET_GROUPS = ["work", "findings", "planning", "more", "plugins"] as const;
+export const WIDGET_GROUPS = ["work", "findings", "planning", "inventory", "more", "plugins"] as const;
 export type WidgetGroup = (typeof WIDGET_GROUPS)[number];
 
 export interface Widget {
@@ -67,6 +69,13 @@ const all = {
   away: { group: "planning", icon: "sun", column: "side", for: (r) => r.away && !r.outside && may(r, "engagements.view_all", "engagements.manage") },
   reports: { group: "planning", icon: "file-check-2", column: "side", for: () => true },
 
+  // What changed and what waits is for those who work here, as in the inventory itself.
+  assetChanges: { group: "inventory", icon: "history", column: "side", quiet: true, for: (r) => !r.outside && assets(r) },
+  newAssets: { group: "inventory", icon: "server", column: "side", for: assets },
+  exposed: { group: "inventory", icon: "globe", column: "side", for: assets },
+  certificates: { group: "inventory", icon: "badge-check", column: "side", for: assets },
+  assetReview: { group: "inventory", icon: "git-compare", column: "side", for: (r) => !r.outside && assets(r) && may(r, "inventory.review") },
+
   activity: { group: "more", icon: "activity", column: "side", for: () => true },
   note: { group: "more", icon: "notebook-pen", column: "side", for: (r) => !r.demo },
 } satisfies Record<string, Widget>;
@@ -101,7 +110,9 @@ export function standardLayout(r: DashboardReader): DashboardLayout {
   const fixes = r.fixes || !may(r, "findings.write");
   // What others wait for comes first. One's own fixes have a deadline that says when.
   const main: OwnWidgetId[] = ["queue", ...(fixes ? (["asked", "numbers", "deadlines", "released", "expiring"] as const) : []), ...(r.demo ? (["agents"] as const) : []), "engagements"];
-  const side: OwnWidgetId[] = ["posture", ...(fixes ? (["systems"] as const) : []), "activity"];
+  // Whoever keeps an eye on whole inventories. It is only there while something changed.
+  const changes = !r.outside && may(r, "inventory.view_all");
+  const side: OwnWidgetId[] = ["posture", ...(fixes ? (["systems"] as const) : []), ...(changes ? (["assetChanges"] as const) : []), "activity"];
   const placed = (ids: OwnWidgetId[], column: Column): PlacedWidget[] => [...ids.filter((id) => WIDGETS[id].for(r)), ...r.plugins.filter((p) => p.standard && p.column === column).map((p) => p.id)].map((id) => ({ id }));
   const layout = { main: placed(main, "main"), side: placed(side, "side") };
   if (layout.main.length) return layout;

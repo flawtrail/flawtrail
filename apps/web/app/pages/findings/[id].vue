@@ -13,13 +13,15 @@ const route = useRoute();
 const id = computed(() => String(route.params.id));
 const { load: loadWorkspace } = useWorkspace();
 
-const [finding, comments, reportTheme] = await Promise.all([
+const [finding, comments, reportTheme, assetList] = await Promise.all([
   useFetch<FindingDetail>(() => `/api/findings/${id.value}`, { key: `finding-${id.value}` }),
   useFetch<{ items: FindingThread[]; canComment: boolean }>(() => `/api/findings/${id.value}/threads`, { key: `finding-threads-${id.value}` }),
   useFetch<{ tokens: ThemeTokens | null }>(() => `/api/findings/${id.value}/theme`, { key: `finding-theme-${id.value}` }),
+  useFetch<FindingAssetList>(() => `/api/findings/${id.value}/assets`, { key: `finding-assets-${id.value}` }),
   loadWorkspace(),
 ]);
 const { data: theme } = canFail(reportTheme);
+const { data: assets, refresh: refreshAssets } = canFail(assetList);
 // An old link to something that is locked away leads to what is left of it.
 const away = finding.error.value?.statusCode === 423 ? (finding.error.value.data as { data?: { engagement?: { id: string } } } | undefined)?.data?.engagement : undefined;
 if (away) await navigateTo(`/engagements/${away.id}`, { replace: true });
@@ -124,6 +126,7 @@ const lang = computed(() => f.value.engagement.language);
 
       <aside class="min-w-0 border-t border-line lg:col-start-2" aria-label="Details">
         <FindingFacts :finding="f" :editable="false" />
+        <FindingAssets :finding-id="f.id" :assets="assets ?? null" @changed="refreshAssets" />
         <template v-if="f.plugins">
           <PluginPanels at="finding" :place="{ findingId: f.id }" :full="false" @changed="reload" />
           <section v-for="v in pluginViews('finding', false)" :key="`${v.plugin.id}/${v.view.id}`" class="border-t border-line py-4">

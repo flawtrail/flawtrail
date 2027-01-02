@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, open, readFile, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, rename, rm, rmdir, stat, statfs } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { AssetError } from "./error";
 import { bucket, s3Settings } from "./s3";
@@ -37,7 +37,7 @@ const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? "";
 const failedIn = (name: string) => (what: string, e: unknown) => new AssetError(503, `${name} didn't ${what}${codeOf(e) && ` (${codeOf(e)})`}.`, { cause: e });
 export const isGone = (e: unknown) => ["ENOENT", "ENOTDIR"].includes(codeOf(e));
 
-const KINDS = ["image", "font", "logo", "pdf", "docx", "evidence", "locked"];
+const KINDS = ["image", "font", "logo", "pdf", "docx", "evidence", "locked", "inventory", "scan"];
 /** kind / start of the hash / sha256 of the original content . ending */
 export const ASSET_PATH = new RegExp(`^(${KINDS.join("|")})/[0-9a-f]{2}/[0-9a-f]{64}\\.[a-z0-9]{2,5}$`);
 export const PART = /\.[0-9a-f-]{36}\.part$/;
@@ -174,6 +174,17 @@ export function places(): Places {
   const s3 = s3Settings(process.env);
   const disk = folder(uploadsRoot());
   return s3 ? { main: bucket(s3), before: disk, folder: disk } : { main: disk, before: null, folder: disk };
+}
+
+/** How full the disk with the uploads is. Null when they are in a bucket, or when nobody can tell. */
+export async function disk(): Promise<{ free: number; total: number } | null> {
+  if (s3Settings(process.env)) return null;
+  const missing = (e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? undefined : null);
+  let dir = uploadsRoot();
+  let at = await statfs(dir).catch(missing);
+  // The folder is made with the first upload. Until then it is the disk of the folder it will be in.
+  while (at === undefined && dirname(dir) !== dir) at = await statfs((dir = dirname(dir))).catch(missing);
+  return at && at.blocks > 0 ? { free: at.bavail * at.bsize, total: at.blocks * at.bsize } : null;
 }
 
 /** From wherever it is. */

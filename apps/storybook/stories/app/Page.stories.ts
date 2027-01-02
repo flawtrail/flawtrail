@@ -91,15 +91,19 @@ export const ListMore = show(
   () => ({ here: ref(50) }),
 );
 
-/** A filter over a list. Empty, it is an invitation; filled, it says with what. */
-export const EngFilterChip = show(
+/** A filter over a list. Empty, it is an invitation; filled, it says with what. The last one can also say what it isn't, and takes what somebody writes. */
+export const FilterChip = show(
   `<div class="flex flex-wrap items-center gap-2">
-    <EngFilterChip v-model="none" label="System" :options="systems" /><EngFilterChip v-model="one" label="Severity" :options="severities" /><EngFilterChip v-model="many" label="Severity" :options="severities" />
+    <FilterChip v-model="none" label="System" :options="systems" /><FilterChip v-model="one" label="Severity" :options="severities" /><FilterChip v-model="many" label="Severity" :options="severities" />
+    <FilterChip v-model="others" label="Open port" :options="ports" negatable more :free="range" hint="8000-8999" />
   </div>`,
   () => ({
     none: ref([]),
     one: ref(["high"]),
     many: ref(["critical", "high", "medium"]),
+    others: ref(["!443", "!8000-8999"]),
+    ports: [{ value: "443", label: "443", count: 2625 }, { value: "22", label: "22", count: 1409 }],
+    range: (text: string) => (/^\d+(-\d+)?$/.test(text) ? { value: text, label: text } : null),
     severities: [{ value: "critical", label: "Critical", count: 1 }, { value: "high", label: "High", count: 3 }, { value: "medium", label: "Medium", count: 7 }, { value: "low", label: "Low", count: 0 }],
     systems: [{ value: "PAY", label: "Payments API" }, { value: "PORTAL", label: "Customer portal" }],
   }),
