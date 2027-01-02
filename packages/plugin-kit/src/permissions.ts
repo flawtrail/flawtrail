@@ -2,6 +2,10 @@
 // before they install, so they say what happens, not how.
 
 export const PLUGIN_PERMISSIONS = {
+  "read:document-links": "List names and links of systems and images for documents",
+  "read:customers": "Read customer names for plugin documents",
+  "read:documents": "Read this plugin’s documents and history in accessible workspaces",
+  "write:documents": "Create, edit and delete this plugin’s documents as the current user",
   "read:engagements": "Read engagements: scope, team, dates and status",
   "read:people": "Read who works here: names, roles and consultancies, never email addresses",
   "read:away": "Read when people are on holiday, at a conference or in training",
@@ -52,6 +56,7 @@ export const PLUGIN_METHODS = {
   "inbox.attach": ["write:inbox"],
   "inbox.dismiss": ["write:inbox"],
   "templates.add": ["write:templates"],
+  "documents.list": ["read:documents"],
   "storage.get": [],
   "storage.set": [],
   "storage.add": [],

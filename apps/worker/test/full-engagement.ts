@@ -85,6 +85,12 @@ export async function fullEngagement(p: Db, w: People, o: { code?: string; secre
   await p.Email.create({ userId: w.siri.id, kind: "deadline", findingId: first.id, engagementId: e.id, data: { late: true }, key: `deadline:${first.id}`, status: "sent", sentAt: at(21) });
   await p.PluginStore.create({ pluginId: w.plugin.id, scope: `finding:${first.id}`, key: "ticket", value: { key: secret }, findingId: first.id });
   await p.PluginStore.create({ pluginId: w.plugin.id, scope: `engagement:${e.id}`, key: "page", value: text, engagementId: e.id });
+  const board = { pluginId: w.plugin.id, author: w.kari.name };
+  await p.PluginDocument.create({ ...board, customerId: w.customer.id, title: "Customer diagram", content: {} });
+  for (const owner of [{ engagementId: e.id }, { findingId: first.id }]) {
+    const drawing = await p.PluginDocument.create({ ...board, ...owner, title: text, content: { text }, preview: secret, revision: 2 });
+    await p.PluginDocumentRevision.create({ documentId: drawing.id, author: board.author, title: secret, content: { secret }, revision: 1 });
+  }
   await p.PluginRequest.create({ pluginId: w.plugin.id, tool: "search", input: { q: text }, askedById: w.agent.id, engagementId: e.id, findingId: first.id, answer: text, decidedById: w.kari.id, decidedAt: at(15), state: "done" });
   await p.ActivityEvent.create({ actorId: w.kari.id, action: "created_finding", entityType: "finding", entityId: first.id, engagementId: e.id, findingId: first.id, systemId: w.system.id, metadata: { title: secret, number: 1 }, ip: "192.0.2.7" });
   await p.ActivityEvent.create({ actorId: w.agent.id, action: "reported_finding", entityType: "inbox", entityId: item.id, metadata: { title: secret } });

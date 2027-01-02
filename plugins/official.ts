@@ -1,3 +1,4 @@
+import { buildWhiteboards } from "./whiteboards/scripts/pack.ts";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,9 @@ export async function officialThemes(finished = !!process.env.CI): Promise<Built
   return themes;
 }
 
+// Only explicit, reviewed publisher builds run in Node. Uploaded plugins never provide hooks.
+const publishers = new Map([["whiteboards", buildWhiteboards]]);
+
 /** Every plugin in this folder, built, with what is new in it. */
 export async function officialPlugins(): Promise<(BuiltPlugin & { notes: string })[]> {
   const here = fileURLToPath(new URL(".", import.meta.url));
@@ -23,7 +27,7 @@ export async function officialPlugins(): Promise<(BuiltPlugin & { notes: string 
   return Promise.all(
     folders.map(async (folder) => {
       try {
-        const p = await buildPlugin(`${here}${folder}`);
+        const p = await (publishers.get(folder)?.() ?? buildPlugin(here + folder));
         const { id, version, source } = p.manifest;
         if (id !== folder) throw new Error(`The folder is called ${folder}, but the plugin's id is ${id}.`);
         if (!source?.endsWith(`/plugins/${folder}`)) throw new Error('Say where its code is, as "source" in plugin.json.');

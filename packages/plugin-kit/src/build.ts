@@ -107,7 +107,8 @@ export interface BuiltPlugin {
   remoteImages: string[];
 }
 
-export async function buildPlugin(folder: string): Promise<BuiltPlugin> {
+/** A publisher may supply its own trusted transform. Never import hooks from a plugin folder. */
+export async function buildPlugin(folder: string, options: { transformApplication?: (script: string) => string } = {}): Promise<BuiltPlugin> {
   const dir = resolve(folder);
   const raw = await optional(join(dir, "plugin.json"));
   if (!raw) throw new PackageError(`There is no plugin.json in ${dir}.`);
@@ -123,12 +124,18 @@ export async function buildPlugin(folder: string): Promise<BuiltPlugin> {
 
   const entry = ["src/server.ts", "src/server.js"].find((f) => existsSync(join(dir, f)));
   if (hasBackend(manifest) && !entry) throw new PackageError("The manifest promises backend features, but there is no src/server.ts.");
+  const application = manifest.application ? await buildApplication(dir) : undefined;
+  if (application && options.transformApplication) application.script = options.transformApplication(application.script);
   const views: Record<string, PluginView> = {};
   for (const v of manifest.views) {
+    if (application) {
+      views[v.id] = { html: "", css: "", script: "" };
+      continue;
+    }
     const at = (ending: string) => join(dir, "views", `${v.id}${ending}`);
     const html = await optional(at(".html"));
     const script = [".ts", ".js"].find((x) => existsSync(at(x)));
-    if (!html && !script) throw new PackageError(`The screen "${v.id}" needs views/${v.id}.html or views/${v.id}.ts.`);
+    if (!manifest.application && !html && !script) throw new PackageError(`The screen "${v.id}" needs views/${v.id}.html or views/${v.id}.ts.`);
     views[v.id] = { html, css: await optional(at(".css")), script: script ? await bundle(dir, `views/${v.id}${script}`) : "" };
   }
   const { $schema: _, ...rest } = manifest;
@@ -136,8 +143,23 @@ export async function buildPlugin(folder: string): Promise<BuiltPlugin> {
   const written = { ...rest, settingsCalls: rest.settingsCalls.length ? rest.settingsCalls : undefined, report: rest.report.length ? rest.report : undefined };
   const readme = await optional(join(dir, "README.md"));
   const { images, remote } = await pictures(dir, readme);
-  const text = writePackage({ manifest: written, server: entry ? await bundle(dir, entry, "__plugin") : "", views, readme, iconSvg: await optional(join(dir, "icon.svg")), images });
+  const text = writePackage({ application, manifest: written, server: entry ? await bundle(dir, entry, "__plugin") : "", views, readme, iconSvg: await optional(join(dir, "icon.svg")), images });
   // Read back the way Flawtrail will.
   const read = readPackage(text);
   return { manifest: read.package.manifest, text, hash: read.hash, remoteImages: remote };
+}
+
+/** One immutable browser application shared across placements. No plugin build scripts. */
+async function buildApplication(dir: string) {
+  const entry = ["tsx", "ts", "jsx", "js"].map(ext => "app/index." + ext).find(file => existsSync(join(dir, file)));
+  if (!entry) throw new PackageError("An application needs app/index.tsx, .ts, .jsx or .js.");
+  const result = await build({
+    absWorkingDir: dir, entryPoints: [entry], outdir: "bundle", write: false, bundle: true,
+    format: "esm", target: "es2022", platform: "browser", conditions: ["production", "module"], jsx: "automatic", charset: "utf8",
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
+    loader: { ".woff2": "dataurl", ".png": "dataurl", ".webp": "dataurl", ".svg": "dataurl" },
+    plugins: [kit], legalComments: "inline", logLevel: "silent",
+  });
+  const output = (suffix: string) => result.outputFiles.find(f => f.path.endsWith(suffix))?.text ?? "";
+  return { script: output(".js"), css: output(".css") };
 }

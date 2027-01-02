@@ -35,5 +35,15 @@
     "useTitle": "Bruke nøklene i denne filen?",
     "useText": "{{file}} erstatter signeringsnøkkelen og krypteringsnøkkelen. Krypteringsnøklene dere har nå, beholdes for å lese det som ble sendt før. Signeringsnøkkelen dere har nå, beholdes ikke.",
     "useDo": "Bruk disse nøklene"
+  },
+  "documents": {
+    "leave": "Vil du forlate {{name}} uten å lagre de siste endringene?",
+    "edit": "Rediger tavlen ↗",
+    "refresh": "Oppdater bildet",
+    "selection": "Markeringen ble endret. Velg plasseringen og prøv igjen.",
+    "refreshed": "Bildet er oppdatert",
+    "preparing": "Gjør klart bildet…",
+    "inserted": "Bilde satt inn",
+    "choose": "Velg et dokument fra dette oppdraget. Bildet oppdateres bare når du ber om det."
   }
 }

@@ -173,6 +173,7 @@ model Role {
 /// a group. What belongs to one never shows up at another (src/access.ts).
 /// Without any, everything is the organisation's own.
 model Customer {
+  documents PluginDocument[]
   id Id @id
   /// Short uppercase key. The codes of its engagements begin with it: NORD-26-001.
   key String
@@ -735,6 +736,7 @@ model Engagement {
   views EngagementView[]
   retests Retest[]
   pluginData PluginStore[]
+  documents PluginDocument[]
   pluginRequests PluginRequest[]
   locked EngagementLock?
   lockedFindings LockedFinding[]
@@ -1181,6 +1183,7 @@ model Finding {
   logEntries LogEntry[]
   activity ActivityEvent[]
   pluginData PluginStore[]
+  documents PluginDocument[]
   pluginRequests PluginRequest[]
   /// The reports in the shared inbox it came from.
   inbox InboxItem[]
@@ -1936,6 +1939,7 @@ model Plugin {
   updatedAt UpdatedAt
   versions PluginVersion[] @relation(name: "PluginVersion_plugin")
   store PluginStore[]
+  documents PluginDocument[]
   runs PluginRun[]
   schedules PluginSchedule[]
   requests PluginRequest[]
@@ -1988,6 +1992,43 @@ model PluginStore {
   @@index([findingId], map: "PluginStore_findingId_idx")
   @@index([engagementId], map: "PluginStore_engagementId_idx")
   @@index([expiresAt], map: "PluginStore_expiresAt_idx")
+}
+
+/// A collection record with one owner, scoped to the installed plugin.
+model PluginDocument {
+  id Id @id
+  collection String @default("default")
+  pluginId String
+  plugin Plugin @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  engagementId String?
+  engagement Engagement? @relation(fields: [engagementId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  findingId String?
+  finding Finding? @relation(fields: [findingId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  title String
+  revision Int @default(1)
+  content Jsonb
+  preview String @default("")
+  author String
+  createdAt CreatedAt
+  updatedAt UpdatedAt
+  history PluginDocumentRevision[]
+
+  @@check(expression: sql`(num_nonnulls("customerId", "engagementId", "findingId") = 1)`, map: "PluginDocument_single_owner")
+}
+
+model PluginDocumentRevision {
+  id Id @id
+  documentId String
+  document PluginDocument @relation(fields: [documentId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "PluginDocumentRevision_documentId_revision_key")
+  revision Int
+  content Jsonb
+  author String
+  title String
+  createdAt CreatedAt
+
+  @@index([documentId, revision], map: "PluginDocumentRevision_documentId_revision_key", unique: true)
 }
 
 /// Something an agent wants one of a plugin's tools to do that asks a person

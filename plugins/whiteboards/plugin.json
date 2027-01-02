@@ -1,0 +1,99 @@
+{
+  "id": "whiteboards",
+  "name": "Whiteboards",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Draw with Excalidraw in Flawtrail. Reuse customer diagrams, sketch together inside an engagement or finding and insert snapshots in reports.",
+  "publisher": "Flawtrail",
+  "license": "MIT",
+  "source": "https://github.com/flawtrail/flawtrail/tree/main/plugins/whiteboards",
+  "icon": "shapes",
+  "category": "tools",
+  "permissions": [
+    "read:documents",
+    "write:documents",
+    "read:engagements",
+    "read:findings",
+    "read:drafts",
+    "read:document-links",
+    "read:customers"
+  ],
+  "views": [
+    {
+      "id": "boards",
+      "title": "Whiteboards",
+      "place": "sidebar",
+      "icon": "shapes",
+      "about": "Shared diagrams for customers, engagements and findings."
+    },
+    {
+      "id": "diagrams",
+      "place": "engagement",
+      "title": "Whiteboards",
+      "icon": "shapes"
+    },
+    {
+      "id": "sketches",
+      "place": "finding",
+      "title": "Whiteboards",
+      "icon": "shapes"
+    },
+    {
+      "id": "customer",
+      "title": "Whiteboards",
+      "icon": "shapes",
+      "place": "customer"
+    }
+  ],
+  "application": true,
+  "collections": [
+    {
+      "id": "default",
+      "owners": [
+        "customer",
+        "engagement",
+        "finding"
+      ],
+      "history": true,
+      "fields": {
+        "elements": "array",
+        "files": "object",
+        "background": "string"
+      },
+      "snapshot": {
+        "view": "boards",
+        "label": "Insert whiteboard"
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "list_boards",
+      "title": "List engagement whiteboards",
+      "description": "List the diagrams saved directly on an engagement with titles, revisions and links to open them. Does not return images or canvas data.",
+      "level": "read",
+      "input": [
+        {
+          "key": "engagement",
+          "type": "engagement",
+          "label": "Engagement",
+          "description": "The engagement whose diagrams to list."
+        }
+      ]
+    },
+    {
+      "id": "finding_boards",
+      "title": "List finding whiteboards",
+      "description": "Find whiteboards saved on a specific finding. Returns titles, revisions and links to open them. Does not return images or canvas data.",
+      "level": "read",
+      "input": [
+        {
+          "key": "finding",
+          "type": "finding",
+          "label": "Finding",
+          "description": "The finding whose diagrams to list."
+        }
+      ]
+    }
+  ]
+}

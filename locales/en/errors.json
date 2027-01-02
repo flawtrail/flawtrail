@@ -168,5 +168,14 @@
     "otherFile": "This file is another theme than {{name}}. Add it as a new theme.",
     "noWord": "Your role can only download reports as PDF."
   },
-  "onlyToDownload": "This is a file to download. It can't be shown in a page."
+  "onlyToDownload": "This is a file to download. It can't be shown in a page.",
+  "documents": {
+    "invalid": "The document content does not match the collection fields.",
+    "tooLarge": "This document is too large. Reduce its size to 20 MiB or less.",
+    "missing": "This document is unavailable.",
+    "readOnly": "You can only read documents here.",
+    "conflict": "A newer version of this document is available.",
+    "scope": "Copy to an engagement for this customer or duplicate within one engagement.",
+    "history": "This version is no longer available."
+  }
 }
