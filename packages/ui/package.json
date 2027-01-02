@@ -24,7 +24,7 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.4",
+    "@codemirror/view": "^6.44.5",
     "@flawtrail/core": "workspace:*",
     "@flawtrail/design": "workspace:*",
     "@flawtrail/i18n": "workspace:*",
@@ -37,6 +37,6 @@
   "devDependencies": {
     "typescript": "^5.9.3",
     "vue": "^3.5.48",
-    "vue-tsc": "^3.4.4"
+    "vue-tsc": "^3.4.5"
   }
 }
